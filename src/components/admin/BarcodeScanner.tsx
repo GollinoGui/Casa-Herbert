@@ -7,6 +7,87 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 
+async function readerHints(tryHarder: boolean) {
+  const { BarcodeFormat, DecodeHintType } = await import("@zxing/library");
+  const hints = new Map<number, unknown>();
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+    BarcodeFormat.EAN_13,
+    BarcodeFormat.EAN_8,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.UPC_E,
+    BarcodeFormat.CODE_128,
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.ITF,
+  ]);
+  if (tryHarder) hints.set(DecodeHintType.TRY_HARDER, true);
+  return hints;
+}
+
+type NativeDetector = { detect(source: ImageBitmap | HTMLCanvasElement): Promise<{ rawValue: string }[]> };
+
+async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+/**
+ * Foto de celular tem ~12 MP com o código pequeno no meio: o ZXing direto nela quase nunca acha.
+ * Primeiro o leitor nativo (Chrome/Android), depois o ZXing em tamanhos menores, na foto
+ * inteira e num recorte do centro (TRY_HARDER já tenta o código deitado).
+ */
+async function decodePhoto(file: File): Promise<string | null> {
+  const image = await loadBitmap(file);
+  const width = image.width;
+  const height = image.height;
+
+  const Detector = (window as unknown as { BarcodeDetector?: new () => NativeDetector }).BarcodeDetector;
+  if (Detector) {
+    try {
+      const found = await new Detector().detect(image instanceof ImageBitmap ? image : toCanvas(image, 0, 0, width, height, 1600));
+      if (found[0]?.rawValue) return found[0].rawValue;
+    } catch {
+      // segue para o ZXing
+    }
+  }
+
+  const { BrowserMultiFormatReader } = await import("@zxing/browser");
+  const reader = new BrowserMultiFormatReader(await readerHints(true));
+  const crops: [number, number, number, number][] = [
+    [0, 0, width, height],
+    [width * 0.15, height * 0.25, width * 0.7, height * 0.5],
+  ];
+  for (const [sx, sy, sw, sh] of crops) {
+    for (const maxSide of [1280, 800, 1920]) {
+      try {
+        return reader.decodeFromCanvas(toCanvas(image, sx, sy, sw, sh, maxSide)).getText();
+      } catch {
+        // não achou neste tamanho/recorte
+      }
+    }
+  }
+  return null;
+}
+
+function toCanvas(image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, maxSide: number) {
+  const scale = Math.min(1, maxSide / Math.max(sw, sh));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+  canvas.getContext("2d", { willReadFrequently: true })!.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 interface BarcodeScannerProps {
   open: boolean;
   onClose: () => void;
@@ -63,7 +144,7 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
     setMode("camera");
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      const reader = new BrowserMultiFormatReader();
+      const reader = new BrowserMultiFormatReader(await readerHints(false));
       // espera o <video> montar
       await new Promise((r) => requestAnimationFrame(r));
       controlsRef.current = await reader.decodeFromConstraints(
@@ -85,15 +166,13 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
   async function readPhoto(file: File) {
     setBusy(true);
     setError(null);
-    const url = URL.createObjectURL(file);
     try {
-      const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      const result = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
-      finish(result.getText());
+      const code = await decodePhoto(file);
+      if (code) finish(code);
+      else setError("Não achei um código nesta foto. Tente de mais perto, com o código reto e bem iluminado.");
     } catch {
-      setError("Não achei um código nesta foto. Tente de mais perto, com o código reto e bem iluminado.");
+      setError("Não consegui abrir esta foto. Tente outra ou digite o código.");
     } finally {
-      URL.revokeObjectURL(url);
       setBusy(false);
     }
   }
