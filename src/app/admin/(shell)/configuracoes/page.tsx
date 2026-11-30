@@ -12,6 +12,7 @@ import { PayableCategoriesForm, PaymentMethodsForm } from "@/components/admin/Fi
 import { SalonSettings, SiteSettings } from "@/components/admin/SettingsManager";
 import { cn } from "@/lib/utils/cn";
 import { isSiteEnabled } from "@/lib/site";
+import { isWahaConfigured } from "@/lib/whatsapp/waha";
 import { getPanelUser } from "@/lib/auth/require-admin";
 import { STAFF_SETTINGS_TABS, type PanelRole } from "@/lib/auth/permissions";
 import { listAllProfessionals, listPanelUsers } from "@/lib/data/team";
@@ -66,7 +67,7 @@ function getGuides(siteEnabled: boolean): Record<string, React.ReactNode[]> {
     site: [
       ...(siteEnabled ? [<>O aviso aparece numa faixa no topo de todas as páginas do site.</>] : []),
       <>Em <strong>Confirmações e lembretes</strong>, escolha quando cada mensagem aparece para enviar: assim que confirmar, dias antes, no dia ou horas antes.</>,
-      <>Na hora, ela aparece em <strong>Mensagens para enviar</strong> no Início. Um clique abre o WhatsApp com o texto pronto.</>,
+      <>Na hora, ela aparece em <strong>Mensagens para enviar</strong> no Início. Com o <strong>WhatsApp do salão</strong> conectado, um clique já envia; sem ele, abre o WhatsApp com o texto pronto.</>,
       <>Os modelos de baixo são usados ao confirmar, recusar ou cancelar um agendamento pelo detalhe dele.</>,
     ],
   };
@@ -138,7 +139,7 @@ async function TabContent({ tab, siteEnabled, currentUserId }: { tab: string; si
   }
   if (tab === "site") {
     const [settings, reminderRules] = await Promise.all([getSettings(), getReminderRules()]);
-    return <SiteSettings settings={settings} siteEnabled={siteEnabled} reminderRules={reminderRules} />;
+    return <SiteSettings settings={settings} siteEnabled={siteEnabled} reminderRules={reminderRules} whatsappConfigured={isWahaConfigured()} />;
   }
   const preferences = await getPanelPreferences();
   return <PanelPreferencesForm preferences={preferences} />;

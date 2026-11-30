@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImageUp, ScanBarcode } from "lucide-react";
-import type { IScannerControls } from "@zxing/browser";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
@@ -23,7 +22,45 @@ async function readerHints(tryHarder: boolean) {
   return hints;
 }
 
-type NativeDetector = { detect(source: ImageBitmap | HTMLCanvasElement): Promise<{ rawValue: string }[]> };
+type NativeDetector = { detect(source: ImageBitmapSource): Promise<{ rawValue: string }[]> };
+type NativeDetectorClass = {
+  new (options?: { formats: string[] }): NativeDetector;
+  getSupportedFormats?: () => Promise<string[]>;
+};
+
+const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"];
+
+/** Leitor nativo (Chrome/Android). No Chrome do Windows ele existe mas não lê nenhum formato. */
+async function nativeDetector(): Promise<NativeDetector | null> {
+  const Detector = (window as unknown as { BarcodeDetector?: NativeDetectorClass }).BarcodeDetector;
+  if (!Detector) return null;
+  try {
+    const supported = (await Detector.getSupportedFormats?.()) ?? NATIVE_FORMATS;
+    const formats = NATIVE_FORMATS.filter((f) => supported.includes(f));
+    return formats.length ? new Detector({ formats }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Foco contínuo e um pouco de zoom: dá para segurar o celular mais longe, onde a lente foca. */
+async function tuneTrack(track: MediaStreamTrack | undefined) {
+  if (!track?.getCapabilities) return;
+  const caps = track.getCapabilities() as MediaTrackCapabilities & {
+    focusMode?: string[];
+    zoom?: { min: number; max: number };
+  };
+  const wanted: Record<string, unknown>[] = [];
+  if (caps.focusMode?.includes("continuous")) wanted.push({ focusMode: "continuous" });
+  if (caps.zoom && caps.zoom.max >= 1.5) wanted.push({ zoom: Math.min(2, caps.zoom.max) });
+  for (const c of wanted) {
+    try {
+      await track.applyConstraints({ advanced: [c] } as MediaTrackConstraints);
+    } catch {
+      // câmera não aceitou; segue sem
+    }
+  }
+}
 
 async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -51,10 +88,10 @@ async function decodePhoto(file: File): Promise<string | null> {
   const width = image.width;
   const height = image.height;
 
-  const Detector = (window as unknown as { BarcodeDetector?: new () => NativeDetector }).BarcodeDetector;
-  if (Detector) {
+  const detector = await nativeDetector();
+  if (detector) {
     try {
-      const found = await new Detector().detect(image instanceof ImageBitmap ? image : toCanvas(image, 0, 0, width, height, 1600));
+      const found = await detector.detect(image instanceof ImageBitmap ? image : toCanvas(image, 0, 0, width, height, 1600));
       if (found[0]?.rawValue) return found[0].rawValue;
     } catch {
       // segue para o ZXing
@@ -88,6 +125,30 @@ function toCanvas(image: CanvasImageSource, sx: number, sy: number, sw: number, 
   return canvas;
 }
 
+async function detectNative(detector: NativeDetector, video: HTMLVideoElement) {
+  try {
+    return (await detector.detect(video))[0]?.rawValue ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Alterna entre a faixa do meio (onde fica a linha vermelha) e o quadro inteiro. */
+function decodeFrame(
+  reader: { decodeFromCanvas(canvas: HTMLCanvasElement): { getText(): string } },
+  video: HTMLVideoElement,
+  frame: number
+) {
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  const canvas = frame % 2 === 0 ? toCanvas(video, 0, h * 0.25, w, h * 0.5, 1280) : toCanvas(video, 0, 0, w, h, 1280);
+  try {
+    return reader.decodeFromCanvas(canvas).getText();
+  } catch {
+    return null;
+  }
+}
+
 interface BarcodeScannerProps {
   open: boolean;
   onClose: () => void;
@@ -103,15 +164,17 @@ interface BarcodeScannerProps {
 export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código de barras" }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const sessionRef = useRef(0);
   const [mode, setMode] = useState<"camera" | "idle">("idle");
   const [manual, setManual] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function stop() {
-    controlsRef.current?.stop();
-    controlsRef.current = null;
+    sessionRef.current++;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
     setMode("idle");
   }
 
@@ -141,24 +204,50 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
       setError("Este navegador não libera a câmera aqui. Use uma foto ou digite o código.");
       return;
     }
+    const session = ++sessionRef.current;
+    const alive = () => session === sessionRef.current;
     setMode("camera");
     try {
-      const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      const reader = new BrowserMultiFormatReader(await readerHints(false));
-      // espera o <video> montar
+      // Resolução alta: no padrão (640x480) as barras finas viram borrão.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      });
+      if (!alive()) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      streamRef.current = stream;
+      void tuneTrack(stream.getVideoTracks()[0]);
+
       await new Promise((r) => requestAnimationFrame(r));
-      controlsRef.current = await reader.decodeFromConstraints(
-        { video: { facingMode: { ideal: "environment" } } },
-        videoRef.current ?? undefined,
-        (result) => {
-          if (result) {
+      const video = videoRef.current;
+      if (!video || !alive()) return;
+      video.srcObject = stream;
+      await video.play().catch(() => undefined);
+
+      const native = await nativeDetector();
+      const zxing = native
+        ? null
+        : new (await import("@zxing/browser")).BrowserMultiFormatReader(await readerHints(true));
+
+      let frame = 0;
+      const tick = async () => {
+        if (!alive()) return;
+        if (video.readyState >= 2 && video.videoWidth) {
+          const code = native ? await detectNative(native, video) : decodeFrame(zxing!, video, frame++);
+          if (code && alive()) {
             navigator.vibrate?.(60);
-            finish(result.getText());
+            finish(code);
+            return;
           }
         }
-      );
+        setTimeout(tick, 120);
+      };
+      void tick();
     } catch {
-      setMode("idle");
+      if (!alive()) return;
+      stop();
       setError("Não foi possível abrir a câmera. Confira a permissão do navegador ou use uma foto.");
     }
   }
@@ -169,7 +258,10 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
     try {
       const code = await decodePhoto(file);
       if (code) finish(code);
-      else setError("Não achei um código nesta foto. Tente de mais perto, com o código reto e bem iluminado.");
+      else
+        setError(
+          "Não consegui ler o código nesta foto. As barras precisam sair nítidas: toque no código para focar antes de fotografar, ou digite os números que ficam embaixo dele."
+        );
     } catch {
       setError("Não consegui abrir esta foto. Tente outra ou digite o código.");
     } finally {
@@ -184,7 +276,7 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
           <div className="relative overflow-hidden rounded-2xl bg-black">
             <video ref={videoRef} className="aspect-[4/3] w-full object-cover" muted playsInline />
             <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80 shadow-[0_0_12px_rgba(239,68,68,0.8)]" />
-            <p className="absolute inset-x-0 bottom-2 text-center text-xs text-snow/80">Aponte para o código de barras</p>
+            <p className="absolute inset-x-0 bottom-2 text-center text-xs text-snow/80">Aponte para o código · se borrar, afaste um pouco</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">

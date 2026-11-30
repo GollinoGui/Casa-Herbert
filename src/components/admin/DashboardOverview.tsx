@@ -9,14 +9,17 @@ import {
   BellRing,
   CakeSlice,
   Check,
+  CheckCheck,
   CalendarDays,
   CheckCircle2,
   Clock,
   CalendarRange,
+  Loader2,
   MessageCircle,
   MoonStar,
   Package,
   Plus,
+  Send,
   ReceiptText,
   Settings2,
   Sun,
@@ -44,6 +47,7 @@ import type { DashboardFinance } from "@/lib/data/financials";
 import { formatChipDatePtBR, formatLongDatePtBR, formatShortDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { buildCustomerMessage, buildReminderMessage, buildWhatsAppLink } from "@/lib/booking/whatsapp";
 import { markReminderSentAction } from "@/lib/actions/admin/reminders";
+import { sendReminderAction } from "@/lib/actions/admin/whatsapp";
 import { shortTimingLabel } from "@/lib/reminders/rules";
 import type { ReminderQueueItem } from "@/lib/data/reminders";
 import type { AppointmentWithRelations, Customer, Product, Settings } from "@/types";
@@ -73,6 +77,7 @@ export function DashboardOverview({
   lapsed,
   lowStock,
   reminders,
+  directWhatsApp,
   returns,
   goal,
 }: {
@@ -89,6 +94,8 @@ export function DashboardOverview({
   lapsed: { total: number; list: LapsedCustomer[] };
   lowStock: Product[];
   reminders: ReminderQueueItem[];
+  /** WAHA configurado: "Enviar" manda pelo servidor em vez de abrir o wa.me. */
+  directWhatsApp: boolean;
   returns: { total: number; list: ReturnDueCustomer[] };
   goal: { goalCents: number; scheduledCents: number };
 }) {
@@ -223,7 +230,7 @@ export function DashboardOverview({
 
     alerts: showAlerts ? (
       <div data-cascata className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {show.reminders ? <RemindersCard items={reminders} /> : null}
+        {show.reminders ? <RemindersCard items={reminders} direct={directWhatsApp} /> : null}
         {show.returns ? <ReturnsCard returns={returns} template={templates?.returnDue ?? ""} /> : null}
         {show.birthdays ? <BirthdaysCard birthdays={birthdays} template={templates?.birthday ?? ""} today={today} /> : null}
         {show.lapsed ? <LapsedCard lapsed={lapsed} lapsedDays={lapsedDays} template={templates?.comeback ?? ""} /> : null}
@@ -390,26 +397,68 @@ function WhatsAppButton({
   );
 }
 
-function RemindersCard({ items }: { items: ReminderQueueItem[] }) {
+function RemindersCard({ items, direct }: { items: ReminderQueueItem[]; direct: boolean }) {
   const router = useRouter();
-  // O que foi aberto agora continua na lista (com "desfazer") até a página recarregar.
-  const [opened, setOpened] = useState<Record<string, ReminderQueueItem>>({});
+  // O que foi aberto/enviado agora continua na lista até a página recarregar.
+  const [opened, setOpened] = useState<Record<string, { item: ReminderQueueItem; sentDirect: boolean }>>({});
+  const [sending, setSending] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const keyOf = (item: ReminderQueueItem) => `${item.appointment.id}:${item.rule.id}`;
-  const shown = [...items, ...Object.values(opened).filter((o) => !items.some((i) => keyOf(i) === keyOf(o)))].sort((x, y) =>
-    `${x.appointment.date} ${x.appointment.startTime}`.localeCompare(`${y.appointment.date} ${y.appointment.startTime}`)
-  );
+  const shown = [
+    ...items,
+    ...Object.values(opened)
+      .map((o) => o.item)
+      .filter((o) => !items.some((i) => keyOf(i) === keyOf(o))),
+  ].sort((x, y) => `${x.appointment.date} ${x.appointment.startTime}`.localeCompare(`${y.appointment.date} ${y.appointment.startTime}`));
   const pending = shown.filter((i) => !opened[keyOf(i)]).length;
+
+  // A saudação sai da hora do clique: a página pode ter ficado aberta desde a manhã.
+  const linkFor = (item: ReminderQueueItem) => {
+    const a = item.appointment;
+    return buildWhatsAppLink(a.customer.phone, buildReminderMessage(item.rule.template, a, a.customer, a.service, nowTimeStr()));
+  };
+
+  const without = (key: string) => (prev: Record<string, string>) => {
+    const next = { ...prev };
+    delete next[key];
+    return next;
+  };
 
   async function mark(item: ReminderQueueItem, sent: boolean) {
     setOpened((prev) => {
       const next = { ...prev };
-      if (sent) next[keyOf(item)] = item;
+      if (sent) next[keyOf(item)] = { item, sentDirect: false };
       else delete next[keyOf(item)];
       return next;
     });
+    setErrors(without(keyOf(item)));
     await markReminderSentAction(item.appointment.id, item.rule.id, sent);
     router.refresh();
   }
+
+  async function send(item: ReminderQueueItem) {
+    const key = keyOf(item);
+    setSending((prev) => ({ ...prev, [key]: true }));
+    setErrors(without(key));
+    try {
+      const result = await sendReminderAction(item.appointment.id, item.rule.id);
+      if (result.ok) setOpened((prev) => ({ ...prev, [key]: { item, sentDirect: true } }));
+      else setErrors((prev) => ({ ...prev, [key]: result.error }));
+    } catch {
+      setErrors((prev) => ({ ...prev, [key]: "Não foi possível enviar agora." }));
+    } finally {
+      setSending((prev) => ({ ...prev, [key]: false }));
+      router.refresh();
+    }
+  }
+
+  function openLink(e: React.MouseEvent<HTMLAnchorElement>, item: ReminderQueueItem) {
+    e.currentTarget.href = linkFor(item);
+    void mark(item, true);
+  }
+
+  const buttonClass =
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-brand-beige px-3 text-xs font-medium text-brand-moss transition hover:border-brand-sage hover:bg-brand-sage/10 active:scale-[0.97] disabled:opacity-60";
 
   return (
     <AlertCard
@@ -418,7 +467,9 @@ function RemindersCard({ items }: { items: ReminderQueueItem[] }) {
       count={pending}
       footer={
         <p className="text-xs text-brand-graphite/60">
-          Abrir o WhatsApp marca como aberto. Confira se a mensagem foi enviada.{" "}
+          {direct
+            ? "Enviar manda direto pelo WhatsApp do salão. "
+            : "Abrir o WhatsApp marca como aberto. Confira se a mensagem foi enviada. "}
           <Link href="/admin/configuracoes?aba=site" className="font-medium text-brand-moss underline-offset-2 hover:underline">
             Quando cada uma aparece
           </Link>
@@ -431,56 +482,78 @@ function RemindersCard({ items }: { items: ReminderQueueItem[] }) {
         <ul className="space-y-2">
           {shown.map((item) => {
             const a = item.appointment;
-            const done = !!opened[keyOf(item)];
+            const key = keyOf(item);
+            const done = opened[key];
+            const error = errors[key];
             return (
-              <li
-                key={keyOf(item)}
-                className={cn(
-                  "flex items-center justify-between gap-3 rounded-xl border border-brand-beige bg-white px-3 py-2",
-                  done && "opacity-70"
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-brand-graphite">{a.customer.fullName}</p>
-                  <p className="truncate text-xs text-brand-graphite/60">
-                    <span className="font-medium text-brand-moss">{shortTimingLabel(item.rule.timing)}</span> ·{" "}
-                    {formatChipDatePtBR(a.date)} {a.startTime} · {a.service.name}
-                  </p>
+              <li key={key} className={cn("rounded-xl border border-brand-beige bg-white px-3 py-2", done && "opacity-70")}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-brand-graphite">{a.customer.fullName}</p>
+                    <p className="truncate text-xs text-brand-graphite/60">
+                      <span className="font-medium text-brand-moss">{shortTimingLabel(item.rule.timing)}</span> ·{" "}
+                      {formatChipDatePtBR(a.date)} {a.startTime} · {a.service.name}
+                    </p>
+                  </div>
+                  {done?.sentDirect ? (
+                    <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-xs font-medium text-brand-moss">
+                      <CheckCheck size={15} aria-hidden="true" />
+                      <span className="hidden min-[400px]:inline">Enviada</span>
+                    </span>
+                  ) : done ? (
+                    <button
+                      type="button"
+                      onClick={() => mark(item, false)}
+                      title="Desmarcar"
+                      aria-label={`Mensagem aberta para ${a.customer.fullName}. Desmarcar`}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-moss transition hover:bg-brand-sage/10"
+                    >
+                      <Check size={15} aria-hidden="true" />
+                      <span className="hidden min-[400px]:inline">Aberto</span>
+                    </button>
+                  ) : direct ? (
+                    <button
+                      type="button"
+                      onClick={() => send(item)}
+                      disabled={sending[key]}
+                      aria-label={`Enviar mensagem para ${a.customer.fullName}`}
+                      className={buttonClass}
+                    >
+                      {sending[key] ? (
+                        <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Send size={15} aria-hidden="true" />
+                      )}
+                      <span className="hidden min-[400px]:inline">{sending[key] ? "Enviando" : "Enviar"}</span>
+                    </button>
+                  ) : (
+                    <a
+                      href={linkFor(item)}
+                      onClick={(e) => openLink(e, item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Enviar mensagem para ${a.customer.fullName}`}
+                      className={buttonClass}
+                    >
+                      <MessageCircle size={15} aria-hidden="true" />
+                      <span className="hidden min-[400px]:inline">Enviar</span>
+                    </a>
+                  )}
                 </div>
-                {done ? (
-                  <button
-                    type="button"
-                    onClick={() => mark(item, false)}
-                    title="Desmarcar"
-                    aria-label={`Mensagem aberta para ${a.customer.fullName}. Desmarcar`}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-moss transition hover:bg-brand-sage/10"
-                  >
-                    <Check size={15} aria-hidden="true" />
-                    <span className="hidden min-[400px]:inline">Aberto</span>
-                  </button>
-                ) : (
-                  <a
-                    href={buildWhatsAppLink(
-                      a.customer.phone,
-                      buildReminderMessage(item.rule.template, a, a.customer, a.service, nowTimeStr())
-                    )}
-                    onClick={(e) => {
-                      // A saudação sai da hora do clique: a página pode ter ficado aberta desde a manhã.
-                      e.currentTarget.href = buildWhatsAppLink(
-                        a.customer.phone,
-                        buildReminderMessage(item.rule.template, a, a.customer, a.service, nowTimeStr())
-                      );
-                      void mark(item, true);
-                    }}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Enviar mensagem para ${a.customer.fullName}`}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-brand-beige px-3 text-xs font-medium text-brand-moss transition hover:border-brand-sage hover:bg-brand-sage/10 active:scale-[0.97]"
-                  >
-                    <MessageCircle size={15} aria-hidden="true" />
-                    <span className="hidden min-[400px]:inline">Enviar</span>
-                  </a>
-                )}
+                {error && !done ? (
+                  <p role="alert" className="mt-1.5 text-xs text-red-700">
+                    {error}{" "}
+                    <a
+                      href={linkFor(item)}
+                      onClick={(e) => openLink(e, item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium underline underline-offset-2"
+                    >
+                      Abrir no WhatsApp
+                    </a>
+                  </p>
+                ) : null}
               </li>
             );
           })}

@@ -12,6 +12,7 @@ import { settingsFormSchema } from "@/lib/booking/validators";
 import { updateAnnouncementAction, updateSettingsAction } from "@/lib/actions/admin/settings";
 import { BusinessHoursEditor } from "@/components/admin/BusinessHoursEditor";
 import { ReminderRulesForm } from "@/components/admin/ReminderRulesForm";
+import { WhatsAppConnectionCard } from "@/components/admin/WhatsAppConnectionCard";
 import type { ReminderRule } from "@/lib/reminders/rules";
 import type { BusinessHourRule, Settings } from "@/types";
 
@@ -40,14 +41,17 @@ export function SiteSettings({
   settings,
   siteEnabled,
   reminderRules,
+  whatsappConfigured,
 }: {
   settings: Settings;
   siteEnabled: boolean;
   reminderRules: ReminderRule[];
+  whatsappConfigured: boolean;
 }) {
   return (
     <div className="space-y-8">
       {siteEnabled ? <AnnouncementForm settings={settings} /> : null}
+      <WhatsAppConnectionCard configured={whatsappConfigured} />
       <ReminderRulesForm rules={reminderRules} />
       <MessageTemplatesForm settings={settings} />
     </div>

@@ -14,7 +14,7 @@
   "triggers": { "crons": ["0 12 * * *"] },
   "workers_dev": true,
   "preview_urls": false,
-  // Segredos (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AUTH_SECRET) vão por `npx wrangler secret put`, nunca aqui.
+  // Segredos (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AUTH_SECRET, WAHA_URL, WAHA_API_KEY) vão por `npx wrangler secret put`, nunca aqui.
   "vars": {
     "SITE_ENABLED": ""
   }

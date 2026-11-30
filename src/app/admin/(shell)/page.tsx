@@ -7,6 +7,7 @@ import { getBusinessHours } from "@/lib/data/business-hours";
 import { getLapsedCustomers, getReturnDueCustomers, getUpcomingBirthdays } from "@/lib/data/customers";
 import { getLowStockProducts } from "@/lib/data/products";
 import { agendaGrid } from "@/lib/panel/preferences";
+import { isWahaConfigured } from "@/lib/whatsapp/waha";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
 
 /** Aviso que falha (ex.: migration 0015 ainda não aplicada) some do Início em vez de derrubar a página. */
@@ -66,6 +67,7 @@ export default async function AdminDashboardPage() {
       lapsed={lapsed}
       lowStock={lowStock}
       reminders={reminders}
+      directWhatsApp={isWahaConfigured()}
       returns={returns}
       goal={isAdmin ? { goalCents: prefs.monthlyGoalCents, scheduledCents } : { goalCents: 0, scheduledCents: 0 }}
     />
