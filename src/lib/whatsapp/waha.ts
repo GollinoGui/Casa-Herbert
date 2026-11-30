@@ -135,7 +135,9 @@ async function resolveChatId(phone: string): Promise<string | null> {
 
 /** Manda um texto para o telefone do cliente pelo WhatsApp conectado ao WAHA. */
 export async function sendWahaText(phone: string, text: string): Promise<WahaSendResult> {
-  if (isDemoMode()) {
+  // No demo, só sai de verdade para o número de teste (WAHA_TEST_PHONE): os do seed podem ser de alguém.
+  const testPhone = process.env.WAHA_TEST_PHONE?.trim();
+  if (isDemoMode() && !(testPhone && config() && toWhatsAppDigits(testPhone) === toWhatsAppDigits(phone))) {
     console.log(`[waha demo] para ${toWhatsAppDigits(phone)}:\n${text}`);
     return { ok: true, messageId: null };
   }
