@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, CheckCircle2, DoorOpen, LockKeyhole } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, DoorOpen, LockKeyhole } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { FieldLabel, Textarea } from "@/components/ui/Field";
@@ -10,7 +10,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { closeCashDrawerAction, openCashDrawerAction } from "@/lib/actions/admin/cash-closings";
 import { formatBRL } from "@/lib/utils/money";
-import { formatShortDatePtBR } from "@/lib/utils/date-format";
+import { formatShortDatePtBR, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
 import type { CashClosing, CashDrawerPreview, CashOpening } from "@/types";
 
@@ -80,9 +80,20 @@ export function CashClosingPanel({
 }) {
   const [closingWithoutOpening, setClosingWithoutOpening] = useState(false);
   const showClose = preview.isOpen || closingWithoutOpening;
+  const forgottenSince = preview.isOpen && preview.openedAt && salonDateOf(preview.openedAt) < todayDateStr() ? salonDateOf(preview.openedAt) : null;
 
   return (
     <div className="space-y-6">
+      {forgottenSince ? (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p>
+            <span className="block font-medium">O caixa de {formatShortDatePtBR(forgottenSince)} não foi fechado.</span>
+            Conte a gaveta agora e feche. O dinheiro lançado depois daquela abertura, inclusive o de hoje, entra neste
+            fechamento. Depois abra o caixa de hoje normalmente.
+          </p>
+        </div>
+      ) : null}
       <p
         role="status"
         className={cn(

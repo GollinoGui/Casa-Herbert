@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowUpRight,
+  Banknote,
   BellRing,
   CakeSlice,
   Check,
@@ -53,6 +54,7 @@ import type { ReminderQueueItem } from "@/lib/data/reminders";
 import type { AppointmentWithRelations, Customer, Product, Settings } from "@/types";
 import type { AgendaGrid, DashboardBlock, DashboardSection } from "@/lib/panel/preferences";
 import type { LapsedCustomer, ReturnDueCustomer, UpcomingBirthday } from "@/lib/data/customers";
+import type { CashReminder } from "@/lib/panel/cash-reminder";
 
 interface DashboardStats {
   todayCount: number;
@@ -80,6 +82,7 @@ export function DashboardOverview({
   directWhatsApp,
   returns,
   goal,
+  cashReminder,
 }: {
   stats: DashboardStats;
   finance: DashboardFinance;
@@ -98,6 +101,7 @@ export function DashboardOverview({
   directWhatsApp: boolean;
   returns: { total: number; list: ReturnDueCustomer[] };
   goal: { goalCents: number; scheduledCents: number };
+  cashReminder: CashReminder | null;
 }) {
   const router = useRouter();
   const isAdmin = useIsAdmin();
@@ -307,6 +311,8 @@ export function DashboardOverview({
           </Link>
         ) : null}
       </div>
+
+      {cashReminder ? <CashReminderBanner reminder={cashReminder} /> : null}
 
       {order.map((key) => (sections[key] ? <div key={key}>{sections[key]}</div> : null))}
 
@@ -778,5 +784,30 @@ function AppointmentRow({
         <StatusBadge status={appointment.status} />
       </button>
     </li>
+  );
+}
+
+function CashReminderBanner({ reminder }: { reminder: CashReminder }) {
+  const urgent = reminder.tone === "alerta";
+  return (
+    <Link
+      href="/admin/financeiro?aba=fechamento"
+      role={urgent ? "alert" : "status"}
+      className={cn(
+        "flex items-center gap-3 rounded-2xl border p-4 text-sm transition",
+        urgent
+          ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+          : "border-brand-beige bg-brand-cream/70 text-brand-graphite hover:bg-brand-cream"
+      )}
+    >
+      <Banknote size={20} className="shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{reminder.title}</span>
+        <span className="block opacity-80">{reminder.detail}</span>
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1 font-medium">
+        Fechar o caixa <ArrowUpRight size={15} aria-hidden="true" />
+      </span>
+    </Link>
   );
 }

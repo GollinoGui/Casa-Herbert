@@ -37,7 +37,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
 };
 
 const SEEN_KEY = "painel-avisos-vistos";
-const signature = (list: PanelNotification[]) => list.map((n) => `${n.kind}:${n.count}`).join("|");
+const signature = (list: PanelNotification[]) => list.map((n) => `${n.kind}:${n.count}:${n.title}`).join("|");
 
 function readSeen() {
   try {

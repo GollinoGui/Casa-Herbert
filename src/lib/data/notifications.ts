@@ -9,6 +9,7 @@ import { listCustomerPackages } from "@/lib/data/packages";
 import { getReminderQueue } from "@/lib/data/reminders";
 import { nowTimeStr } from "@/lib/utils/date-format";
 import type { PanelRole } from "@/lib/auth/permissions";
+import { cashDrawerReminder } from "@/lib/panel/cash-reminder";
 
 export type NotificationKind =
   | "pending"
@@ -85,8 +86,8 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
     safe("aniversários", () => getUpcomingBirthdays(1), []),
     safe("retornos", async () => (await getReturnDueCustomers(0, 3)).total, 0),
     safe("lista de espera", getWaitlistOpenings, []),
-    // Depois das 18h, caixa com movimento em dinheiro desde o último fechamento.
-    isAdmin && nowTimeStr() >= "18:00" ? safe("fechamento", () => getCashDrawerPreview(), null) : Promise.resolve(null),
+    // Consultado o dia todo: caixa de ontem esquecido aberto avisa já de manhã.
+    onlyAdmin(() => safe("fechamento", () => getCashDrawerPreview(), null), null),
     onlyAdmin(() => safe("pacotes", () => listCustomerPackages({ status: ["active"] }), []), []),
   ]);
   // Sessão livre sem data num pacote perto de vencer se perde se ninguém marcar.
@@ -155,12 +156,14 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       count: returns,
     });
   }
-  if (drawer && (drawer.isOpen || drawer.cashInCents > 0 || drawer.cashOutCents > 0)) {
-    list.push({
+  const cashReminder = drawer ? cashDrawerReminder(drawer, today, nowTimeStr()) : null;
+  if (cashReminder) {
+    // Caixa esquecido aberto vai para o topo: o esperado de hoje depende dele.
+    list[cashReminder.tone === "alerta" ? "unshift" : "push"]({
       kind: "cashClosing",
-      tone: "aviso",
-      title: "Fechar o caixa de hoje",
-      detail: drawer.isOpen ? "O caixa está aberto." : "Houve movimento em dinheiro desde o último fechamento.",
+      tone: cashReminder.tone,
+      title: cashReminder.title,
+      detail: cashReminder.detail,
       href: "/admin/financeiro?aba=fechamento",
       count: 1,
     });

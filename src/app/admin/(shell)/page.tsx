@@ -8,6 +8,9 @@ import { getLapsedCustomers, getReturnDueCustomers, getUpcomingBirthdays } from 
 import { getLowStockProducts } from "@/lib/data/products";
 import { agendaGrid } from "@/lib/panel/preferences";
 import { isWahaConfigured } from "@/lib/whatsapp/waha";
+import { getCashDrawerPreview } from "@/lib/data/cash-closings";
+import { cashDrawerReminder } from "@/lib/panel/cash-reminder";
+import { nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
 
 /** Aviso que falha (ex.: migration 0015 ainda não aplicada) some do Início em vez de derrubar a página. */
@@ -41,7 +44,7 @@ export default async function AdminDashboardPage() {
     : { ...prefs.dashboard, quickActions: false, goal: false, balance: false, todayIn: false, receivable: false, payableDue: false, lowStock: false };
   // Aviso desligado não consulta nada.
   const noReturns = { total: 0, list: [] };
-  const [stats, finance, hours, settings, birthdays, lapsed, lowStock, reminders, returns, scheduledCents] = await Promise.all([
+  const [stats, finance, hours, settings, birthdays, lapsed, lowStock, reminders, returns, scheduledCents, drawer] = await Promise.all([
     getDashboardStats(),
     isAdmin ? getDashboardFinance(prefs.payableDueDays) : Promise.resolve(NO_FINANCE),
     show.calendar ? getBusinessHours() : Promise.resolve([]),
@@ -52,6 +55,7 @@ export default async function AdminDashboardPage() {
     show.reminders ? orEmpty("lembretes", getReminderQueue, []) : Promise.resolve([]),
     show.returns ? orEmpty("retornos", () => getReturnDueCustomers(), noReturns) : Promise.resolve(noReturns),
     show.goal && prefs.monthlyGoalCents > 0 ? orEmpty("meta", getMonthScheduledCents, 0) : Promise.resolve(0),
+    isAdmin ? orEmpty("caixa", () => getCashDrawerPreview(), null) : Promise.resolve(null),
   ]);
   return (
     <DashboardOverview
@@ -69,6 +73,7 @@ export default async function AdminDashboardPage() {
       reminders={reminders}
       directWhatsApp={isWahaConfigured()}
       returns={returns}
+      cashReminder={drawer ? cashDrawerReminder(drawer, todayDateStr(), nowTimeStr()) : null}
       goal={isAdmin ? { goalCents: prefs.monthlyGoalCents, scheduledCents } : { goalCents: 0, scheduledCents: 0 }}
     />
   );
