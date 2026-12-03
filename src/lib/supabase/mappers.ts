@@ -71,6 +71,7 @@ export function toCustomer(r: Row): Customer {
     notes: r.notes,
     birthDate: r.birth_date ?? null,
     photoConsentAt: r.photo_consent_at ?? null,
+    archivedAt: r.archived_at ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };

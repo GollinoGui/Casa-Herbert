@@ -7,7 +7,7 @@ import { getPanelUser } from "@/lib/auth/require-admin";
 export const metadata: Metadata = { title: "Clientes" };
 
 export default async function ClientesPage({ searchParams }: { searchParams: { cliente?: string } }) {
-  const [customers, user] = await Promise.all([getCustomers(), getPanelUser()]);
+  const [customers, user] = await Promise.all([getCustomers({ includeArchived: true }), getPanelUser()]);
   const isAdmin = user?.role === "admin";
   return (
     <div className="space-y-6">
@@ -17,6 +17,10 @@ export default async function ClientesPage({ searchParams }: { searchParams: { c
         guideKey="clientes"
         guide={[
           <>Busque pelo nome ou telefone. O telefone é o que identifica o cliente (com ou sem 55, com ou sem traço).</>,
+          <>
+            <strong>Remover</strong> arquiva a ficha: some das listas e dos avisos, o histórico fica e dá para reativar em{" "}
+            <strong>Arquivados</strong>. Excluir de vez só vale para cadastro sem histórico.
+          </>,
           ...(isAdmin
             ? [
                 <>Na ficha estão as compras, o que está em aberto e todos os agendamentos.</>,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, HandCoins, Layers, ListChecks, MessageCircle, Pencil, Plus, Search } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarPlus, HandCoins, Layers, ListChecks, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CustomerRecordsCard } from "@/components/admin/CustomerRecordsCard";
 import { CustomerTimeline } from "@/components/admin/CustomerTimeline";
 import { CustomerPackageCard, SellPackageModal } from "@/components/admin/PackagesManager";
@@ -25,13 +25,17 @@ import { listSalesAction } from "@/lib/actions/admin/sales";
 import { buildChargeLink, openAmount } from "@/lib/finance/charge";
 import { formatBRL } from "@/lib/utils/money";
 import { formatPhoneDisplay } from "@/lib/utils/phone";
-import { formatShortDatePtBR } from "@/lib/utils/date-format";
+import { formatShortDatePtBR, salonDateOf } from "@/lib/utils/date-format";
 import { BIRTH_YEAR_UNKNOWN, MONTHS, formatBirthDate } from "@/lib/utils/birthday";
 import {
   updateCustomerNotesAction,
   getCustomerAppointmentsAction,
   saveCustomerAction,
+  getCustomerHistoryAction,
+  setCustomerArchivedAction,
+  deleteCustomerAction,
 } from "@/lib/actions/admin/customers";
+import type { CustomerHistoryCounts } from "@/lib/data/customers";
 import { matchesCustomerSearch } from "@/lib/utils/customer-search";
 import { cn } from "@/lib/utils/cn";
 import type { Customer, AppointmentWithRelations, CustomerPackage, CustomerRecord, Sale } from "@/types";
@@ -45,9 +49,13 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   const router = useRouter();
   // Secretária: dados, observações, agendamentos e lista de espera. Compras, pacotes e fotos ficam com o administrador.
   const isAdmin = useIsAdmin();
-  const [selectedId, setSelectedId] = useState<string | null>(
-    customers.find((c) => c.id === initialCustomerId)?.id ?? customers[0]?.id ?? null
-  );
+  const initial = customers.find((c) => c.id === initialCustomerId);
+  const [showArchived, setShowArchived] = useState(!!initial?.archivedAt);
+  const activeCustomers = useMemo(() => customers.filter((c) => !c.archivedAt), [customers]);
+  const archivedCustomers = useMemo(() => customers.filter((c) => c.archivedAt), [customers]);
+  const listed = showArchived ? archivedCustomers : activeCustomers;
+  const [selectedId, setSelectedId] = useState<string | null>(initial?.id ?? activeCustomers[0]?.id ?? null);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<AppointmentWithRelations[]>([]);
   const [notesDraft, setNotesDraft] = useState("");
@@ -79,7 +87,13 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   }
 
   const selected = customers.find((c) => c.id === selectedId) ?? null;
-  const filtered = useMemo(() => customers.filter((c) => matchesCustomerSearch(c, query)), [customers, query]);
+  const filtered = useMemo(() => listed.filter((c) => matchesCustomerSearch(c, query)), [listed, query]);
+
+  function switchList(archived: boolean) {
+    if (archived === showArchived) return;
+    setShowArchived(archived);
+    setSelectedId((archived ? archivedCustomers : activeCustomers)[0]?.id ?? null);
+  }
 
   function selectCustomer(customer: Customer) {
     setSelectedId(customer.id);
@@ -138,10 +152,35 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
             <Plus size={16} />
           </Button>
         </div>
+        {archivedCustomers.length > 0 || showArchived ? (
+          <div role="tablist" aria-label="Quais clientes mostrar" className="mb-2 grid grid-cols-2 gap-1 rounded-full bg-brand-cream p-1 text-xs">
+            {[
+              { archived: false, label: `Ativos (${activeCustomers.length})` },
+              { archived: true, label: `Arquivados (${archivedCustomers.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                role="tab"
+                aria-selected={showArchived === tab.archived}
+                onClick={() => switchList(tab.archived)}
+                className={cn(
+                  "rounded-full px-3 py-1.5 font-medium transition",
+                  showArchived === tab.archived ? "bg-brand-forest text-brand-ink" : "text-brand-graphite/70 hover:text-brand-graphite"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {filtered.length === 0 ? (
             <p className="p-3 text-sm text-brand-graphite/60">
-              {customers.length === 0 ? "Nenhum cliente cadastrado." : "Nenhum cliente encontrado."}
+              {listed.length === 0
+                ? showArchived
+                  ? "Nenhum cliente arquivado."
+                  : "Nenhum cliente cadastrado."
+                : "Nenhum cliente encontrado."}
             </p>
           ) : (
             <ul className="space-y-1">
@@ -177,6 +216,11 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                 {selected.birthDate ? (
                   <p className="text-sm text-brand-graphite/70">Aniversário: {formatBirthDate(selected.birthDate)}</p>
                 ) : null}
+                {selected.archivedAt ? (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-cream px-3 py-1 text-xs font-medium text-brand-graphite/80">
+                    <Archive size={13} aria-hidden="true" /> Arquivado em {formatShortDatePtBR(salonDateOf(selected.archivedAt))}
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -189,12 +233,37 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                 >
                   <Pencil size={14} /> Editar
                 </Button>
-                <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setWaitOpen(true)}>
-                  <ListChecks size={14} /> Lista de espera
-                </Button>
-                <Button className="!px-3 !py-1.5 text-xs" onClick={() => setBookingOpen(true)}>
-                  <CalendarPlus size={14} /> Agendar
-                </Button>
+                {selected.archivedAt ? (
+                  <>
+                    {isAdmin ? (
+                      <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setRemoveOpen(true)}>
+                        <Trash2 size={14} /> Excluir
+                      </Button>
+                    ) : null}
+                    <Button
+                      className="!px-3 !py-1.5 text-xs"
+                      onClick={async () => {
+                        await setCustomerArchivedAction(selected.id, false);
+                        setShowArchived(false);
+                        router.refresh();
+                      }}
+                    >
+                      <ArchiveRestore size={14} /> Reativar
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setRemoveOpen(true)}>
+                      <Trash2 size={14} /> Remover
+                    </Button>
+                    <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setWaitOpen(true)}>
+                      <ListChecks size={14} /> Lista de espera
+                    </Button>
+                    <Button className="!px-3 !py-1.5 text-xs" onClick={() => setBookingOpen(true)}>
+                      <CalendarPlus size={14} /> Agendar
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -359,6 +428,16 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
       ) : null}
       <WaitlistModal open={waitOpen} customerId={selected?.id} onClose={() => setWaitOpen(false)} onSaved={() => setWaitOpen(false)} />
 
+      <RemoveCustomerModal
+        customer={removeOpen ? selected : null}
+        onClose={() => setRemoveOpen(false)}
+        onDone={(removedId) => {
+          setRemoveOpen(false);
+          setSelectedId(listed.find((c) => c.id !== removedId)?.id ?? null);
+          router.refresh();
+        }}
+      />
+
       <CustomerFormModal
         open={formOpen}
         customer={editing}
@@ -414,6 +493,164 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
         }}
       />
     </div>
+  );
+}
+
+function historySummary(h: CustomerHistoryCounts): string {
+  const parts: string[] = [];
+  const add = (n: number, one: string, many: string) => {
+    if (n > 0) parts.push(`${n} ${n === 1 ? one : many}`);
+  };
+  add(h.appointments, "agendamento", "agendamentos");
+  add(h.sales, "compra", "compras");
+  add(h.packages, "pacote", "pacotes");
+  add(h.records, "registro de acompanhamento", "registros de acompanhamento");
+  // Lançamento de caixa sem venda ligada (raro): só conta se nada acima explicar o histórico.
+  if (!parts.length) add(h.cashEntries, "lançamento no caixa", "lançamentos no caixa");
+  return parts.join(", ");
+}
+
+/**
+ * O aviso antes de tirar a ficha da lista. Arquivar é o caminho normal (reversível);
+ * excluir de vez só aparece liberado para o administrador e para ficha sem histórico.
+ */
+function RemoveCustomerModal({
+  customer,
+  onClose,
+  onDone,
+}: {
+  customer: Customer | null;
+  onClose: () => void;
+  onDone: (removedId: string) => void;
+}) {
+  const isAdmin = useIsAdmin();
+  const [history, setHistory] = useState<CustomerHistoryCounts | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customer) return;
+    setHistory(null);
+    setConfirmDelete(false);
+    setError(null);
+    getCustomerHistoryAction(customer.id).then(setHistory);
+  }, [customer]);
+
+  if (!customer) return <Modal open={false} onClose={onClose} title="Remover cliente">{null}</Modal>;
+
+  const summary = history ? historySummary(history) : "";
+  const canDelete = isAdmin && history !== null && summary === "";
+
+  async function archive() {
+    if (!customer) return;
+    setBusy(true);
+    await setCustomerArchivedAction(customer.id, true);
+    setBusy(false);
+    onDone(customer.id);
+  }
+
+  async function remove() {
+    if (!customer) return;
+    setBusy(true);
+    setError(null);
+    const result = await deleteCustomerAction(customer.id);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onDone(customer.id);
+  }
+
+  return (
+    <Modal open onClose={onClose} title={customer.archivedAt ? "Excluir cliente" : "Remover cliente"}>
+      <div className="space-y-4 text-sm text-brand-graphite">
+        <p>
+          O que fazer com a ficha de <strong>{customer.fullName}</strong>?
+        </p>
+
+        {history === null ? (
+          <p className="text-brand-graphite/60">Conferindo o histórico...</p>
+        ) : (
+          <>
+            {history.upcoming > 0 && !customer.archivedAt ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                Tem {history.upcoming} {history.upcoming === 1 ? "agendamento marcado" : "agendamentos marcados"}. Arquivar não
+                desmarca: se a cliente não vem mais, cancele na agenda.
+              </div>
+            ) : null}
+
+            {!customer.archivedAt ? (
+              <div className="rounded-xl border border-brand-beige p-4">
+                <p className="font-medium">Arquivar</p>
+                <p className="mt-1 text-brand-graphite/70">
+                  Some da lista, da busca e dos avisos do Início. O histórico continua nos relatórios e dá para reativar quando
+                  quiser, em Arquivados.
+                </p>
+                <Button className="mt-3 !px-4 !py-2 text-xs" onClick={archive} disabled={busy}>
+                  <Archive size={14} /> Arquivar
+                </Button>
+              </div>
+            ) : null}
+
+            {isAdmin ? (
+              <div className="rounded-xl border border-red-200 p-4">
+                <p className="font-medium text-red-700">Excluir para sempre</p>
+                {summary ? (
+                  <p className="mt-1 text-brand-graphite/70">
+                    Não dá para excluir: a ficha tem {summary}, que fazem parte do caixa e dos relatórios.
+                    {customer.archivedAt ? " Ela já está arquivada." : " Arquive em vez disso."}
+                  </p>
+                ) : confirmDelete ? (
+                  <>
+                    <p className="mt-1 text-red-700">
+                      Tem certeza? A ficha, as observações e a lista de espera dela serão apagadas. <strong>Não dá para desfazer.</strong>
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button variant="ghost" className="!px-4 !py-2 text-xs" onClick={() => setConfirmDelete(false)} disabled={busy}>
+                        Voltar
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={remove}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-xs font-medium text-snow transition hover:bg-red-700 disabled:opacity-50"
+                      >
+                        <Trash2 size={14} /> {busy ? "Excluindo..." : "Sim, excluir para sempre"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-brand-graphite/70">
+                      Sem agendamentos, compras ou pacotes: serve para cadastro feito por engano ou duplicado. Apaga a ficha de vez.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      disabled={!canDelete || busy}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-red-300 px-4 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 size={14} /> Excluir...
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : customer.archivedAt ? (
+              <p className="text-brand-graphite/70">Só o administrador pode excluir uma ficha de vez.</p>
+            ) : null}
+          </>
+        )}
+
+        {error ? <p className="text-red-600">{error}</p> : null}
+        <div className="flex justify-end pt-1">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

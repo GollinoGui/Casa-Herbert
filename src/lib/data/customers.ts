@@ -1,12 +1,20 @@
 import type { AppointmentWithRelations, Customer } from "@/types";
 import { canonicalPhone } from "@/lib/utils/phone";
 import { addDaysToDateStr, diffInCalendarDays, todayDateStr } from "@/lib/utils/date-format";
-import { fetchAll, getSupabase, PG_UNIQUE_VIOLATION, unwrap } from "@/lib/supabase/server";
+import { fetchAll, getSupabase, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION, unwrap } from "@/lib/supabase/server";
 import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations, toCustomer } from "@/lib/supabase/mappers";
 
-export async function getCustomers(): Promise<Customer[]> {
-  const rows = unwrap(await getSupabase().from("customers").select("*"));
+/** Só os ativos, salvo `includeArchived` (a tela de Clientes, que tem a aba de arquivados). */
+export async function getCustomers({ includeArchived = false } = {}): Promise<Customer[]> {
+  let query = getSupabase().from("customers").select("*");
+  if (!includeArchived) query = query.is("archived_at", null);
+  const rows = unwrap(await query);
   return rows.map(toCustomer).sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
+}
+
+async function getArchivedCustomerIds(): Promise<Set<string>> {
+  const rows = unwrap(await getSupabase().from("customers").select("id").not("archived_at", "is", null));
+  return new Set(rows.map((r) => r.id as string));
 }
 
 export async function getCustomerById(id: string): Promise<Customer | null> {
@@ -51,10 +59,12 @@ export async function findOrCreateCustomer(input: FindOrCreateCustomerInput): Pr
 
   const existing = await findCustomerByPhone(input.phone);
   if (existing) {
-    if (input.email && !existing.email) {
-      const row = unwrap(
-        await supabase.from("customers").update({ email: input.email }).eq("id", existing.id).select("*").single()
-      );
+    // Cliente arquivado que volta a pedir horário volta para a lista.
+    const patch: Record<string, unknown> = {};
+    if (input.email && !existing.email) patch.email = input.email;
+    if (existing.archivedAt) patch.archived_at = null;
+    if (Object.keys(patch).length) {
+      const row = unwrap(await supabase.from("customers").update(patch).eq("id", existing.id).select("*").single());
       return toCustomer(row);
     }
     return existing;
@@ -90,7 +100,7 @@ async function phoneTakenError(phone: string): Promise<SaveCustomerResult> {
   return {
     ok: false,
     error: owner
-      ? `Esse telefone já está cadastrado para ${owner.fullName}.`
+      ? `Esse telefone já está cadastrado para ${owner.fullName}${owner.archivedAt ? " (nos arquivados: reative a ficha)" : ""}.`
       : "Esse telefone já está cadastrado para outro cliente.",
   };
 }
@@ -137,7 +147,9 @@ export interface UpcomingBirthday {
  */
 export async function getUpcomingBirthdays(days = 7): Promise<UpcomingBirthday[]> {
   const today = todayDateStr();
-  const rows = unwrap(await getSupabase().from("customers").select("*").not("birth_date", "is", null));
+  const rows = unwrap(
+    await getSupabase().from("customers").select("*").not("birth_date", "is", null).is("archived_at", null)
+  );
   const window = new Map<string, { date: string; daysAway: number }>();
   for (let i = 0; i < days; i++) {
     const date = addDaysToDateStr(today, i);
@@ -169,7 +181,7 @@ export interface LapsedCustomer {
 export async function getLapsedCustomers(lapsedDays: number, limit = 8): Promise<{ total: number; list: LapsedCustomer[] }> {
   const supabase = getSupabase();
   const today = todayDateStr();
-  const [completed, upcoming] = await Promise.all([
+  const [completed, upcoming, archived] = await Promise.all([
     fetchAll<{ id: string; customer_id: string; appointment_date: string }>((from, to) =>
       supabase
         .from("appointments")
@@ -189,6 +201,7 @@ export async function getLapsedCustomers(lapsedDays: number, limit = 8): Promise
         .order("id")
         .range(from, to)
     ),
+    getArchivedCustomerIds(),
   ]);
 
   const lastVisit = new Map<string, string>();
@@ -199,7 +212,7 @@ export async function getLapsedCustomers(lapsedDays: number, limit = 8): Promise
   const booked = new Set(upcoming.map((a) => a.customer_id));
   const cutoff = addDaysToDateStr(today, -lapsedDays);
   const lapsed = [...lastVisit]
-    .filter(([id, date]) => date <= cutoff && !booked.has(id))
+    .filter(([id, date]) => date <= cutoff && !booked.has(id) && !archived.has(id))
     .sort((a, b) => b[1].localeCompare(a[1]));
   if (!lapsed.length) return { total: 0, list: [] };
 
@@ -247,7 +260,7 @@ export async function getReturnDueCustomers(aheadDays = 7, limit = 8): Promise<{
   const serviceById = new Map(services.map((s) => [s.id as string, s as { id: string; name: string; return_days: number }]));
   const longest = Math.max(...services.map((s) => Number(s.return_days)));
 
-  const [completed, upcoming] = await Promise.all([
+  const [completed, upcoming, archived] = await Promise.all([
     fetchAll<{ id: string; customer_id: string; service_id: string; appointment_date: string }>((from, to) =>
       supabase
         .from("appointments")
@@ -268,6 +281,7 @@ export async function getReturnDueCustomers(aheadDays = 7, limit = 8): Promise<{
         .order("id")
         .range(from, to)
     ),
+    getArchivedCustomerIds(),
   ]);
 
   const last = new Map<string, { customerId: string; serviceId: string; date: string }>();
@@ -282,7 +296,7 @@ export async function getReturnDueCustomers(aheadDays = 7, limit = 8): Promise<{
   const latest = addDaysToDateStr(today, aheadDays);
   const best = new Map<string, { serviceName: string; lastVisit: string; dueDate: string }>();
   for (const { customerId, serviceId, date } of last.values()) {
-    if (booked.has(customerId)) continue;
+    if (booked.has(customerId) || archived.has(customerId)) continue;
     const service = serviceById.get(serviceId)!;
     const dueDate = addDaysToDateStr(date, Number(service.return_days));
     if (dueDate < earliest || dueDate > latest) continue;
@@ -300,4 +314,69 @@ export async function getReturnDueCustomers(aheadDays = 7, limit = 8): Promise<{
     return customer ? [{ customer, ...info, daysUntil: diffInCalendarDays(info.dueDate, today) }] : [];
   });
   return { total: sorted.length, list };
+}
+
+export async function setCustomerArchived(id: string, archived: boolean): Promise<Customer | null> {
+  const row = unwrap(
+    await getSupabase()
+      .from("customers")
+      .update({ archived_at: archived ? new Date().toISOString() : null })
+      .eq("id", id)
+      .select("*")
+      .maybeSingle()
+  );
+  return row ? toCustomer(row) : null;
+}
+
+export interface CustomerHistoryCounts {
+  appointments: number;
+  /** Agendamentos ainda por vir (PENDING/CONFIRMED de hoje em diante). */
+  upcoming: number;
+  sales: number;
+  packages: number;
+  records: number;
+  cashEntries: number;
+}
+
+/** O que liga a ficha ao histórico. Com qualquer coisa aqui, a ficha só pode ser arquivada. */
+export async function getCustomerHistoryCounts(id: string): Promise<CustomerHistoryCounts> {
+  const supabase = getSupabase();
+  const of = (table: string) => supabase.from(table).select("id", { count: "exact", head: true }).eq("customer_id", id);
+  const counted = async (query: PromiseLike<{ count: number | null; error: { message: string } | null }>) => {
+    const { count, error } = await query;
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  };
+  const [appointments, upcoming, sales, packages, records, cashEntries] = await Promise.all([
+    counted(of("appointments")),
+    counted(of("appointments").in("status", ["PENDING", "CONFIRMED"]).gte("appointment_date", todayDateStr())),
+    counted(of("sales")),
+    counted(of("customer_packages")),
+    counted(of("customer_records")),
+    counted(of("cash_entries")),
+  ]);
+  return { appointments, upcoming, sales, packages, records, cashEntries };
+}
+
+export function hasCustomerHistory(c: CustomerHistoryCounts): boolean {
+  return c.appointments + c.sales + c.packages + c.records + c.cashEntries > 0;
+}
+
+export type DeleteCustomerResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Exclui de vez só a ficha sem histórico (a lista de espera vai junto, em cascata).
+ * A FK do banco é a garantia final: se algo foi ligado à ficha entre a conferência
+ * e o delete, o Postgres recusa e a resposta manda arquivar.
+ */
+export async function deleteCustomer(id: string): Promise<DeleteCustomerResult> {
+  const blocked: DeleteCustomerResult = {
+    ok: false,
+    error: "Esta ficha tem histórico (agendamentos, compras, pacotes ou acompanhamento) e não pode ser excluída. Arquive em vez disso.",
+  };
+  if (hasCustomerHistory(await getCustomerHistoryCounts(id))) return blocked;
+  const result = await getSupabase().from("customers").delete().eq("id", id);
+  if (result.error?.code === PG_FOREIGN_KEY_VIOLATION) return blocked;
+  unwrap(result);
+  return { ok: true };
 }

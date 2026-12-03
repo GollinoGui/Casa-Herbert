@@ -69,6 +69,8 @@ export interface Customer {
   birthDate: string | null;
   /** Quando a cliente autorizou fotos de acompanhamento; null = sem autorização. */
   photoConsentAt: string | null;
+  /** Arquivado: fora das listas e avisos, histórico mantido; null = ativo. */
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

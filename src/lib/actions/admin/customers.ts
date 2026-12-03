@@ -1,13 +1,17 @@
 "use server";
 
-import { requireStaff } from "@/lib/auth/require-admin";
+import { requireAdmin, requireStaff } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import {
   createCustomer,
+  deleteCustomer,
   getCustomerAppointments,
+  getCustomerHistoryCounts,
   getCustomers,
   updateCustomer,
+  setCustomerArchived,
   updateCustomerNotes,
+  type DeleteCustomerResult,
   type SaveCustomerResult,
 } from "@/lib/data/customers";
 import { customerFormSchema } from "@/lib/booking/validators";
@@ -48,5 +52,31 @@ export async function saveCustomerAction(
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agendamentos");
   revalidatePath("/admin/agenda");
+  return result;
+}
+
+function revalidateCustomerPages() {
+  revalidatePath("/admin");
+  revalidatePath("/admin/clientes");
+}
+
+export async function getCustomerHistoryAction(id: string) {
+  await requireStaff();
+  return getCustomerHistoryCounts(id);
+}
+
+/** Reversível: a secretária também arquiva e reativa. */
+export async function setCustomerArchivedAction(id: string, archived: boolean) {
+  await requireStaff();
+  const customer = await setCustomerArchived(id, archived);
+  revalidateCustomerPages();
+  return customer;
+}
+
+/** Irreversível: só o administrador, e só ficha sem histórico (conferido em deleteCustomer). */
+export async function deleteCustomerAction(id: string): Promise<DeleteCustomerResult> {
+  await requireAdmin();
+  const result = await deleteCustomer(id);
+  if (result.ok) revalidateCustomerPages();
   return result;
 }
