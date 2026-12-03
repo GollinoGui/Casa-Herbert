@@ -15,28 +15,28 @@ import { getServiceRecipes, replaceServiceRecipe } from "@/lib/data/service-prod
 export async function createServiceAction(input: ServiceInput) {
   await requireAdmin();
   const service = await createService(input);
-  revalidatePath("/admin/servicos");
+  revalidatePath("/admin/configuracoes");
   return service;
 }
 
 export async function updateServiceAction(id: string, input: Partial<ServiceInput>) {
   await requireAdmin();
   const service = await updateService(id, input);
-  revalidatePath("/admin/servicos");
+  revalidatePath("/admin/configuracoes");
   return service;
 }
 
 export async function setServiceActiveAction(id: string, isActive: boolean) {
   await requireAdmin();
   const service = await setServiceActive(id, isActive);
-  revalidatePath("/admin/servicos");
+  revalidatePath("/admin/configuracoes");
   return service;
 }
 
 export async function moveServiceAction(id: string, direction: "up" | "down") {
   await requireAdmin();
   await moveService(id, direction);
-  revalidatePath("/admin/servicos");
+  revalidatePath("/admin/configuracoes");
   revalidatePath("/");
 }
 
@@ -63,6 +63,6 @@ export async function saveServiceRecipeAction(
     return { ok: false, error: "O mesmo produto aparece duas vezes." };
   }
   await replaceServiceRecipe(serviceId, clean);
-  revalidatePath("/admin/servicos");
+  revalidatePath("/admin/configuracoes");
   return { ok: true };
 }

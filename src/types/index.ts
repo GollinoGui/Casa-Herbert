@@ -409,6 +409,9 @@ export interface CustomerPackage {
 export interface CashDrawerPreview {
   firstClosing: boolean;
   previousAt: string | null;
+  /** Há abertura depois do último fechamento: o esperado parte dela. */
+  isOpen: boolean;
+  openedAt: string | null;
   openingCents: number;
   cashInCents: number;
   cashOutCents: number;
@@ -426,6 +429,18 @@ export interface CashClosing {
   withdrawnCents: number;
   differenceCents: number;
   /** Diferença lançada no livro-caixa como ajuste. */
+  posted: boolean;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CashOpening {
+  id: string;
+  openingDate: string;
+  /** null quando ainda não havia fechamento para comparar. */
+  expectedCents: number | null;
+  countedCents: number;
+  differenceCents: number | null;
   posted: boolean;
   notes: string | null;
   createdAt: string;

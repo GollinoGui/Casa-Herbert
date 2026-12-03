@@ -17,6 +17,7 @@ import {
 import { getActiveProfessionals, getAppointmentProducts, setAppointmentProducts } from "@/lib/data/professionals";
 import {
   adminCreateAppointment,
+  adminFreeTimes,
   adminRescheduleAppointment,
   type AdminCreateAppointmentInput,
 } from "@/lib/data/availability";
@@ -28,6 +29,7 @@ function revalidateAppointmentPaths() {
   revalidatePath("/admin/agenda");
   revalidatePath("/admin/agendamentos");
   revalidatePath("/admin/clientes");
+  revalidatePath("/admin/servicos");
 }
 
 export async function listAppointmentsAction(
@@ -100,6 +102,12 @@ export async function adminCreateAppointmentAction(input: AdminCreateAppointment
   const result = await adminCreateAppointment(allowed);
   revalidateAppointmentPaths();
   return result;
+}
+
+export async function adminFreeTimesAction(serviceId: string, date: string): Promise<string[]> {
+  await requireStaff();
+  if (!serviceId || serviceId.length > 64 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  return adminFreeTimes(serviceId, date);
 }
 
 export async function adminRescheduleAppointmentAction(id: string, newDate: string, newStartTime: string) {

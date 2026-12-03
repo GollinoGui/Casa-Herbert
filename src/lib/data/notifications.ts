@@ -155,12 +155,12 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       count: returns,
     });
   }
-  if (drawer && (drawer.cashInCents > 0 || drawer.cashOutCents > 0)) {
+  if (drawer && (drawer.isOpen || drawer.cashInCents > 0 || drawer.cashOutCents > 0)) {
     list.push({
       kind: "cashClosing",
       tone: "aviso",
       title: "Fechar o caixa de hoje",
-      detail: "Houve movimento em dinheiro desde o último fechamento.",
+      detail: drawer.isOpen ? "O caixa está aberto." : "Houve movimento em dinheiro desde o último fechamento.",
       href: "/admin/financeiro?aba=fechamento",
       count: 1,
     });

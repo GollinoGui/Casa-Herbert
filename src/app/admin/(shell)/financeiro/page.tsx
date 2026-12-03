@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { FinanceiroManager } from "@/components/admin/FinanceiroManager";
 import { CashClosingPanel } from "@/components/admin/CashClosingPanel";
 import { getBalance, getStatement } from "@/lib/data/financials";
-import { getCashDrawerPreview, listCashClosings } from "@/lib/data/cash-closings";
+import { getCashDrawerPreview, listCashClosings, listCashOpenings } from "@/lib/data/cash-closings";
 import { monthRange, parseListFilters } from "@/lib/utils/list-filters";
 import { todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Financeiro" };
 
 const TABS = [
   { value: "extrato", label: "Saldo e extrato" },
-  { value: "fechamento", label: "Fechamento do caixa" },
+  { value: "fechamento", label: "Abrir e fechar o caixa" },
 ] as const;
 
 export default async function FinanceiroPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
@@ -40,16 +40,20 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
   );
 
   if (tab === "fechamento") {
-    const [preview, closings] = await Promise.all([getCashDrawerPreview(), listCashClosings()]);
+    const [preview, closings, openings] = await Promise.all([getCashDrawerPreview(), listCashClosings(), listCashOpenings()]);
     return (
       <div className="space-y-6">
         <PageHeader
           eyebrow="Financeiro"
-          title="Fechamento do caixa"
+          title="Abrir e fechar o caixa"
           guideKey="fechamento"
           guide={[
-            <>No fim do dia, conte o dinheiro da gaveta e informe o valor. Pix e cartão não entram aqui: só espécie.</>,
-            <>O sistema compara com o que deveria ter: o que ficou no último fechamento, mais as entradas e menos as saídas em dinheiro.</>,
+            <>
+              No começo do dia, clique em <strong>Abrir o caixa</strong> e informe o troco que está na gaveta. Pix e cartão não
+              entram aqui: só espécie.
+            </>,
+            <>No fim do dia, conte o dinheiro da gaveta e clique em <strong>Fechar o caixa</strong>.</>,
+            <>O sistema compara com o que deveria ter: o troco da abertura, mais as entradas e menos as saídas em dinheiro.</>,
             <>
               Se levar dinheiro para o banco, informe em <strong>Levei para o banco</strong>. O saldo total não muda, só a gaveta.
             </>,
@@ -57,7 +61,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
           ]}
         />
         {tabs}
-        <CashClosingPanel preview={preview} closings={closings} />
+        <CashClosingPanel preview={preview} closings={closings} openings={openings} />
       </div>
     );
   }

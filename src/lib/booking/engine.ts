@@ -179,3 +179,57 @@ export function isSlotStillAvailable(
     (s) => timeToMinutes(s.startTime) === candidateStart && timeToMinutes(s.endTime) === candidateEnd
   );
 }
+
+export type SlotRejection =
+  | { code: "PAST_DATE" | "TOO_SOON" | "PAST_TIME" | "CLOSED_DAY" | "BLOCKED_DAY" }
+  | { code: "OUTSIDE_HOURS"; windows: TimeRange[]; endTime: string }
+  | { code: "OFF_GRID"; stepMinutes: number }
+  | { code: "CONFLICT"; startTime: string; endTime: string; bufferMinutes: number }
+  | { code: "BLOCKED"; startTime: string; endTime: string };
+
+/**
+ * Por que `startTime` não está entre os horários de getAvailableSlots — mesmas regras,
+ * na mesma ordem, só que devolvendo o motivo. null = o horário está livre.
+ */
+export function explainSlotRejection(params: GetAvailableSlotsParams, startTime: string): SlotRejection | null {
+  const { dateStr, durationMinutes, businessHours, specialHours, blockedSlots, activeAppointments, settings } = params;
+  const today = params.today ?? todayDateStr();
+  const nowTime = params.nowTime ?? nowTimeStr();
+
+  if (isPastDate(dateStr, today)) return { code: "PAST_DATE" };
+  if (!isDateAdvanceOk(dateStr, settings.minAdvanceDays, today)) return { code: "TOO_SOON" };
+
+  const windows = getEffectiveWindows(dateStr, businessHours, specialHours);
+  if (windows.length === 0) return { code: "CLOSED_DAY" };
+  const dayBlocks = blockedSlots.filter((b) => dateStr >= b.startDate && dateStr <= b.endDate);
+  if (dayBlocks.some((b) => b.isFullDay)) return { code: "BLOCKED_DAY" };
+
+  const start = timeToMinutes(startTime);
+  const end = start + durationMinutes;
+  if (dateStr === today && start <= timeToMinutes(nowTime)) return { code: "PAST_TIME" };
+
+  const window = windows.find((w) => start >= timeToMinutes(w.startTime) && end <= timeToMinutes(w.endTime));
+  if (!window) return { code: "OUTSIDE_HOURS", windows, endTime: addMinutesToTime(startTime, durationMinutes) };
+  if ((start - timeToMinutes(window.startTime)) % settings.slotStepMinutes !== 0) {
+    return { code: "OFF_GRID", stepMinutes: settings.slotStepMinutes };
+  }
+
+  const conflict = activeAppointments.find((a) =>
+    rangesOverlap(
+      start,
+      end,
+      timeToMinutes(a.startTime) - settings.bufferMinutes,
+      timeToMinutes(a.endTime) + settings.bufferMinutes
+    )
+  );
+  if (conflict) {
+    return { code: "CONFLICT", startTime: conflict.startTime, endTime: conflict.endTime, bufferMinutes: settings.bufferMinutes };
+  }
+
+  const block = dayBlocks.find(
+    (b) => b.startTime && b.endTime && rangesOverlap(start, end, timeToMinutes(b.startTime), timeToMinutes(b.endTime))
+  );
+  if (block) return { code: "BLOCKED", startTime: block.startTime!, endTime: block.endTime! };
+
+  return null;
+}

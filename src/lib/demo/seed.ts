@@ -563,6 +563,7 @@ export function buildSeed(): Tables {
     service_packages,
     customer_packages,
     cash_closings: [],
+    cash_openings: [],
     waitlist,
     customer_records,
     customer_record_photos: [],

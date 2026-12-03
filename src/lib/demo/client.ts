@@ -83,7 +83,8 @@ const DEFAULTS: Record<string, () => Row> = {
   purchases: () => ({ supplier: null, notes: null }),
   service_packages: () => ({ valid_days: null, is_active: true }),
   customer_packages: () => ({ package_id: null, status: "active", expires_on: null }),
-  cash_closings: () => ({ withdrawn_cents: 0, adjustment_entry_id: null, notes: null }),
+  cash_closings: () => ({ withdrawn_cents: 0, adjustment_entry_id: null, notes: null, opening_id: null }),
+  cash_openings: () => ({ expected_cents: null, difference_cents: null, adjustment_entry_id: null, notes: null }),
   waitlist: () => ({ service_id: null, period: "any", notes: null, status: "waiting" }),
   customer_records: () => ({ appointment_id: null, notes: null }),
 };

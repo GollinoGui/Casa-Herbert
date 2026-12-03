@@ -119,7 +119,7 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
       info.revert();
       setDragError(
         result.error === "SLOT_NO_LONGER_AVAILABLE"
-          ? "Esse horário não está disponível — o agendamento foi mantido no horário original."
+          ? `${result.message ?? "Esse horário não está disponível."} O agendamento foi mantido no horário original.`
           : result.error
       );
       return;

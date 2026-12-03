@@ -213,7 +213,11 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
       const result = await adminRescheduleAppointmentAction(appointment.id, newDate, newTime);
       if (!result.ok) {
         setRescheduleError(
-          result.error === "SLOT_NO_LONGER_AVAILABLE" ? "Esse horário não está livre (ocupado, fechado ou fora do expediente)." : result.error
+          result.error === "SLOT_NO_LONGER_AVAILABLE"
+            ? `${result.message ?? "Esse horário não está livre."}${
+                result.freeTimes?.length ? ` Livres nesse dia: ${result.freeTimes.slice(0, 12).join(", ")}.` : ""
+              }`
+            : result.error
         );
         return;
       }

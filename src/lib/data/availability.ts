@@ -9,7 +9,13 @@ import type {
   SpecialHours,
 } from "@/types";
 import { bookingRequestSchema, type BookingRequestInput } from "@/lib/booking/validators";
-import { getAvailableSlots as computeAvailableSlots, type BusyInterval } from "@/lib/booking/engine";
+import {
+  explainSlotRejection,
+  getAvailableSlots as computeAvailableSlots,
+  type BusyInterval,
+  type GetAvailableSlotsParams,
+  type SlotRejection,
+} from "@/lib/booking/engine";
 import { addDaysToDateStr, addMinutesToTime, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { getSupabase, PG_EXCLUSION_VIOLATION, unwrap } from "@/lib/supabase/server";
 import {
@@ -67,17 +73,19 @@ async function loadBookingContext(dateFrom: string, dateTo: string): Promise<Boo
   };
 }
 
-function computeForDate(
+type ComputeOptions = { excludeAppointmentId?: string; ignoreMinAdvance?: boolean };
+
+function engineParams(
   ctx: BookingContext,
   dateStr: string,
   durationMinutes: number,
-  options: { excludeAppointmentId?: string; ignoreMinAdvance?: boolean } = {}
-): AvailabilityResult {
+  options: ComputeOptions = {}
+): GetAvailableSlotsParams {
   const activeAppointments: BusyInterval[] = ctx.appointments
     .filter((a) => a.date === dateStr && a.id !== options.excludeAppointmentId)
     .map((a) => ({ startTime: a.startTime, endTime: a.endTime }));
 
-  return computeAvailableSlots({
+  return {
     dateStr,
     durationMinutes,
     businessHours: ctx.businessHours,
@@ -85,7 +93,67 @@ function computeForDate(
     blockedSlots: ctx.blockedSlots,
     activeAppointments,
     settings: options.ignoreMinAdvance ? { ...ctx.settings, minAdvanceDays: 0 } : ctx.settings,
-  });
+  };
+}
+
+function computeForDate(
+  ctx: BookingContext,
+  dateStr: string,
+  durationMinutes: number,
+  options: ComputeOptions = {}
+): AvailabilityResult {
+  return computeAvailableSlots(engineParams(ctx, dateStr, durationMinutes, options));
+}
+
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}
+
+function joinPtBR(items: string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+}
+
+function describeRejection(r: SlotRejection, startTime: string, durationMinutes: number): string {
+  switch (r.code) {
+    case "PAST_DATE":
+      return "Essa data já passou.";
+    case "TOO_SOON":
+      return "Essa data está antes da antecedência mínima.";
+    case "PAST_TIME":
+      return "Esse horário de hoje já passou.";
+    case "CLOSED_DAY":
+      return "O salão não atende nesse dia. Para abrir uma exceção, use Horários especiais.";
+    case "BLOCKED_DAY":
+      return "Esse dia está bloqueado inteiro em Bloqueios.";
+    case "OUTSIDE_HOURS":
+      return `O serviço dura ${formatDuration(durationMinutes)}: começando às ${startTime}, termina às ${r.endTime} e passa do horário de atendimento desse dia (${joinPtBR(
+        r.windows.map((w) => `${w.startTime} às ${w.endTime}`)
+      )}).`;
+    case "OFF_GRID":
+      return `A agenda anda de ${r.stepMinutes} em ${r.stepMinutes} minutos a partir da abertura. Escolha um dos horários abaixo.`;
+    case "CONFLICT":
+      return `Bate com outro agendamento das ${r.startTime} às ${r.endTime}${
+        r.bufferMinutes ? `, contando ${r.bufferMinutes} min de intervalo entre atendimentos` : ""
+      }.`;
+    case "BLOCKED":
+      return `Esse horário está bloqueado das ${r.startTime} às ${r.endTime} (Bloqueios).`;
+  }
+}
+
+/**
+ * Recusa com o motivo e os horários em que o serviço cabe no dia, os dois tirados do
+ * engine com os mesmos dados da validação.
+ */
+function slotRejected(params: GetAvailableSlotsParams, startTime: string): CreateAppointmentResult {
+  const rejection = explainSlotRejection(params, startTime);
+  const freeTimes = computeAvailableSlots(params).slots.map((s) => s.startTime);
+  const message = rejection
+    ? describeRejection(rejection, startTime, params.durationMinutes)
+    : "Esse horário acabou de ser ocupado. Escolha outro.";
+  return { ok: false, error: "SLOT_NO_LONGER_AVAILABLE", message, freeTimes };
 }
 
 async function getActiveService(serviceId: string): Promise<Service | null> {
@@ -153,7 +221,8 @@ export async function findNextAvailableDate(fromDateStr: string, serviceId: stri
 
 export type CreateAppointmentResult =
   | { ok: true; appointment: AppointmentWithRelations }
-  | { ok: false; error: string };
+  /** message/freeTimes: motivo exato e horários livres do dia, quando a recusa é de horário. */
+  | { ok: false; error: string; message?: string; freeTimes?: string[] };
 
 const SLOT_TAKEN: CreateAppointmentResult = { ok: false, error: "SLOT_NO_LONGER_AVAILABLE" };
 
@@ -291,30 +360,36 @@ export interface AdminCreateAppointmentInput {
  * Herbert confirmando, não faz sentido nascer PENDING esperando confirmação dele mesmo).
  */
 export async function adminCreateAppointment(input: AdminCreateAppointmentInput): Promise<CreateAppointmentResult> {
-  let customerId = input.customerId;
-  if (!customerId && input.newCustomer) {
-    const customer = await findOrCreateCustomer(input.newCustomer);
-    customerId = customer.id;
-  }
-  if (!customerId) {
+  if (!input.customerId && !input.newCustomer) {
     return { ok: false, error: "Selecione um cliente ou informe os dados de um novo cliente." };
   }
 
-  const [customer, service, ctx] = await Promise.all([
-    getSupabase().from("customers").select("id").eq("id", customerId).maybeSingle(),
-    getActiveService(input.serviceId),
-    loadBookingContext(input.date, input.date),
-  ]);
-  if (!unwrap(customer)) return { ok: false, error: "Cliente não encontrado." };
+  const [service, ctx] = await Promise.all([getActiveService(input.serviceId), loadBookingContext(input.date, input.date)]);
   if (!service) return { ok: false, error: "Serviço indisponível." };
+
+  const priceCents = input.priceCentsOverride !== undefined ? input.priceCentsOverride : service.priceCents;
+  const discountCents = input.discountCents ?? 0;
+  if (!Number.isInteger(discountCents) || discountCents < 0) {
+    return { ok: false, error: "O desconto não pode ser negativo." };
+  }
 
   if (input.pastVisit) {
     if (!isPastMoment(input.date, input.startTime)) {
       return { ok: false, error: "Esse horário ainda não passou. Para um atendimento futuro, agende normalmente." };
     }
   } else {
-    const availability = computeForDate(ctx, input.date, service.durationMinutes, { ignoreMinAdvance: true });
-    if (!availability.slots.some((s) => s.startTime === input.startTime)) return SLOT_TAKEN;
+    const params = engineParams(ctx, input.date, service.durationMinutes, { ignoreMinAdvance: true });
+    if (!computeAvailableSlots(params).slots.some((s) => s.startTime === input.startTime)) {
+      return slotRejected(params, input.startTime);
+    }
+  }
+
+  // Cliente novo só é gravado depois de o horário passar, para não sobrar cadastro de uma tentativa recusada.
+  let customerId = input.customerId;
+  if (!customerId && input.newCustomer) {
+    customerId = (await findOrCreateCustomer(input.newCustomer)).id;
+  } else if (!unwrap(await getSupabase().from("customers").select("id").eq("id", customerId!).maybeSingle())) {
+    return { ok: false, error: "Cliente não encontrado." };
   }
 
   const now = new Date().toISOString();
@@ -327,8 +402,8 @@ export async function adminCreateAppointment(input: AdminCreateAppointmentInput)
     end_time: addMinutesToTime(input.startTime, service.durationMinutes),
     status,
     admin_notes: input.adminNotes || null,
-    price_cents: input.priceCentsOverride !== undefined ? input.priceCentsOverride : service.priceCents,
-    discount_cents: input.discountCents ?? 0,
+    price_cents: priceCents,
+    discount_cents: discountCents,
     professional_id: input.professionalId || null,
     confirmed_at: status === "CONFIRMED" ? now : null,
   });
@@ -354,17 +429,26 @@ export async function adminRescheduleAppointment(
     return { ok: false, error: "Só é possível reagendar agendamentos pendentes ou confirmados." };
   }
 
-  const availability = computeForDate(ctx, newDate, appointment.service.durationMinutes, {
+  const params = engineParams(ctx, newDate, appointment.service.durationMinutes, {
     excludeAppointmentId: id,
     ignoreMinAdvance: true,
   });
-  if (!availability.slots.some((s) => s.startTime === newStartTime)) return SLOT_TAKEN;
+  if (!computeAvailableSlots(params).slots.some((s) => s.startTime === newStartTime)) {
+    return slotRejected(params, newStartTime);
+  }
 
   return moveAppointment(id, {
     appointment_date: newDate,
     start_time: newStartTime,
     end_time: addMinutesToTime(newStartTime, appointment.service.durationMinutes),
   });
+}
+
+/** Horários em que o serviço cabe no dia, pela regra do agendamento manual (sem antecedência mínima). */
+export async function adminFreeTimes(serviceId: string, date: string): Promise<string[]> {
+  const [service, ctx] = await Promise.all([getActiveService(serviceId), loadBookingContext(date, date)]);
+  if (!service) return [];
+  return computeForDate(ctx, date, service.durationMinutes, { ignoreMinAdvance: true }).slots.map((s) => s.startTime);
 }
 
 export type SessionSlotProblem = "PAST_DATE" | "CLOSED" | "TAKEN";

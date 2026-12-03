@@ -23,6 +23,7 @@ function revalidateMoneyPaths() {
     "/admin/agendamentos",
     "/admin/clientes",
     "/admin/vendas",
+    "/admin/servicos",
     "/admin/estoque",
     "/admin/financeiro",
     "/admin/contas-a-receber",

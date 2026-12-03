@@ -73,7 +73,7 @@ export const SITE_IMAGE_PAGES: SiteImagePage[] = [
       },
     ],
     elsewhere: [
-      { label: "Carrossel “Nossos cuidados”", href: "/admin/servicos", linkLabel: "Editar em Serviços" },
+      { label: "Carrossel “Nossos cuidados”", href: "/admin/configuracoes?aba=servicos", linkLabel: "Editar em Configurações > Serviços" },
       { label: "Seção “Resultados”", href: "/admin/galeria", linkLabel: "Editar em Galeria" },
       { label: "Produtos na conversa de WhatsApp", href: "/admin/estoque", linkLabel: "Editar em Estoque" },
     ],

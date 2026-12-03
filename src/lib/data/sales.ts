@@ -1,5 +1,6 @@
-import type { PaymentMethod, Sale, SaleItem, SaleStatus } from "@/types";
+import type { AppointmentWithRelations, PaymentMethod, Sale, SaleItem, SaleStatus } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { listAppointments } from "@/lib/data/appointments";
 
 export type SaleLineInput =
   | { type: "service"; serviceId: string; unitPriceCents: number; quantity?: number }
@@ -125,4 +126,20 @@ export async function listOpenSales(customerId?: string): Promise<Sale[]> {
     .order("due_date", { ascending: true });
   if (customerId) query = query.eq("customer_id", customerId);
   return unwrap(await query).map(toSale);
+}
+
+/**
+ * Atendimentos concluídos no período que não têm venda ativa com serviço: sessões de pacote
+ * (o dinheiro entrou na venda do pacote) e "Concluir sem venda". A tela de Serviços mostra os dois.
+ */
+export async function listCompletedWithoutServiceSale(dateFrom?: string, dateTo?: string): Promise<AppointmentWithRelations[]> {
+  const done = await listAppointments({ status: ["COMPLETED"], dateFrom, dateTo });
+  if (done.length === 0) return [];
+  const sales = unwrap(
+    await getSupabase().from("sales").select(SALE_SELECT).in("appointment_id", done.map((a) => a.id))
+  ).map(toSale);
+  const charged = new Set(
+    sales.filter((s) => s.status !== "cancelled" && s.items.some((i) => i.type === "service")).map((s) => s.appointmentId)
+  );
+  return done.filter((a) => !charged.has(a.id)).reverse();
 }

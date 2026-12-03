@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { closeCashDrawer, getCashDrawerPreview } from "@/lib/data/cash-closings";
+import { closeCashDrawer, getCashDrawerPreview, openCashDrawer } from "@/lib/data/cash-closings";
 
 const closeSchema = z.object({
   countedCents: z.number().int().min(0, "Informe quanto tem na gaveta."),
@@ -12,6 +12,18 @@ const closeSchema = z.object({
   postDifference: z.boolean(),
   notes: z.string().trim().max(500).optional(),
 });
+
+const openSchema = z.object({
+  countedCents: z.number().int().min(0, "Informe quanto tem de troco na gaveta."),
+  postDifference: z.boolean(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+function revalidateCashPaths() {
+  revalidatePath("/admin");
+  revalidatePath("/admin/financeiro");
+  revalidatePath("/admin/relatorios");
+}
 
 export async function getCashDrawerPreviewAction(openingCents = 0) {
   await requireAdmin();
@@ -23,10 +35,15 @@ export async function closeCashDrawerAction(input: z.infer<typeof closeSchema>) 
   const parsed = closeSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const result = await closeCashDrawer(parsed.data);
-  if (result.ok) {
-    revalidatePath("/admin");
-    revalidatePath("/admin/financeiro");
-    revalidatePath("/admin/relatorios");
-  }
+  if (result.ok) revalidateCashPaths();
+  return result;
+}
+
+export async function openCashDrawerAction(input: z.infer<typeof openSchema>) {
+  await requireAdmin();
+  const parsed = openSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const result = await openCashDrawer(parsed.data);
+  if (result.ok) revalidateCashPaths();
   return result;
 }

@@ -11,7 +11,11 @@ import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { ProductSearch } from "@/components/admin/SaleModal";
 import { adminAppointmentFormSchema } from "@/lib/booking/validators";
-import { adminCreateAppointmentAction, listProfessionalsAction } from "@/lib/actions/admin/appointments";
+import {
+  adminCreateAppointmentAction,
+  adminFreeTimesAction,
+  listProfessionalsAction,
+} from "@/lib/actions/admin/appointments";
 import { listActiveProductsAction } from "@/lib/actions/admin/products";
 import { formatBRL } from "@/lib/utils/money";
 import { useIsAdmin } from "@/components/admin/PanelUserProvider";
@@ -74,6 +78,8 @@ export function NewAppointmentModal({
   /** Dados prontos para gravar, esperando o "sim" do aviso de atendimento antigo. */
   const [confirmPast, setConfirmPast] = useState<FormValues | null>(null);
   const [savingPast, setSavingPast] = useState(false);
+  /** Horários em que o serviço escolhido cabe na data escolhida (null = ainda carregando / sem serviço e data). */
+  const [freeTimes, setFreeTimes] = useState<string[] | null>(null);
 
   const {
     register,
@@ -134,6 +140,25 @@ export function NewAppointmentModal({
   const today = todayDateStr();
   const pastVisit = isAdmin && !!date && !!startTime && (date < today || (date === today && startTime <= nowTimeStr()));
   const newCustomerPhone = watch("newCustomerPhone") ?? "";
+  const selectedService = services.find((s) => s.id === serviceId) ?? null;
+
+  useEffect(() => {
+    if (!open || !serviceId || !date || pastVisit) {
+      setFreeTimes(null);
+      return;
+    }
+    let cancelled = false;
+    setFreeTimes(null);
+    adminFreeTimesAction(serviceId, date).then(
+      (times) => !cancelled && setFreeTimes(times),
+      () => !cancelled && setFreeTimes(null)
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, serviceId, date, pastVisit]);
+
+  const timeOutsideFree = !!startTime && freeTimes != null && !freeTimes.includes(startTime);
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
   const customerMatches = useMemo(
@@ -194,11 +219,12 @@ export function NewAppointmentModal({
     });
 
     if (!result.ok) {
+      if (result.freeTimes) setFreeTimes(result.freeTimes);
       setSubmitError(
         result.error === "SLOT_NO_LONGER_AVAILABLE"
           ? pastVisit
             ? "Há outro atendimento em aberto nesse horário. Conclua ou cancele aquele antes, ou mude o horário."
-            : "Esse horário não está mais disponível. Escolha outro."
+            : result.message ?? "Esse horário não está mais disponível. Escolha outro."
           : result.error
       );
       return;
@@ -333,6 +359,45 @@ export function NewAppointmentModal({
             <FieldError>{errors.startTime?.message}</FieldError>
           </div>
         </div>
+
+        {freeTimes != null ? (
+          <div className="rounded-xl bg-brand-cream/50 px-4 py-3 text-sm">
+            {freeTimes.length === 0 ? (
+              <p className="text-brand-graphite/70">
+                Nenhum horário livre nesse dia comporta {selectedService ? `os ${selectedService.durationMinutes} min deste serviço` : "este serviço"}.
+                Tente outra data.
+              </p>
+            ) : (
+              <>
+                <p className={timeOutsideFree ? "text-amber-800" : "text-brand-graphite/70"}>
+                  {timeOutsideFree
+                    ? `${startTime} não está livre para este serviço. Horários livres nesse dia:`
+                    : "Horários livres nesse dia:"}
+                </p>
+                <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                  {freeTimes.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setValue("startTime", t, { shouldValidate: true });
+                        setSubmitError(null);
+                      }}
+                      aria-pressed={t === startTime}
+                      className={
+                        t === startTime
+                          ? "rounded-lg bg-brand-forest px-2.5 py-1 text-xs font-semibold tabular-nums text-brand-ink"
+                          : "rounded-lg border border-brand-beige bg-white px-2.5 py-1 text-xs tabular-nums text-brand-graphite hover:border-brand-moss"
+                      }
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-4">
           <div>

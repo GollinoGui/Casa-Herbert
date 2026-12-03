@@ -113,7 +113,7 @@ export function ServicesPreviewSection({ services, whatsappNumber, minAdvanceDay
   const panelWidthRef = useRef(0);
   const triggerRef = useRef<ScrollTrigger | null>(null);
 
-  // Quais serviços entram e a foto de cada um são escolhidos em /admin/servicos.
+  // Quais serviços entram e a foto de cada um são escolhidos em Configurações > Serviços.
   const preview = services.filter((s) => s.showOnHome);
   const panelCount = preview.length + 2;
 

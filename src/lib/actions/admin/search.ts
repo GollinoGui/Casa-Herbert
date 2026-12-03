@@ -59,7 +59,7 @@ export async function searchPanelAction(query: string): Promise<SearchHit[]> {
         id: s.id,
         title: s.name,
         detail: `${s.durationMinutes} min${s.isActive ? "" : " · desativado"}`,
-        href: "/admin/servicos",
+        href: "/admin/configuracoes?aba=servicos",
       })),
   ];
 }

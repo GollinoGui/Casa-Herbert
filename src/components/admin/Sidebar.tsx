@@ -68,10 +68,10 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Vendas e estoque",
     items: [
       { href: "/admin/vendas", label: "Vendas", icon: ShoppingBag },
+      { href: "/admin/servicos", label: "Serviços", icon: Sparkles },
       { href: "/admin/pacotes", label: "Pacotes", icon: Layers },
       { href: "/admin/compras", label: "Compras", icon: Truck },
       { href: "/admin/estoque", label: "Estoque", icon: Package },
-      { href: "/admin/servicos", label: "Serviços", icon: Sparkles },
     ],
   },
   {

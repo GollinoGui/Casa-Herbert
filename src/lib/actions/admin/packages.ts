@@ -32,6 +32,7 @@ function revalidatePackagePaths() {
     "/admin/agendamentos",
     "/admin/clientes",
     "/admin/vendas",
+    "/admin/servicos",
     "/admin/financeiro",
     "/admin/contas-a-receber",
     "/admin/relatorios",

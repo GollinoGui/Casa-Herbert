@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarChart3, Globe, MessageSquareText, Smartphone, Store, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, Globe, MessageSquareText, Smartphone, Sparkles, Store, Users, Wallet, type LucideIcon } from "lucide-react";
 import { getPanelPreferences, getSettings } from "@/lib/data/settings";
 import { getBusinessHours } from "@/lib/data/business-hours";
 import { getFinanceOptions, getPayableCategoryUsage } from "@/lib/data/finance-options";
@@ -17,6 +17,10 @@ import { getPanelUser } from "@/lib/auth/require-admin";
 import { STAFF_SETTINGS_TABS, type PanelRole } from "@/lib/auth/permissions";
 import { listAllProfessionals, listPanelUsers } from "@/lib/data/team";
 import { PanelAccessManager, ProfessionalsForm } from "@/components/admin/TeamSettings";
+import { ServicesManager } from "@/components/admin/ServicesManager";
+import { getAllServices } from "@/lib/data/services";
+import { getActiveProducts } from "@/lib/data/products";
+import { getServiceRecipes } from "@/lib/data/service-products";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -27,6 +31,7 @@ function getTabs(siteEnabled: boolean, role: PanelRole): { id: string; label: st
     { id: "equipe", label: "Equipe e acessos", icon: Users },
     { id: "financeiro", label: "Financeiro", icon: Wallet },
     { id: "salao", label: "Salão e agenda", icon: Store },
+    { id: "servicos", label: "Serviços", icon: Sparkles },
     siteEnabled
       ? { id: "site", label: "Site e mensagens", icon: Globe }
       : { id: "site", label: "Mensagens", icon: MessageSquareText },
@@ -59,6 +64,15 @@ function getGuides(siteEnabled: boolean): Record<string, React.ReactNode[]> {
       <>Desligue as formas de pagamento que o salão não aceita e ajuste os nomes como preferir.</>,
       <>Crie, renomeie, reordene ou desative as categorias usadas em Contas a pagar.</>,
       <>O que já foi lançado não muda — só as opções para os próximos lançamentos.</>,
+    ],
+    servicos: [
+      <>Cadastre cada serviço com duração e preço. A duração define quanto tempo ele ocupa na agenda.</>,
+      <>O preço é sugerido no agendamento e na venda, mas pode ser mudado em cada atendimento.</>,
+      <>
+        Em <strong>Consumo</strong>, diga o que cada serviço gasta do estoque (ex.: 1 tinta, 0,5 máscara). Ao concluir o
+        atendimento, o estoque baixa sozinho.
+      </>,
+      <>Serviço que não faz mais? Desative em vez de apagar: o histórico e os relatórios continuam certos.</>,
     ],
     salao: [
       <>WhatsApp, endereço e redes sociais aparecem no site e nas mensagens.</>,
@@ -132,6 +146,10 @@ async function TabContent({ tab, siteEnabled, currentUserId }: { tab: string; si
         <PayableCategoriesForm categories={options.categories} usage={usage} />
       </div>
     );
+  }
+  if (tab === "servicos") {
+    const [services, recipes, products] = await Promise.all([getAllServices(), getServiceRecipes(), getActiveProducts()]);
+    return <ServicesManager services={services} siteEnabled={siteEnabled} recipes={recipes} products={products} />;
   }
   if (tab === "salao") {
     const [settings, businessHours] = await Promise.all([getSettings(), getBusinessHours()]);

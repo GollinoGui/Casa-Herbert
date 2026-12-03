@@ -642,19 +642,36 @@ function reopenPackageSession({ p_appointment_id }: Json) {
 
 const time = (iso: unknown) => Date.parse(String(iso));
 
-/** Espelho de cash_drawer_preview (0017). */
+const latest = (rows: Row[]) => [...rows].sort((a, b) => time(b.created_at) - time(a.created_at))[0];
+
+/** Espelho de current_cash_opening (0023): abertura depois do último fechamento. */
+function currentCashOpening() {
+  const prev = latest(db().cash_closings);
+  const open = latest(db().cash_openings);
+  return open && (!prev || time(open.created_at) > time(prev.created_at)) ? open : undefined;
+}
+
+/** Espelho de cash_drawer_preview (0017/0023). */
 function cashDrawerPreview({ p_opening_cents }: Json) {
-  const prev = [...db().cash_closings].sort((a, b) => time(b.created_at) - time(a.created_at))[0];
+  const prev = latest(db().cash_closings);
+  const open = currentCashOpening();
   const today = todayDateStr();
-  const opening = prev ? prev.counted_cents - prev.withdrawn_cents : Math.max(Number(p_opening_cents ?? 0), 0);
+  const since = open?.created_at ?? prev?.created_at;
+  const opening = open
+    ? open.counted_cents
+    : prev
+      ? prev.counted_cents - prev.withdrawn_cents
+      : Math.max(Number(p_opening_cents ?? 0), 0);
   const moves = db().cash_entries.filter(
-    (e) => e.payment_method === "dinheiro" && (prev ? time(e.created_at) > time(prev.created_at) : e.entry_date === today)
+    (e) => e.payment_method === "dinheiro" && (since ? time(e.created_at) > time(since) : e.entry_date === today)
   );
   const cashIn = moves.filter((e) => e.direction === "in").reduce((sum, e) => sum + e.amount_cents, 0);
   const cashOut = moves.filter((e) => e.direction === "out").reduce((sum, e) => sum + e.amount_cents, 0);
   return {
-    firstClosing: !prev,
+    firstClosing: !open && !prev,
     previousAt: prev?.created_at ?? null,
+    isOpen: !!open,
+    openedAt: open?.created_at ?? null,
     openingCents: opening,
     cashInCents: cashIn,
     cashOutCents: cashOut,
@@ -662,12 +679,50 @@ function cashDrawerPreview({ p_opening_cents }: Json) {
   };
 }
 
-/** Espelho de close_cash_drawer (0017). */
+/** Espelho de open_cash_drawer (0023). */
+function openCashDrawer({ p }: Json) {
+  const counted = p?.countedCents;
+  if (counted == null || counted < 0) return fail("Informe quanto tem de troco na gaveta.");
+  if (currentCashOpening()) return fail("O caixa já está aberto. Feche antes de abrir de novo.");
+  const preview = cashDrawerPreview({ p_opening_cents: 0 });
+  const expected = preview.firstClosing ? null : preview.expectedCents;
+  const diff = expected == null ? null : counted - expected;
+  const stamp = now();
+  let entryId: string | null = null;
+  if (p?.postDifference && diff) {
+    entryId = must(
+      insertRow("cash_entries", {
+        entry_date: todayDateStr(),
+        direction: diff > 0 ? "in" : "out",
+        amount_cents: Math.abs(diff),
+        category: "ajuste",
+        description: diff > 0 ? "Sobra na abertura do caixa" : "Falta na abertura do caixa",
+        payment_method: "dinheiro",
+        created_at: stamp,
+      })
+    ).id;
+  }
+  const opening = must(
+    insertRow("cash_openings", {
+      opening_date: todayDateStr(),
+      expected_cents: expected,
+      counted_cents: counted,
+      difference_cents: diff,
+      adjustment_entry_id: entryId,
+      notes: String(p?.notes ?? "").trim() || null,
+      created_at: stamp,
+    })
+  );
+  return { ok: true, openingId: opening.id, differenceCents: diff ?? 0 };
+}
+
+/** Espelho de close_cash_drawer (0017/0023). */
 function closeCashDrawer({ p }: Json) {
   const counted = p?.countedCents;
   const withdrawn = Number(p?.withdrawnCents ?? 0);
   if (counted == null || counted < 0) return fail("Informe quanto tem na gaveta.");
   if (withdrawn < 0 || withdrawn > counted) return fail("A retirada não pode passar do que foi contado.");
+  const openingId = currentCashOpening()?.id ?? null;
   const preview = cashDrawerPreview({ p_opening_cents: p?.openingCents ?? 0 });
   const diff = counted - preview.expectedCents;
   // O fechamento e o ajuste nascem no mesmo instante, como no Postgres (now() da transação).
@@ -698,6 +753,7 @@ function closeCashDrawer({ p }: Json) {
       difference_cents: diff,
       adjustment_entry_id: entryId,
       notes: String(p?.notes ?? "").trim() || null,
+      opening_id: openingId,
       created_at: stamp,
     })
   );
@@ -842,6 +898,7 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   reopen_package_session: reopenPackageSession,
   cash_drawer_preview: cashDrawerPreview,
   close_cash_drawer: closeCashDrawer,
+  open_cash_drawer: openCashDrawer,
 };
 
 export function runRpc(name: string, args: Json): unknown {

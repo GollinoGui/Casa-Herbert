@@ -26,18 +26,19 @@ export default async function VendasPage({ searchParams }: { searchParams: Recor
         guideKey="vendas"
         guide={[
           <>
-            <strong>Nova venda</strong>: escolha o cliente, adicione produtos (pela busca ou lendo o código de barras), serviços
-            ou um item avulso, e diga se foi pago agora, em parte ou se fica em aberto.
+            <strong>Nova venda</strong>: escolha o cliente, adicione os produtos (pela busca ou lendo o código de barras) e diga
+            se foi pago agora, em parte ou se fica em aberto.
           </>,
           <>
             <strong>Registrar pelo comprovante</strong>: mande a foto do Pix ou da maquininha. O sistema lê o valor e quem
             pagou e sugere o produto pelo preço — confirme ou escolha o certo.
           </>,
+          <>Aqui ficam só os produtos. Cortes, escovas, pacotes e demais atendimentos ficam em <strong>Serviços</strong>.</>,
           <>Toda venda baixa o estoque na hora. O que fica em aberto aparece em Contas a receber.</>,
           <>Lançou errado? Use “Cancelar venda”: o estoque volta e o valor recebido é estornado do saldo.</>,
         ]}
       />
-      <SalesManager sales={sales} products={products} services={services} defaults={defaults} />
+      <SalesManager scope="product" sales={sales} products={products} services={services} defaults={defaults} />
     </div>
   );
 }

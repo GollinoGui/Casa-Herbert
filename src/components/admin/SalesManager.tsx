@@ -3,7 +3,7 @@
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ban, HandCoins, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { Ban, HandCoins, Layers, MessageCircle, Plus, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea, FieldLabel } from "@/components/ui/Field";
@@ -18,13 +18,37 @@ import { buildChargeLink, openAmount } from "@/lib/finance/charge";
 import { matchesText, matchesValue, parseListFilters } from "@/lib/utils/list-filters";
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR } from "@/lib/utils/date-format";
-import type { Product, Sale, Service } from "@/types";
+import type { AppointmentWithRelations, Product, Sale, SaleItemType, Service } from "@/types";
+
+/** "product" = tela Vendas; "service" = tela Serviços (serviço, pacote e item avulso). */
+export type SalesScope = SaleItemType;
 
 interface SalesManagerProps {
+  scope: SalesScope;
   sales: Sale[];
   products: Product[];
   services: Service[];
   defaults: { dateFrom: string; dateTo: string };
+  /** Só na tela Serviços: concluídos sem venda de serviço (sessão de pacote, "Concluir sem venda"). */
+  withoutSale?: AppointmentWithRelations[];
+}
+
+/**
+ * A parte da venda que é desta tela. Venda com produto e serviço aparece nas duas, cada uma com
+ * as suas linhas; desconto e recebido entram na proporção das linhas, para as somas não contarem duas vezes.
+ */
+function scopedSale(sale: Sale, scope: SalesScope) {
+  const items = sale.items.filter((i) => i.type === scope);
+  const gross = sale.items.reduce((sum, i) => sum + i.totalCents, 0);
+  const part = items.reduce((sum, i) => sum + i.totalCents, 0);
+  const share = (cents: number) => (gross > 0 && part !== gross ? Math.round((cents * part) / gross) : cents);
+  return {
+    sale,
+    items,
+    others: sale.items.filter((i) => i.type !== scope),
+    totalCents: share(sale.totalCents),
+    paidCents: Math.min(share(sale.paidCents), share(sale.totalCents)),
+  };
 }
 
 export function filterSales(sales: Sale[], f: ReturnType<typeof parseListFilters>) {
@@ -38,7 +62,7 @@ export function filterSales(sales: Sale[], f: ReturnType<typeof parseListFilters
   );
 }
 
-export function SalesManager({ sales, products, services, defaults }: SalesManagerProps) {
+export function SalesManager({ scope, sales, products, services, defaults, withoutSale = [] }: SalesManagerProps) {
   const fin = useFinanceOptions();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,10 +72,25 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
   const [cancelling, setCancelling] = useState<Sale | null>(null);
 
   const filters = useMemo(() => parseListFilters(searchParams, defaults), [searchParams, defaults]);
-  const visible = useMemo(() => filterSales(sales, filters), [sales, filters]);
-  const active = visible.filter((s) => s.status !== "cancelled");
+  const visible = useMemo(
+    () =>
+      filterSales(sales, { ...filters, minCents: null, maxCents: null })
+        .filter((s) => s.items.some((i) => i.type === scope))
+        .map((s) => scopedSale(s, scope))
+        .filter((v) => matchesValue(v.totalCents, filters)),
+    [sales, filters, scope]
+  );
+  const visibleWithoutSale = useMemo(
+    () =>
+      withoutSale.filter(
+        (a) => matchesText(filters.customer, a.customer.fullName, a.customer.phone) && (!filters.serviceId || a.serviceId === filters.serviceId)
+      ),
+    [withoutSale, filters]
+  );
+  const active = visible.filter((v) => v.sale.status !== "cancelled");
   const total = active.reduce((s, x) => s + x.totalCents, 0);
   const received = active.reduce((s, x) => s + x.paidCents, 0);
+  const isProducts = scope === "product";
 
   function refresh() {
     router.refresh();
@@ -61,15 +100,17 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => setNewSaleOpen(true)}>
-          <Plus size={16} /> Nova venda
+          <Plus size={16} /> {isProducts ? "Nova venda" : "Lançar serviço"}
         </Button>
-        <Button variant="secondary" onClick={() => setReceiptOpen(true)}>
-          <ReceiptText size={16} /> Registrar pelo comprovante
-        </Button>
+        {isProducts ? (
+          <Button variant="secondary" onClick={() => setReceiptOpen(true)}>
+            <ReceiptText size={16} /> Registrar pelo comprovante
+          </Button>
+        ) : null}
       </div>
 
       <FilterBar
-        fields={["date", "customer", "product", "service", "value", "status"]}
+        fields={["date", "customer", isProducts ? "product" : "service", "value", "status"]}
         defaults={defaults}
         products={products.map((p) => ({ value: p.id, label: p.name }))}
         services={services.map((s) => ({ value: s.id, label: s.name }))}
@@ -81,19 +122,26 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Vendas" value={String(active.length)} hint="no filtro atual" />
-        <StatTile label="Total vendido" value={formatBRL(total)} />
+        <StatTile
+          label={isProducts ? "Vendas" : "Serviços cobrados"}
+          value={String(active.length)}
+          hint={!isProducts && visibleWithoutSale.length > 0 ? `+ ${visibleWithoutSale.length} sem venda` : "no filtro atual"}
+        />
+        <StatTile label={isProducts ? "Total vendido" : "Total em serviços"} value={formatBRL(total)} />
         <StatTile label="Recebido" value={formatBRL(received)} tone="in" />
         <StatTile label="Falta receber" value={formatBRL(total - received)} tone={total - received > 0 ? "warn" : undefined} />
       </div>
 
       {visible.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
-          <EmptyState title="Nenhuma venda encontrada" hint="Mude os filtros ou registre uma nova venda." />
+          <EmptyState
+            title={isProducts ? "Nenhuma venda de produto encontrada" : "Nenhum serviço cobrado encontrado"}
+            hint={isProducts ? "Mude os filtros ou registre uma nova venda." : "Mude os filtros ou lance um serviço."}
+          />
         </div>
       ) : (
         <ul data-cascata className="space-y-2">
-          {visible.map((sale) => (
+          {visible.map(({ sale, items, others, totalCents, paidCents }) => (
             <li key={sale.id} className="rounded-2xl border border-brand-beige bg-white p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
@@ -106,18 +154,26 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
                     {sale.paymentMethod ? ` · ${fin.methodLabel(sale.paymentMethod)}` : ""}
                     {sale.appointmentId ? " · atendimento" : ""}
                   </p>
-                  <p className="mt-1.5 text-brand-graphite/80">
-                    {sale.items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}
-                  </p>
+                  <p className="mt-1.5 text-brand-graphite/80">{describeItems(items)}</p>
+                  {others.length > 0 ? (
+                    <p className="mt-0.5 text-xs text-brand-graphite/50">
+                      Na mesma venda: {describeItems(others)} (em {isProducts ? "Serviços" : "Vendas"})
+                    </p>
+                  ) : null}
                   {sale.notes ? <p className="mt-1 whitespace-pre-line text-xs text-brand-graphite/50">{sale.notes}</p> : null}
                 </div>
                 <div className="text-right">
-                  <p className="text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(sale.totalCents)}</p>
+                  <p className="text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(totalCents)}</p>
+                  {others.length > 0 ? (
+                    <p className="text-xs text-brand-graphite/50">venda toda {formatBRL(sale.totalCents)}</p>
+                  ) : null}
                   {sale.discountCents > 0 ? (
                     <p className="text-xs text-brand-graphite/50">desconto {formatBRL(sale.discountCents)}</p>
                   ) : null}
                   {sale.status === "open" ? (
-                    <p className="text-xs font-medium text-amber-800">falta {formatBRL(openAmount(sale))}</p>
+                    <p className="text-xs font-medium text-amber-800">
+                      falta {formatBRL(others.length > 0 ? totalCents - paidCents : openAmount(sale))}
+                    </p>
                   ) : null}
                 </div>
               </div>
@@ -149,6 +205,39 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
           ))}
         </ul>
       )}
+
+      {visibleWithoutSale.length > 0 ? (
+        <section className="space-y-2">
+          <div>
+            <h2 className="font-serif text-lg text-brand-forest">Feitos sem venda no período</h2>
+            <p className="text-xs text-brand-graphite/60">
+              Sessões de pacote (o valor entrou na venda do pacote) e atendimentos concluídos sem venda. Não somam no total acima.
+            </p>
+          </div>
+          <ul data-cascata className="space-y-2">
+            {visibleWithoutSale.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl border border-brand-beige bg-white p-4 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-brand-graphite">{a.customer.fullName}</p>
+                  <p className="mt-0.5 text-xs text-brand-graphite/60">
+                    {formatShortDatePtBR(a.date)} · {a.startTime}
+                  </p>
+                  <p className="mt-1.5 text-brand-graphite/80">{a.service.name}</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-cream px-2.5 py-0.5 text-xs font-medium text-brand-graphite/70">
+                  {a.customerPackageId ? (
+                    <>
+                      <Layers size={12} aria-hidden="true" /> Sessão de pacote
+                    </>
+                  ) : (
+                    "Sem venda"
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <SaleModal
         open={newSaleOpen}
@@ -186,6 +275,10 @@ export function SalesManager({ sales, products, services, defaults }: SalesManag
   );
 }
 
+function describeItems(items: Sale["items"]) {
+  return items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ");
+}
+
 export function CancelSaleModal({ sale, onClose, onCompleted }: { sale: Sale | null; onClose: () => void; onCompleted: () => void }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -207,7 +300,7 @@ export function CancelSaleModal({ sale, onClose, onCompleted }: { sale: Sale | n
       {sale ? (
         <div className="space-y-4">
           <p className="text-sm text-brand-graphite/80">
-            Os produtos voltam para o estoque
+            A venda inteira é cancelada ({describeItems(sale.items)}). Os produtos voltam para o estoque
             {sale.paidCents > 0 ? ` e o valor já recebido (${formatBRL(sale.paidCents)}) sai do saldo como estorno` : ""}. Não
             dá para desfazer.
           </p>

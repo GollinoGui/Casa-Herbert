@@ -643,7 +643,7 @@ function ReturnsCard({ returns, template }: { returns: { total: number; list: Re
       }
     >
       {returns.list.length === 0 ? (
-        <EmptyState compact title="Nenhum retorno nesta semana" hint="Defina o prazo de retorno de cada serviço em Serviços." />
+        <EmptyState compact title="Nenhum retorno nesta semana" hint="Defina o prazo de retorno de cada serviço em Configurações > Serviços." />
       ) : (
         <ul className="space-y-2">
           {returns.list.map(({ customer, serviceName, daysUntil }) => (
