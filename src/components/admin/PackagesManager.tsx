@@ -472,6 +472,7 @@ export function SellPackageModal({
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("full");
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
   const [partialCents, setPartialCents] = useState<number | null>(null);
+  const [saleDate, setSaleDate] = useState(todayDateStr());
   const [dueDate, setDueDate] = useState(todayDateStr());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -486,6 +487,7 @@ export function SellPackageModal({
     setPaymentMode("full");
     setMethod(fin.pickMethod());
     setPartialCents(null);
+    setSaleDate(todayDateStr());
     setDueDate(todayDateStr());
     setNotes("");
     setError(null);
@@ -506,6 +508,7 @@ export function SellPackageModal({
     setError(null);
     if (!customerId) return setError("Escolha a cliente.");
     if (!pkg) return setError("Escolha o pacote.");
+    if (!saleDate || saleDate > todayDateStr()) return setError("A data da venda não pode ser depois de hoje.");
     if (discountCents > pkg.priceCents) return setError("O desconto é maior que o preço do pacote.");
     if (paymentMode === "partial" && (!partialCents || partialCents >= total)) {
       return setError("No pagamento parcial, o valor recebido deve ser menor que o total.");
@@ -514,6 +517,7 @@ export function SellPackageModal({
     const result = await sellPackageAction({
       packageId: pkg.id,
       customerId,
+      saleDate,
       discountCents,
       dueDate: paymentMode === "full" ? undefined : dueDate,
       notes: notes || undefined,
@@ -565,10 +569,14 @@ export function SellPackageModal({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
+            <FieldLabel htmlFor="sp-date">Data da venda</FieldLabel>
+            <Input id="sp-date" type="date" max={todayDateStr()} value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
+          </div>
+          <div>
             <FieldLabel htmlFor="sp-discount">Desconto</FieldLabel>
             <MoneyInput id="sp-discount" value={discountCents} onChange={(v) => setDiscountCents(v ?? 0)} />
           </div>
-          <div className="self-end rounded-xl bg-brand-cream/60 px-4 py-2.5 text-sm">
+          <div className="rounded-xl bg-brand-cream/60 px-4 py-2.5 text-sm sm:col-span-2">
             <p className="flex justify-between">
               <span>Total</span> <strong className="tabular-nums">{formatBRL(total)}</strong>
             </p>
@@ -639,7 +647,7 @@ export function SellPackageModal({
         </div>
 
         <p className="text-xs text-brand-graphite/60">
-          O dinheiro entra no caixa agora (ou fica em Contas a receber). Em seguida você marca os dias das sessões; cada uma é
+          O dinheiro entra no caixa na data da venda (ou fica em Contas a receber). Em seguida você marca os dias das sessões; cada uma é
           descontada quando acontece, sem novo lançamento.
         </p>
 

@@ -72,6 +72,9 @@ export async function listCustomerPackagesAction(filters?: CustomerPackageFilter
 export async function sellPackageAction(input: SellPackageInput) {
   await requireAdmin();
   if (input.payment && !(await isPaymentMethodEnabled(input.payment.method))) return { ok: false as const, error: METHOD_OFF };
+  if (input.saleDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.saleDate) || input.saleDate > todayDateStr())) {
+    return { ok: false as const, error: "A data da venda não pode ser depois de hoje." };
+  }
   const result = await sellPackage(input);
   if (result.ok) revalidatePackagePaths();
   return result;
