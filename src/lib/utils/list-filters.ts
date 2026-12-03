@@ -1,4 +1,5 @@
 import { addDaysToDateStr } from "@/lib/utils/date-format";
+import { searchScore } from "@/lib/utils/search";
 
 /**
  * Filtros das telas de consulta, guardados na URL (?de=&ate=&cliente=...) para
@@ -52,19 +53,11 @@ export function parseListFilters(params: Params, defaults: { dateFrom: string; d
   };
 }
 
-function normalize(text: string) {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-}
-
 export function matchesText(query: string, ...fields: (string | null | undefined)[]) {
   if (!query) return true;
-  const q = normalize(query);
   const digits = query.replace(/\D/g, "");
   return fields.some(
-    (f) => f && (normalize(f).includes(q) || (digits.length >= 3 && f.replace(/\D/g, "").includes(digits)))
+    (f) => f && (searchScore(f, query) != null || (digits.length >= 3 && f.replace(/\D/g, "").includes(digits)))
   );
 }
 

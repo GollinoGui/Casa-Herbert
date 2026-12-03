@@ -13,8 +13,8 @@ export const bookingRequestSchema = z.object({
   customerPhone: z
     .string()
     .trim()
-    .min(10, "Informe um WhatsApp válido com DDD.")
-    .max(20, "Telefone inválido."),
+    .refine((v) => v.replace(/\D/g, "").length >= 10, "Informe um WhatsApp válido com DDD.")
+    .refine((v) => v.replace(/\D/g, "").length <= 13, "Telefone inválido."),
   customerEmail: z.union([z.string().trim().email("E-mail inválido."), z.literal("")]).optional(),
   notes: z.string().trim().max(500, "Observação muito longa.").optional(),
 });
@@ -107,7 +107,7 @@ export const adminAppointmentFormSchema = z
     message: "Informe o nome completo do cliente.",
     path: ["newCustomerName"],
   })
-  .refine((v) => v.customerMode !== "new" || (v.newCustomerPhone?.trim().length ?? 0) >= 10, {
+  .refine((v) => v.customerMode !== "new" || (v.newCustomerPhone ?? "").replace(/\D/g, "").length >= 10, {
     message: "Informe um WhatsApp válido com DDD.",
     path: ["newCustomerPhone"],
   });

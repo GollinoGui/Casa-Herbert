@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from "@/components/ui/SearchSelect";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -403,13 +404,14 @@ function PackageFormModal({
         </div>
         <div>
           <FieldLabel htmlFor="pk-service">Serviço</FieldLabel>
-          <Select id="pk-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={!!pkg}>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <SearchSelect
+            id="pk-service"
+            value={serviceId}
+            onChange={setServiceId}
+            disabled={!!pkg}
+            emptyText="Nenhum serviço encontrado."
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
           {pkg ? <p className="mt-1 text-xs text-brand-graphite/50">O serviço não muda depois de criado: crie outro pacote.</p> : null}
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -558,13 +560,17 @@ export function SellPackageModal({
               Nenhum pacote disponível. Cadastre em <Link href="/admin/pacotes" className="font-medium text-brand-moss underline">Pacotes</Link>.
             </p>
           ) : (
-            <Select id="sp-package" value={packageId} onChange={(e) => setPackageId(e.target.value)}>
-              {catalog.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.sessions} sessões · {formatBRL(p.priceCents)}
-                </option>
-              ))}
-            </Select>
+            <SearchSelect
+              id="sp-package"
+              value={packageId}
+              onChange={setPackageId}
+              emptyText="Nenhum pacote encontrado."
+              options={catalog.map((p) => ({
+                value: p.id,
+                label: p.name,
+                hint: `${p.sessions} sessões · ${formatBRL(p.priceCents)}`,
+              }))}
+            />
           )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

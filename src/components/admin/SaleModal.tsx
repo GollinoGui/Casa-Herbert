@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchSelect } from "@/components/ui/SearchSelect";
+import { bestScore, rankBySearch } from "@/lib/utils/search";
 import { useEffect, useMemo, useState } from "react";
 import { Minus, Package, Plus, ScanBarcode, Scissors, Search, Trash2, PenLine } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -324,23 +326,22 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             />
           ) : adding === "service" ? (
             <div className="mt-3 flex gap-2">
-              <Select
+              <SearchSelect
+                className="flex-1"
                 autoFocus
-                defaultValue=""
-                onChange={(e) => {
-                  const s = services.find((x) => x.id === e.target.value);
+                value=""
+                onChange={(id) => {
+                  const s = services.find((x) => x.id === id);
                   if (s) addService(s);
                 }}
-              >
-                <option value="" disabled>
-                  Escolha o serviço...
-                </option>
-                {services.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} {s.priceCents != null ? `— ${formatBRL(s.priceCents)}` : ""}
-                  </option>
-                ))}
-              </Select>
+                placeholder="Digite para buscar o serviço"
+                emptyText="Nenhum serviço encontrado."
+                options={services.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  hint: s.priceCents != null ? formatBRL(s.priceCents) : undefined,
+                }))}
+              />
               <Button type="button" variant="ghost" onClick={() => setAdding(null)}>
                 Cancelar
               </Button>
@@ -531,8 +532,8 @@ export function ProductSearch({
 }) {
   const [query, setQuery] = useState("");
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return products.filter((p) => !q || p.name.toLowerCase().includes(q) || p.barcode === q).slice(0, 8);
+    const q = query.trim();
+    return rankBySearch(products, q, (p) => (p.barcode && p.barcode === q ? 0 : bestScore(q, p.name))).slice(0, 8);
   }, [products, query]);
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesSearch } from "@/lib/utils/search";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
@@ -92,8 +93,7 @@ function RulesSection({
     run(() => saveCommissionRuleAction({ professionalId, scope, refId, rateBps: bps }));
   }
 
-  const q = query.trim().toLocaleLowerCase("pt-BR");
-  const match = (n: Named) => !q || n.name.toLocaleLowerCase("pt-BR").includes(q);
+  const match = (n: Named) => matchesSearch(query, n.name);
   const groups: { title: string; scope: CommissionScope; items: Named[] }[] = [
     { title: "Por marca", scope: "brand", items: brands.filter((b) => b.isActive).filter(match) },
     { title: "Por serviço", scope: "service", items: services.filter(match) },

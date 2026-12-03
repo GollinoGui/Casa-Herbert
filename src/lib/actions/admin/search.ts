@@ -4,9 +4,9 @@ import { requireStaff } from "@/lib/auth/require-admin";
 import { getCustomers } from "@/lib/data/customers";
 import { getAllProducts } from "@/lib/data/products";
 import { getAllServices } from "@/lib/data/services";
-import { matchesCustomerSearch } from "@/lib/utils/customer-search";
+import { searchCustomers } from "@/lib/utils/customer-search";
 import { formatPhoneDisplay } from "@/lib/utils/phone";
-import { matchesText } from "@/lib/utils/list-filters";
+import { bestScore, rankBySearch } from "@/lib/utils/search";
 
 export interface SearchHit {
   kind: "cliente" | "produto" | "servico";
@@ -31,9 +31,7 @@ export async function searchPanelAction(query: string): Promise<SearchHit[]> {
     isAdmin ? getAllServices() : Promise.resolve([]),
   ]);
   return [
-    ...customers
-      .filter((c) => matchesCustomerSearch(c, q))
-      .slice(0, PER_KIND)
+    ...searchCustomers(customers, q, PER_KIND)
       .map((c): SearchHit => ({
         kind: "cliente",
         id: c.id,
@@ -41,9 +39,7 @@ export async function searchPanelAction(query: string): Promise<SearchHit[]> {
         detail: formatPhoneDisplay(c.phone),
         href: `/admin/clientes?cliente=${c.id}`,
       })),
-    ...products
-      .filter((p) => matchesText(q, p.name, p.barcode))
-      .slice(0, PER_KIND)
+    ...rankBySearch(products, q, (p, query) => bestScore(query, p.name, p.barcode), PER_KIND)
       .map((p): SearchHit => ({
         kind: "produto",
         id: p.id,
@@ -51,9 +47,7 @@ export async function searchPanelAction(query: string): Promise<SearchHit[]> {
         detail: `${p.stockQuantity} em estoque${p.isActive ? "" : " · desativado"}`,
         href: `/admin/estoque?cliente=${encodeURIComponent(p.name)}`,
       })),
-    ...services
-      .filter((s) => matchesText(q, s.name))
-      .slice(0, PER_KIND)
+    ...rankBySearch(services, q, (s, query) => bestScore(query, s.name), PER_KIND)
       .map((s): SearchHit => ({
         kind: "servico",
         id: s.id,

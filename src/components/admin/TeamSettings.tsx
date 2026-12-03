@@ -6,7 +6,7 @@ import { KeyRound, Pencil, Plus, ShieldCheck, Trash2, UserRound } from "lucide-r
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { FieldError, FieldLabel, Input } from "@/components/ui/Field";
+import { EmailInput, FieldError, FieldLabel, Input } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import { cn } from "@/lib/utils/cn";
 import { ROLE_LABELS, type PanelRole } from "@/lib/auth/permissions";
@@ -209,7 +209,7 @@ function NewAccessModal({ open, onClose, onSaved }: { open: boolean; onClose: ()
         </div>
         <div>
           <FieldLabel htmlFor="access-email">E-mail de login</FieldLabel>
-          <Input id="access-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" required />
+          <EmailInput id="access-email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" required />
         </div>
         <div>
           <FieldLabel htmlFor="access-password">Senha inicial</FieldLabel>

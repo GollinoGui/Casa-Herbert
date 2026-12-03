@@ -7,7 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Textarea, FieldLabel, FieldError } from "@/components/ui/Field";
+import { Input, Select, Textarea, FieldLabel, FieldError, NameInput, PhoneInput, EmailInput } from "@/components/ui/Field";
+import { SearchSelect } from "@/components/ui/SearchSelect";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { ProductSearch } from "@/components/admin/SaleModal";
 import { adminAppointmentFormSchema } from "@/lib/booking/validators";
@@ -22,7 +23,7 @@ import { useIsAdmin } from "@/components/admin/PanelUserProvider";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { canonicalPhone, formatPhoneDisplay } from "@/lib/utils/phone";
-import { matchesCustomerSearch } from "@/lib/utils/customer-search";
+import { searchCustomers } from "@/lib/utils/customer-search";
 import { formatLongDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
 import type { Customer, Product, Professional, Service } from "@/types";
@@ -67,6 +68,7 @@ export function NewAppointmentModal({
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerQuery, setCustomerQuery] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [professionalId, setProfessionalId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -96,21 +98,21 @@ export function NewAppointmentModal({
   useEffect(() => {
     if (!open) return;
     setSubmitError(null);
-    Promise.all([
-      listActiveServicesAction(),
-      listCustomersAction(),
-      listProfessionalsAction(),
-      isAdmin ? listActiveProductsAction() : Promise.resolve([] as Product[]),
-    ]).then(
-      ([svc, cust, pros, prods]) => {
-        setServices(svc);
-        setCustomers(cust);
-        setProfessionals(pros);
-        // Hoje só o Herbert atende: já vem selecionado.
-        setProfessionalId(pros[0]?.id ?? "");
-        setProducts(prods);
-      }
-    );
+    setLoadError(null);
+    // Cada lista carrega sozinha: uma falha não pode deixar o formulário inteiro vazio e mudo.
+    const failed = (what: string) => (err: unknown) => {
+      console.error(`Novo agendamento: falha ao carregar ${what}`, err);
+      setLoadError((prev) => (prev ? `${prev}, ${what}` : `Não foi possível carregar: ${what}`));
+    };
+    listActiveServicesAction().then(setServices, failed("serviços"));
+    listCustomersAction().then(setCustomers, failed("clientes"));
+    listProfessionalsAction().then((pros) => {
+      setProfessionals(pros);
+      // Hoje só o Herbert atende: já vem selecionado.
+      setProfessionalId(pros[0]?.id ?? "");
+    }, failed("profissionais"));
+    if (isAdmin) listActiveProductsAction().then(setProducts, failed("produtos"));
+    else setProducts([]);
     setProductLines([]);
     setAddingProduct(false);
     setDiscountCents(0);
@@ -164,7 +166,7 @@ export function NewAppointmentModal({
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
   const customerMatches = useMemo(
-    () => customers.filter((c) => matchesCustomerSearch(c, customerQuery)).slice(0, 8),
+    () => searchCustomers(customers, customerQuery, 8),
     [customers, customerQuery]
   );
   // O servidor liga ao cadastro existente de qualquer forma (findOrCreateCustomer);
@@ -239,6 +241,11 @@ export function NewAppointmentModal({
     <>
     <Modal open={open} onClose={onClose} title="Novo agendamento" widthClassName="max-w-xl">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {loadError ? (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {loadError}. Feche e abra de novo; se continuar, avise o suporte.
+          </p>
+        ) : null}
         <div>
           <FieldLabel>Cliente</FieldLabel>
           <div className="mb-2 flex gap-4 text-sm text-brand-graphite">
@@ -307,11 +314,11 @@ export function NewAppointmentModal({
           ) : (
             <div className="space-y-3">
               <div>
-                <Input placeholder="Nome completo" {...register("newCustomerName")} />
+                <NameInput placeholder="Nome completo" {...register("newCustomerName")} />
                 <FieldError>{errors.newCustomerName?.message}</FieldError>
               </div>
               <div>
-                <Input placeholder="WhatsApp com DDD" inputMode="tel" {...register("newCustomerPhone")} />
+                <PhoneInput placeholder="WhatsApp com DDD" {...register("newCustomerPhone")} />
                 <FieldError>{errors.newCustomerPhone?.message}</FieldError>
                 {existingForNewPhone ? (
                   <div className="mt-2 rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-3 text-sm text-brand-graphite">
@@ -330,7 +337,7 @@ export function NewAppointmentModal({
                 ) : null}
               </div>
               <div>
-                <Input placeholder="E-mail (opcional)" {...register("newCustomerEmail")} />
+                <EmailInput placeholder="E-mail (opcional)" {...register("newCustomerEmail")} />
               </div>
             </div>
           )}
@@ -338,14 +345,14 @@ export function NewAppointmentModal({
 
         <div>
           <FieldLabel htmlFor="serviceId">Serviço</FieldLabel>
-          <Select id="serviceId" value={serviceId} onChange={(e) => handleServiceChange(e.target.value)}>
-            <option value="">Selecione...</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.durationMinutes} min)
-              </option>
-            ))}
-          </Select>
+          <SearchSelect
+            id="serviceId"
+            value={serviceId}
+            onChange={handleServiceChange}
+            placeholder="Digite para buscar o serviço"
+            emptyText="Nenhum serviço encontrado."
+            options={services.map((s) => ({ value: s.id, label: s.name, hint: `${s.durationMinutes} min` }))}
+          />
           <FieldError>{errors.serviceId?.message}</FieldError>
         </div>
 

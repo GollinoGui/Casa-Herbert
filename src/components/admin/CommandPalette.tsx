@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CornerDownLeft, Package, Search, Sparkles, User, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { matchesSearch } from "@/lib/utils/search";
 import { visibleNavGroups } from "@/components/admin/Sidebar";
 import { usePanelUser } from "@/components/admin/PanelUserProvider";
 import { searchPanelAction, type SearchHit } from "@/lib/actions/admin/search";
@@ -23,9 +24,6 @@ interface Row {
 const HIT_ICON: Record<SearchHit["kind"], LucideIcon> = { cliente: User, produto: Package, servico: Sparkles };
 const HIT_GROUP: Record<SearchHit["kind"], string> = { cliente: "Clientes", produto: "Produtos", servico: "Serviços" };
 
-function normalize(text: string) {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
 
 
 /**
@@ -111,10 +109,10 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
   }, [query, open]);
 
   const rows = useMemo<Row[]>(() => {
-    const q = normalize(query.trim());
+    const q = query.trim();
     const pages = visibleNavGroups(siteEnabled, role)
       .flatMap((g) => g.items.map((item) => ({ ...item, groupTitle: g.title ?? "Painel" })))
-      .filter((item) => !q || normalize(`${item.label} ${item.groupTitle}`).includes(q))
+      .filter((item) => !q || matchesSearch(q, item.label, `${item.label} ${item.groupTitle}`))
       .slice(0, q ? 6 : 8)
       .map((item): Row => ({ key: `p-${item.href}`, group: "Ir para", title: item.label, detail: item.groupTitle, href: item.href, icon: item.icon }));
     const data = hits.map(

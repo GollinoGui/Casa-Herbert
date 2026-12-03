@@ -1,3 +1,4 @@
+import { matchesSearch } from "@/lib/utils/search";
 import type { AppointmentStatus, AppointmentWithRelations } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations } from "@/lib/supabase/mappers";
@@ -24,14 +25,9 @@ export async function listAppointments(filters: AppointmentFilters = {}): Promis
 
   const items = unwrap(await query).map(toAppointmentWithRelations);
 
-  const search = filters.search?.trim().toLowerCase();
+  const search = filters.search?.trim();
   const filtered = search
-    ? items.filter(
-        (a) =>
-          a.customer.fullName.toLowerCase().includes(search) ||
-          a.customer.phone.includes(search) ||
-          a.service.name.toLowerCase().includes(search)
-      )
+    ? items.filter((a) => matchesSearch(search, a.customer.fullName, a.service.name) || a.customer.phone.includes(search))
     : items;
 
   return filtered.sort(byDateTime);

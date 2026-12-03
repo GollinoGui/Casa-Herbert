@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from "@/components/ui/SearchSelect";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck2, CalendarPlus, MessageCircle, Plus, X } from "lucide-react";
@@ -222,14 +223,15 @@ export function WaitlistModal({
         </div>
         <div>
           <FieldLabel htmlFor="wl-service">Serviço (opcional)</FieldLabel>
-          <Select id="wl-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-            <option value="">A combinar</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <SearchSelect
+            id="wl-service"
+            value={serviceId}
+            onChange={setServiceId}
+            placeholder="A combinar"
+            noneLabel="A combinar"
+            emptyText="Nenhum serviço encontrado."
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
           <p className="mt-1 text-xs text-brand-graphite/50">Com o serviço, o aviso de vaga considera a duração certa.</p>
         </div>
         <div>

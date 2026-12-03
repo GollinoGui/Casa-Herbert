@@ -12,7 +12,7 @@ import { listCustomerPackagesAction } from "@/lib/actions/admin/packages";
 import { listCustomerRecordsAction } from "@/lib/actions/admin/customer-records";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
-import { Input, Textarea, FieldLabel, Select } from "@/components/ui/Field";
+import { Input, Textarea, FieldLabel, Select, NameInput, PhoneInput, EmailInput } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { NewAppointmentModal } from "@/components/admin/NewAppointmentModal";
@@ -36,7 +36,7 @@ import {
   deleteCustomerAction,
 } from "@/lib/actions/admin/customers";
 import type { CustomerHistoryCounts } from "@/lib/data/customers";
-import { matchesCustomerSearch } from "@/lib/utils/customer-search";
+import { searchCustomers } from "@/lib/utils/customer-search";
 import { cn } from "@/lib/utils/cn";
 import type { Customer, AppointmentWithRelations, CustomerPackage, CustomerRecord, Sale } from "@/types";
 
@@ -87,7 +87,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   }
 
   const selected = customers.find((c) => c.id === selectedId) ?? null;
-  const filtered = useMemo(() => listed.filter((c) => matchesCustomerSearch(c, query)), [listed, query]);
+  const filtered = useMemo(() => searchCustomers(listed, query), [listed, query]);
 
   function switchList(archived: boolean) {
     if (archived === showArchived) return;
@@ -712,18 +712,18 @@ function CustomerFormModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <FieldLabel htmlFor="c-name">Nome completo</FieldLabel>
-          <Input id="c-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          <NameInput id="c-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         </div>
         <div>
           <FieldLabel htmlFor="c-phone">WhatsApp com DDD</FieldLabel>
-          <Input id="c-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <PhoneInput id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
           <p className="mt-1.5 text-xs text-brand-graphite/50">
             É pelo telefone que os pedidos de agendamento do site são ligados a esta ficha.
           </p>
         </div>
         <div>
           <FieldLabel htmlFor="c-email">E-mail (opcional)</FieldLabel>
-          <Input id="c-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <EmailInput id="c-email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium text-brand-graphite">Aniversário (opcional)</legend>

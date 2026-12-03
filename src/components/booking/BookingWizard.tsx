@@ -12,7 +12,7 @@ import { formatLongDatePtBR } from "@/lib/utils/date-format";
 import { formatServiceDuration, formatServicePrice } from "@/lib/utils/service-format";
 import { Card } from "@/components/ui/Card";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { FieldError, FieldLabel, Input, Textarea } from "@/components/ui/Field";
+import { EmailInput, FieldError, FieldLabel, Input, PhoneInput, Textarea } from "@/components/ui/Field";
 import { DateCalendar } from "@/components/booking/DateCalendar";
 import { cn } from "@/lib/utils/cn";
 import { firstNameOf, saveLastBooking } from "@/lib/utils/last-booking";
@@ -354,27 +354,12 @@ export function BookingWizard({
                 </div>
                 <div>
                   <FieldLabel htmlFor="customerPhone">WhatsApp</FieldLabel>
-                  <Input
-                    id="customerPhone"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="(16) 99999-9999"
-                    autoComplete="tel"
-                    {...register("customerPhone")}
-                  />
+                  <PhoneInput id="customerPhone" {...register("customerPhone")} />
                   <FieldError>{errors.customerPhone?.message}</FieldError>
                 </div>
                 <div>
                   <FieldLabel htmlFor="customerEmail">E-mail (opcional)</FieldLabel>
-                  <Input
-                    id="customerEmail"
-                    type="email"
-                    inputMode="email"
-                    placeholder="seu@email.com"
-                    autoComplete="email"
-                    spellCheck={false}
-                    {...register("customerEmail")}
-                  />
+                  <EmailInput id="customerEmail" placeholder="seu@email.com" {...register("customerEmail")} />
                   <FieldError>{errors.customerEmail?.message}</FieldError>
                 </div>
                 <div>

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/Field";
 import { formatPhoneDisplay } from "@/lib/utils/phone";
-import { matchesCustomerSearch } from "@/lib/utils/customer-search";
+import { searchCustomers } from "@/lib/utils/customer-search";
 import type { Customer } from "@/types";
 
 interface CustomerPickerProps {
@@ -17,10 +17,7 @@ interface CustomerPickerProps {
 export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem cliente identificado" }: CustomerPickerProps) {
   const [query, setQuery] = useState("");
   const selected = customers.find((c) => c.id === value) ?? null;
-  const matches = useMemo(
-    () => customers.filter((c) => matchesCustomerSearch(c, query)).slice(0, 6),
-    [customers, query]
-  );
+  const matches = useMemo(() => searchCustomers(customers, query, 6), [customers, query]);
 
   if (selected) {
     return (
