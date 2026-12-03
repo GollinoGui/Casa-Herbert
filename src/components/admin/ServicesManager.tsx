@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -26,6 +27,20 @@ import { cn } from "@/lib/utils/cn";
 import type { Product, Service, ServiceProduct } from "@/types";
 
 type ServiceFormValues = z.infer<typeof serviceFormSchema>;
+
+// Pacote cadastrado como serviço vira venda avulsa: sem sessões, sem saldo, e a cliente paga de novo na próxima.
+function PackageNotServiceNotice() {
+  return (
+    <p className="mt-2 rounded-xl border border-brand-gold/60 bg-brand-gold/10 p-3 text-sm text-brand-graphite">
+      <strong className="font-medium">Vai vender em pacote?</strong> Cadastre aqui só o serviço de uma sessão (ex.: “Escova simples
+      cabelo médio”) e crie o pacote em{" "}
+      <Link href="/admin/pacotes" className="font-medium underline underline-offset-2">
+        Pacotes
+      </Link>
+      . Assim o sistema conta as sessões feitas e as que faltam.
+    </p>
+  );
+}
 
 function formatPrice(cents: number | null) {
   if (cents === null) return "Sob consulta";
@@ -357,6 +372,7 @@ function ServiceFormModal({
           <FieldLabel htmlFor="name">Nome</FieldLabel>
           <Input id="name" {...register("name")} />
           <FieldError>{errors.name?.message}</FieldError>
+          {/pacote/i.test(watch("name") ?? "") ? <PackageNotServiceNotice /> : null}
         </div>
         <div>
           <FieldLabel htmlFor="description">Descrição</FieldLabel>

@@ -419,6 +419,19 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                 {isPackageSession ? <p className="text-xs text-brand-graphite/60">Continua sendo a mesma sessão do pacote.</p> : null}
               </div>
             ) : null}
+            {editable && /pacote/i.test(appointment.service.name) ? (
+              <p className="flex items-start gap-2 rounded-xl border border-brand-gold/60 bg-brand-gold/10 p-3 text-sm text-brand-graphite sm:col-span-2">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Este é um <strong className="font-medium">serviço avulso</strong>, não um pacote: concluindo, entra como uma venda só, sem
+                  sessões para descontar depois. Para vender pacote, use{" "}
+                  <Link href="/admin/pacotes" className="font-medium underline underline-offset-2">
+                    Pacotes &gt; Vender pacote
+                  </Link>
+                  .
+                </span>
+              </p>
+            ) : null}
             {editable ? (
               <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <div>
