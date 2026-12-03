@@ -139,6 +139,8 @@ export function NewAppointmentModal({
   const startTime = watch("startTime");
   const today = todayDateStr();
   const pastVisit = isAdmin && !!date && !!startTime && (date < today || (date === today && startTime <= nowTimeStr()));
+  // Dia fechado (ex.: sábado) não tem horário livre, mas o admin ainda registra o que já foi feito.
+  const canRecordPast = isAdmin && !!date && date <= today;
   const newCustomerPhone = watch("newCustomerPhone") ?? "";
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
 
@@ -365,7 +367,9 @@ export function NewAppointmentModal({
             {freeTimes.length === 0 ? (
               <p className="text-brand-graphite/70">
                 Nenhum horário livre nesse dia comporta {selectedService ? `os ${selectedService.durationMinutes} min deste serviço` : "este serviço"}.
-                Tente outra data.
+                {canRecordPast
+                  ? " Se o atendimento já aconteceu, preencha o horário em que foi feito para registrá-lo."
+                  : " Tente outra data."}
               </p>
             ) : (
               <>
