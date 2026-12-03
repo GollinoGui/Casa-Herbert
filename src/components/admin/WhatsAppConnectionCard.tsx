@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Power, RefreshCw } from "lucide-react";
+import { Loader2, LogOut, Power, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import {
   getWhatsAppConnectionAction,
+  logoutWhatsAppSessionAction,
   startWhatsAppSessionAction,
   type WhatsAppConnectionView,
 } from "@/lib/actions/admin/whatsapp";
@@ -28,6 +29,7 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
   const [view, setView] = useState<WhatsAppConnectionView | null>(null);
   const [loading, setLoading] = useState(configured);
   const [starting, setStarting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -58,6 +60,21 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
     const result = await startWhatsAppSessionAction();
     if (!result.ok) setError(result.error);
     setStarting(false);
+    await refresh();
+  }
+
+  async function logout() {
+    if (
+      !window.confirm(
+        "Desconectar o WhatsApp do salão? As mensagens voltam a abrir o aplicativo até outro número ser conectado pelo QR."
+      )
+    )
+      return;
+    setLoggingOut(true);
+    setError("");
+    const result = await logoutWhatsAppSessionAction();
+    if (!result.ok) setError(result.error);
+    setLoggingOut(false);
     await refresh();
   }
 
@@ -149,6 +166,16 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
               {starting ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Power size={15} aria-hidden="true" />}
               Ligar o WhatsApp
             </Button>
+          ) : null}
+
+          {view?.status === "WORKING" ? (
+            <div className="space-y-2">
+              <Button variant="secondary" onClick={logout} disabled={loggingOut} className="min-h-11">
+                {loggingOut ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <LogOut size={15} aria-hidden="true" />}
+                Desconectar este número
+              </Button>
+              <p className="text-sm text-brand-graphite/60">Para trocar de número: desconecte e leia o QR novo com o outro celular.</p>
+            </div>
           ) : null}
 
           {view?.status === "UNREACHABLE" ? (

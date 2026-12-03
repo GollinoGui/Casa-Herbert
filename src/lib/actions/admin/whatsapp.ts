@@ -12,6 +12,7 @@ import {
   WAHA_SEND_ERROR_LABELS,
   getWahaConnection,
   getWahaQrCode,
+  logoutWahaSession,
   sendWahaText,
   startWahaSession,
   type WahaConnection,
@@ -34,6 +35,17 @@ export async function startWhatsAppSessionAction(): Promise<{ ok: true } | { ok:
   } catch (error) {
     console.error("[waha] iniciar sessão:", error instanceof Error ? error.message : error);
     return { ok: false, error: "Não foi possível ligar o WhatsApp. Confira se o WAHA está no ar." };
+  }
+}
+
+export async function logoutWhatsAppSessionAction(): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  try {
+    await logoutWahaSession();
+    return { ok: true };
+  } catch (error) {
+    console.error("[waha] desconectar:", error instanceof Error ? error.message : error);
+    return { ok: false, error: "Não foi possível desconectar o WhatsApp. Confira se o WAHA está no ar." };
   }
 }
 
