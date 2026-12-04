@@ -31,6 +31,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   comissao: "Comissão",
   repasse: "Repasse de marca",
   saldo_cliente: "Saldo do cliente",
+  taxa: "Taxa da maquininha",
 };
 
 interface FinanceiroManagerProps {
@@ -102,6 +103,25 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
         <StatTile label="Saídas" value={`− ${formatBRL(statement.outCents)}`} tone="out" />
         <StatTile label="Saldo no fim do período" value={formatBRL(statement.closingCents)} />
       </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatTile
+          label="Resultado do período"
+          value={formatBRL(statement.closingCents - statement.openingCents + statement.reserveOutCents)}
+          hint="Entradas menos saídas, sem as contas pagas com o saldo do mês anterior"
+          tone={statement.closingCents - statement.openingCents + statement.reserveOutCents < 0 ? "out" : "in"}
+        />
+        <StatTile
+          label="Pago com o saldo do mês anterior"
+          value={formatBRL(statement.reserveOutCents)}
+          hint="Saiu do saldo total, mas não do resultado do período"
+        />
+        <StatTile
+          label="Taxas da maquininha"
+          value={`− ${formatBRL(statement.feesCents)}`}
+          hint="Lançadas sozinhas a cada recebimento no cartão (taxa em Configurações)"
+          tone={statement.feesCents ? "out" : undefined}
+        />
+      </div>
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
@@ -131,6 +151,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
                     {formatShortDatePtBR(e.entryDate)} · {CATEGORY_LABELS[e.category] ?? e.category}
                     {e.customerName ? ` · ${e.customerName}` : ""}
                     {e.paymentMethod ? ` · ${fin.methodLabel(e.paymentMethod)}` : ""}
+                    {e.fromReserve && e.direction === "out" ? " · pago com o saldo do mês anterior" : ""}
                     {e.reversed ? " · estornado" : ""}
                   </p>
                   {e.category === "ajuste" && !e.reversed ? (

@@ -69,10 +69,10 @@ const DEFAULTS: Record<string, () => Row> = {
   gallery: () => ({ image_url: null, storage_path: null, caption: null, category: null, is_published: true, display_order: 0, media_id: null }),
   media: () => ({ storage_path: null, alt: null, width: null, height: null }),
   special_hours: () => ({ is_closed: false, reason: null }),
-  payables: () => ({ paid_cents: 0, original_amount_cents: null, category: "outros", supplier: null, status: "open", paid_on: null, payment_method: null, recurring_bill_id: null, competence: null, purchase_id: null, notes: null }),
+  payables: () => ({ paid_cents: 0, original_amount_cents: null, category: "outros", supplier: null, status: "open", paid_on: null, payment_method: null, recurring_bill_id: null, competence: null, purchase_id: null, notes: null, kind: "variavel", installment_group: null, installment_no: null, installment_total: null }),
   recurring_bills: () => ({ category: "outros", supplier: null, is_active: true, starts_on: todayDateStr() }),
   payable_categories: () => ({ active: true, sort_order: 0 }),
-  cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null }),
+  cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null, from_reserve: false, fee_of: null }),
   customer_credits: () => ({ sale_id: null, cash_entry_id: null }),
   business_hours: () => ({ is_active: true }),
   site_image_slots: () => ({ object_position: null }),
@@ -191,7 +191,46 @@ export function insertRow(table: string, input: Row): { row?: Row; error?: PgErr
   const error = constraintError(table, row);
   if (error) return { error };
   rows.push(row);
+  if (table === "cash_entries") cardFee(row);
   return { row };
+}
+
+/** Espelho de trg_cash_entries_card_fee (0028): taxa da maquininha junto da entrada, e estorno junto do estorno. */
+function cardFee(entry: Row) {
+  const entries = db().cash_entries;
+  const reversed = (id: unknown) => entries.some((r) => r.reversal_of === id);
+  if (entry.reversal_of != null) {
+    for (const fee of entries.filter((f) => f.fee_of === entry.reversal_of && f.category === "taxa" && !reversed(f.id))) {
+      insertRow("cash_entries", {
+        entry_date: entry.entry_date,
+        direction: "in",
+        amount_cents: fee.amount_cents,
+        category: "estorno",
+        description: `Estorno: ${fee.description}`,
+        payment_method: fee.payment_method,
+        customer_id: fee.customer_id,
+        reversal_of: fee.id,
+        fee_of: fee.fee_of,
+      });
+    }
+    return;
+  }
+  if (entry.direction !== "in" || !["venda", "recebimento"].includes(entry.category) || !entry.payment_method || entry.payment_method === "dinheiro") return;
+  const option = db().settings[0]?.payment_method_options?.[entry.payment_method];
+  const bps = typeof option?.feeBps === "number" ? Math.trunc(option.feeBps) : 0;
+  if (bps <= 0 || bps > 3000) return;
+  const fee = Math.round((entry.amount_cents * bps) / 10000);
+  if (fee <= 0) return;
+  insertRow("cash_entries", {
+    entry_date: entry.entry_date,
+    direction: "out",
+    amount_cents: fee,
+    category: "taxa",
+    description: `Taxa ${option?.label || entry.payment_method} ${(bps / 100).toFixed(2).replace(".", ",")}% · ${entry.description}`,
+    payment_method: entry.payment_method,
+    customer_id: entry.customer_id,
+    fee_of: entry.id,
+  });
 }
 
 export function updateRow(table: string, row: Row, patch: Row): PgError | null {

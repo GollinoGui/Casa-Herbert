@@ -14,7 +14,12 @@ export interface PaymentMethodOption {
   value: PaymentMethod;
   label: string;
   enabled: boolean;
+  /** Taxa da maquininha em centésimos de % (349 = 3,49%). Lançada como saída a cada recebimento nesta forma (0028). */
+  feeBps: number;
 }
+
+/** Dinheiro não passa pela maquininha: não tem taxa. */
+export const methodHasFee = (method: PaymentMethod) => method !== "dinheiro";
 
 export interface PayableCategoryOption {
   slug: string;
@@ -30,13 +35,17 @@ export interface FinanceOptions {
 }
 
 export const DEFAULT_FINANCE_OPTIONS: FinanceOptions = {
-  paymentMethods: PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m], enabled: true })),
+  paymentMethods: PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m], enabled: true, feeBps: 0 })),
   categories: PAYABLE_CATEGORIES.map((c) => ({ slug: c.value, label: c.label, active: true })),
   defaultMethod: "pix",
 };
 
 const storedMethod = z
-  .object({ label: z.string().trim().min(1).max(30).optional().catch(undefined), enabled: z.boolean().optional().catch(undefined) })
+  .object({
+    label: z.string().trim().min(1).max(30).optional().catch(undefined),
+    enabled: z.boolean().optional().catch(undefined),
+    feeBps: z.number().int().min(0).max(3000).optional().catch(undefined),
+  })
   .catch({});
 
 /** settings.payment_method_options → lista completa, na ordem do enum, com padrões por cima. Nunca lança. */
@@ -44,7 +53,7 @@ export function parsePaymentMethodOptions(raw: unknown): PaymentMethodOption[] {
   const stored = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const list = PAYMENT_METHODS.map((m) => {
     const s = storedMethod.parse(stored[m] ?? {});
-    return { value: m, label: s.label ?? PAYMENT_METHOD_LABELS[m], enabled: s.enabled ?? true };
+    return { value: m, label: s.label ?? PAYMENT_METHOD_LABELS[m], enabled: s.enabled ?? true, feeBps: methodHasFee(m) ? s.feeBps ?? 0 : 0 };
   });
   // Dado salvo à mão com tudo desligado deixaria os seletores vazios.
   return list.some((m) => m.enabled) ? list : list.map((m) => ({ ...m, enabled: true }));
@@ -56,6 +65,7 @@ export const paymentMethodsInputSchema = z
       value: z.enum(PAYMENT_METHODS as [PaymentMethod, ...PaymentMethod[]]),
       label: z.string().trim().min(1, "Dê um nome para cada forma de pagamento.").max(30, "Nome de até 30 letras."),
       enabled: z.boolean(),
+      feeBps: z.number().int().min(0, "A taxa não pode ser negativa.").max(3000, "Taxa de no máximo 30%."),
     })
   )
   .refine((list) => list.some((m) => m.enabled), "Deixe pelo menos uma forma de pagamento ligada.")

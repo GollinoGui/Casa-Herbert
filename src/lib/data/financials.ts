@@ -24,6 +24,8 @@ function toCashEntry(r: Record<string, any>, reversedIds: Set<string>): CashEntr
     receiptTxid: r.receipt_txid,
     reversalOf: r.reversal_of,
     reversed: reversedIds.has(r.id),
+    fromReserve: r.from_reserve === true,
+    feeOf: r.fee_of ?? null,
     createdAt: r.created_at,
   };
 }
@@ -45,6 +47,10 @@ export interface Statement {
   inCents: number;
   outCents: number;
   closingCents: number;
+  /** Taxas da maquininha no período, já descontados os estornos. */
+  feesCents: number;
+  /** Saídas pagas com o saldo dos meses anteriores (menos os estornos delas). */
+  reserveOutCents: number;
 }
 
 export async function getStatement(dateFrom: string, dateTo: string): Promise<Statement> {
@@ -71,15 +77,28 @@ export async function getStatement(dateFrom: string, dateTo: string): Promise<St
   let running = opening;
   let inCents = 0;
   let outCents = 0;
+  let feesCents = 0;
+  let reserveOutCents = 0;
   const entries = rows.map((r) => {
     const entry = toCashEntry(r, reversedIds);
-    running += signed(entry.direction, entry.amountCents);
+    const value = signed(entry.direction, entry.amountCents);
+    running += value;
     if (entry.direction === "in") inCents += entry.amountCents;
     else outCents += entry.amountCents;
+    if (entry.feeOf) feesCents -= value;
+    if (entry.fromReserve) reserveOutCents -= value;
     return { ...entry, balanceCents: running };
   });
 
-  return { openingCents: opening, entries: entries.reverse(), inCents, outCents, closingCents: running };
+  return {
+    openingCents: opening,
+    entries: entries.reverse(),
+    inCents,
+    outCents,
+    closingCents: running,
+    feesCents,
+    reserveOutCents,
+  };
 }
 
 /** Ajuste manual (saldo inicial, sangria, aporte). Uma escrita só — não precisa de RPC. */

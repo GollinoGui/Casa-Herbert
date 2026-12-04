@@ -28,7 +28,7 @@ export const blockSlotSchema = z
     isFullDay: z.boolean(),
     startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    reason: z.enum(["personal", "vacation", "holiday", "training", "maintenance", "other"]),
+    reason: z.enum(["lunch", "personal", "vacation", "holiday", "training", "maintenance", "other"]),
     notes: z.string().trim().max(300).optional(),
   })
   .refine((v) => v.endDate >= v.startDate, {

@@ -6,6 +6,7 @@ export type AppointmentStatus =
   | "COMPLETED";
 
 export type BlockReason =
+  | "lunch"
   | "personal"
   | "vacation"
   | "holiday"
@@ -251,10 +252,17 @@ export interface CashEntry {
   reversalOf: string | null;
   /** Já tem um estorno lançado contra ele. */
   reversed: boolean;
+  /** Conta paga com o saldo que sobrou dos meses anteriores, não com o que entrou no mês. */
+  fromReserve: boolean;
+  /** Taxa da maquininha (ou o estorno dela): a entrada que a gerou. */
+  feeOf: string | null;
   createdAt: string;
 }
 
 export type PayableStatus = "open" | "paid" | "cancelled";
+
+/** fixa = conta fixa do mês; variavel = material, conserto, compra; investimento = reforma, equipamento. */
+export type PayableKind = "fixa" | "variavel" | "investimento";
 
 export interface Payable {
   id: string;
@@ -273,6 +281,10 @@ export interface Payable {
   recurringBillId: string | null;
   purchaseId: string | null;
   notes: string | null;
+  kind: PayableKind;
+  /** Parcela "2 de 3"; null quando é à vista. */
+  installmentNo: number | null;
+  installmentTotal: number | null;
   createdAt: string;
 }
 

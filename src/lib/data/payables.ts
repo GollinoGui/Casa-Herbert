@@ -1,4 +1,4 @@
-import type { Payable, PaymentMethod, RecurringBill } from "@/types";
+import type { Payable, PayableKind, PaymentMethod, RecurringBill } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 
 function toPayable(r: Record<string, any>): Payable {
@@ -17,6 +17,9 @@ function toPayable(r: Record<string, any>): Payable {
     recurringBillId: r.recurring_bill_id,
     purchaseId: r.purchase_id,
     notes: r.notes,
+    kind: r.kind ?? (r.recurring_bill_id ? "fixa" : "variavel"),
+    installmentNo: r.installment_no ?? null,
+    installmentTotal: r.installment_total ?? null,
     createdAt: r.created_at,
   };
 }
@@ -39,15 +42,19 @@ export async function generateRecurringPayables(month: string) {
   unwrap(await getSupabase().rpc("generate_recurring_payables", { p_month: month }));
 }
 
-export async function listPayables(filters: { dateFrom?: string; dateTo?: string } = {}): Promise<Payable[]> {
-  let query = getSupabase().from("payables").select("*").order("due_date", { ascending: true });
-  // Em aberto aparecem sempre (inclusive as atrasadas de meses anteriores); pagas e canceladas, só no período.
-  if (filters.dateFrom && filters.dateTo) {
-    query = query.or(
-      `status.eq.open,and(due_date.gte.${filters.dateFrom},due_date.lte.${filters.dateTo}),and(paid_on.gte.${filters.dateFrom},paid_on.lte.${filters.dateTo})`
-    );
-  }
-  return unwrap(await query).map(toPayable);
+/**
+ * Contas que vencem no mês (`month` = "YYYY-MM-01"). Com `overdueBefore`, junta as em aberto
+ * vencidas antes do mês: elas aparecem no mês atual até alguém dar baixa.
+ */
+export async function listPayablesForMonth(month: string, options: { includeOverdue?: boolean } = {}): Promise<Payable[]> {
+  const first = `${month.slice(0, 7)}-01`;
+  const next = new Date(`${first}T12:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const nextFirst = next.toISOString().slice(0, 10);
+  const inMonth = `and(due_date.gte.${first},due_date.lt.${nextFirst})`;
+  const filter = options.includeOverdue ? `${inMonth},and(status.eq.open,due_date.lt.${first})` : inMonth;
+  const rows = unwrap(await getSupabase().from("payables").select("*").or(filter).order("due_date", { ascending: true }));
+  return rows.map(toPayable);
 }
 
 export interface PayableInput {
@@ -57,19 +64,23 @@ export interface PayableInput {
   amountCents: number;
   dueDate: string;
   notes: string | null;
+  kind: PayableKind;
 }
 
-export async function createPayable(input: PayableInput) {
-  unwrap(
-    await getSupabase().from("payables").insert({
-      description: input.description,
-      category: input.category,
-      supplier: input.supplier,
-      amount_cents: input.amountCents,
-      due_date: input.dueDate,
-      notes: input.notes,
-    })
-  );
+export interface NewPayableInput extends PayableInput {
+  /** 1 = à vista. Parcelada: amountCents é o valor de cada parcela. */
+  installments: number;
+  paidNow: boolean;
+  method: PaymentMethod | null;
+  paidOn: string | null;
+  fromReserve: boolean;
+}
+
+/** Tudo numa RPC (create_payable, 0028): conta fixa + conta do mês, parcelas e a baixa, ou nada. */
+export async function createPayableEntry(input: NewPayableInput): Promise<{ ok: boolean; error?: string }> {
+  const result = await getSupabase().rpc("create_payable", { p: input });
+  if (result.error?.code === "P0001") return { ok: false, error: result.error.message };
+  return unwrap(result) as { ok: boolean; error?: string };
 }
 
 /** Só conta em aberto pode ser editada — a paga já está no livro-caixa. */
@@ -83,6 +94,7 @@ export async function updatePayable(id: string, input: PayableInput): Promise<{ 
         amount_cents: input.amountCents,
         due_date: input.dueDate,
         notes: input.notes,
+        kind: input.kind,
       })
       .eq("id", id)
       .eq("status", "open")
@@ -112,7 +124,14 @@ export async function cancelPayable(id: string): Promise<{ ok: boolean; error?: 
 type RpcResult = { ok: boolean; error?: string };
 
 /** settle = quitar (o total pago vira o valor final da conta); senão é pagamento parcial e ela segue em aberto. */
-export async function payPayable(input: { id: string; amountCents: number; method: PaymentMethod; date: string; settle: boolean }) {
+export async function payPayable(input: {
+  id: string;
+  amountCents: number;
+  method: PaymentMethod;
+  date: string;
+  settle: boolean;
+  fromReserve: boolean;
+}) {
   return unwrap(
     await getSupabase().rpc("pay_payable", {
       p_payable_id: input.id,
@@ -120,6 +139,7 @@ export async function payPayable(input: { id: string; amountCents: number; metho
       p_method: input.method,
       p_date: input.date,
       p_settle: input.settle,
+      p_from_reserve: input.fromReserve,
     })
   ) as RpcResult;
 }

@@ -84,7 +84,14 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
             Primeira vez? Clique em <strong>Ajustar saldo → Definir saldo</strong> e informe quanto tem hoje no caixa e no
             banco. A partir daí o sistema soma e subtrai sozinho.
           </>,
-          <>Entram no saldo: vendas pagas e pendências recebidas. Saem: contas pagas e compras pagas.</>,
+          <>
+            Entram no saldo: vendas pagas e pendências recebidas. Saem: contas pagas, compras pagas e a taxa da maquininha de cada
+            venda no cartão (a porcentagem fica em Configurações &gt; Formas de pagamento).
+          </>,
+          <>
+            Conta paga com o dinheiro que sobrou do mês passado? Ao dar baixa, marque <strong>Paguei com o saldo do mês
+            anterior</strong>. O saldo desconta igual, mas o <strong>Resultado do período</strong> mostra só o que o mês rendeu.
+          </>,
           <>
             O saldo atravessa os meses: se novembro fechou com R$ 12.000 e dezembro teve R$ 2.000 de contas, o saldo fica em
             R$ 10.000.

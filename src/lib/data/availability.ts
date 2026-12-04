@@ -12,6 +12,7 @@ import { bookingRequestSchema, type BookingRequestInput } from "@/lib/booking/va
 import {
   explainSlotRejection,
   getAvailableSlots as computeAvailableSlots,
+  getEffectiveWindows,
   type BusyInterval,
   type GetAvailableSlotsParams,
   type SlotRejection,
@@ -444,11 +445,21 @@ export async function adminRescheduleAppointment(
   });
 }
 
+export interface AdminFreeTimes {
+  times: string[];
+  /** Horário de atendimento do dia (padrão semanal ou horário especial): explica por que um horário não aparece. */
+  windows: { startTime: string; endTime: string }[];
+}
+
 /** Horários em que o serviço cabe no dia, pela regra do agendamento manual (sem antecedência mínima). */
-export async function adminFreeTimes(serviceId: string, date: string): Promise<string[]> {
+export async function adminFreeTimes(serviceId: string, date: string): Promise<AdminFreeTimes> {
   const [service, ctx] = await Promise.all([getActiveService(serviceId), loadBookingContext(date, date)]);
-  if (!service) return [];
-  return computeForDate(ctx, date, service.durationMinutes, { ignoreMinAdvance: true }).slots.map((s) => s.startTime);
+  if (!service) return { times: [], windows: [] };
+  const params = engineParams(ctx, date, service.durationMinutes, { ignoreMinAdvance: true });
+  return {
+    times: computeAvailableSlots(params).slots.map((s) => s.startTime),
+    windows: getEffectiveWindows(date, params.businessHours, params.specialHours).map((w) => ({ startTime: w.startTime, endTime: w.endTime })),
+  };
 }
 
 export type SessionSlotProblem = "PAST_DATE" | "CLOSED" | "TAKEN";

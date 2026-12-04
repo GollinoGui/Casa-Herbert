@@ -58,12 +58,16 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
         Desligue as que o salão não aceita — elas somem das telas de venda, recebimento, compra e pagamento de conta. Vendas
         antigas continuam mostrando o nome. Dá para trocar o nome (ex.: “Cartão de crédito” → “Crédito”).
       </p>
+      <p className="mb-5 -mt-3 text-sm text-brand-graphite/60">
+        <strong>Taxa da maquininha</strong>: a cada venda recebida nessa forma, o sistema lança a taxa como saída no extrato
+        (ex.: 3,49% de R$ 100,00 = R$ 3,49). Mudar a taxa vale só para os próximos recebimentos.
+      </p>
       <ul className="space-y-2">
         {list.map((m, i) => (
           <li
             key={m.value}
             className={cn(
-              "grid items-center gap-2 rounded-xl border border-brand-beige p-2 sm:grid-cols-[1fr_auto]",
+              "grid items-center gap-2 rounded-xl border border-brand-beige p-2 sm:grid-cols-[1fr_auto_auto]",
               !m.enabled && "bg-brand-cream/60"
             )}
           >
@@ -73,6 +77,29 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
               maxLength={30}
               onChange={(e) => patch(i, { label: e.target.value })}
             />
+            {m.value === "dinheiro" ? (
+              <span className="px-2 text-xs text-brand-graphite/50 sm:w-36">Sem taxa</span>
+            ) : (
+              <label className="flex items-center gap-2 text-xs text-brand-graphite/70 sm:w-36">
+                Taxa
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={30}
+                  step={0.01}
+                  aria-label={`Taxa da maquininha em % (${m.label})`}
+                  value={m.feeBps ? m.feeBps / 100 : ""}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const n = Number(e.target.value.replace(",", "."));
+                    patch(i, { feeBps: Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0 });
+                  }}
+                  className="!w-20 !px-2 text-right tabular-nums"
+                />
+                %
+              </label>
+            )}
             <div className="sm:w-48">
               <Switch label={m.enabled ? "Aceita" : "Não aceita"} checked={m.enabled} onChange={(v) => patch(i, { enabled: v })} />
             </div>

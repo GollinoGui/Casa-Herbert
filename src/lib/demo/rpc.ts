@@ -58,6 +58,7 @@ function generateRecurringPayables({ p_month }: Json) {
         due_date: `${first.slice(0, 8)}${String(Math.min(bill.due_day, lastDay)).padStart(2, "0")}`,
         recurring_bill_id: bill.id,
         competence: first,
+        kind: "fixa",
       })
     );
     count++;
@@ -452,8 +453,8 @@ function cancelSale({ p_sale_id, p_reason }: Json) {
   return { ok: true };
 }
 
-// Espelho de pay_payable (0025): parcial soma em paid_cents; quitar fixa o valor final.
-function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle }: Json) {
+// Espelho de pay_payable (0028): parcial soma em paid_cents; quitar fixa o valor final.
+function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle, p_from_reserve }: Json) {
   const payable = find("payables", p_payable_id);
   if (!payable) return fail("Conta não encontrada.");
   if (payable.status !== "open") return fail("Esta conta não está em aberto.");
@@ -479,9 +480,10 @@ function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle }
       direction: "out",
       amount_cents: p_amount_cents,
       category: payable.purchase_id ? "compra" : "conta",
-      description: payable.description,
+      description: payable.installment_total ? `${payable.description} (${payable.installment_no}/${payable.installment_total})` : payable.description,
       payment_method: p_method,
       payable_id: payable.id,
+      from_reserve: p_from_reserve === true,
     })
   );
   return { ok: true };
@@ -495,7 +497,7 @@ function undoPayablePayment({ p_payable_id }: Json) {
     .cash_entries.filter((e) => e.payable_id === payable.id && e.direction === "out" && e.reversal_of == null && !isReversed(e))
     .at(-1);
   if (!last) return fail("Esta conta não tem pagamento para desfazer.");
-  reverseEntries((e) => e.id === last.id, { payable_id: payable.id }, false);
+  reverseEntries((e) => e.id === last.id, { payable_id: payable.id, from_reserve: last.from_reserve === true }, false);
   const wasPaid = payable.status === "paid";
   mustUpdate("payables", payable, {
     status: "open",
@@ -506,6 +508,66 @@ function undoPayablePayment({ p_payable_id }: Json) {
     payment_method: null,
   });
   return { ok: true };
+}
+
+const monthDay = (base: string, addMonths: number, day: number) => {
+  const d = new Date(`${base.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + addMonths);
+  const first = d.toISOString().slice(0, 10);
+  const lastDay = Number(addDaysToDateStr(`${addDaysToDateStr(first, 32).slice(0, 7)}-01`, -1).slice(8, 10));
+  return `${first.slice(0, 8)}${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+};
+
+// Espelho de create_payable (0028).
+function createPayable({ p }: Json) {
+  const kind = p?.kind || "variavel";
+  const description = String(p?.description ?? "").trim();
+  const amount = Number(p?.amountCents);
+  const due: string | null = p?.dueDate || null;
+  const count = Number(p?.installments || 1);
+  const paidNow = p?.paidNow === true;
+  if (!["fixa", "variavel", "investimento"].includes(kind)) return fail("Tipo de conta inválido.");
+  if (description.length < 2) return fail("Descreva a conta.");
+  if (!Number.isInteger(amount) || amount < 0) return fail("Informe o valor.");
+  if (!due) return fail("Informe o vencimento.");
+  if (count < 1 || count > 60) return fail("Parcelas entre 1 e 60.");
+  if (kind === "fixa" && count > 1) return fail("Conta fixa não é parcelada: ela já se repete todo mês.");
+  if (paidNow && (!p?.method || amount <= 0)) return fail("Para lançar como paga, informe o valor e a forma de pagamento.");
+  const base = {
+    description,
+    category: String(p?.category ?? "").trim() || "outros",
+    supplier: String(p?.supplier ?? "").trim() || null,
+    amount_cents: amount,
+    notes: String(p?.notes ?? "").trim() || null,
+    kind,
+  };
+  const day = Number(due.slice(8, 10));
+  let firstId: string;
+  if (kind === "fixa") {
+    const bill = must<Row>(
+      insertRow("recurring_bills", { description, category: base.category, supplier: base.supplier, amount_cents: amount, due_day: day, starts_on: `${due.slice(0, 7)}-01` })
+    );
+    firstId = must<Row>(insertRow("payables", { ...base, due_date: due, recurring_bill_id: bill.id, competence: `${due.slice(0, 7)}-01` })).id;
+  } else {
+    const group = count > 1 ? crypto.randomUUID() : null;
+    const ids = Array.from({ length: count }, (_, i) =>
+      must<Row>(
+        insertRow("payables", {
+          ...base,
+          due_date: monthDay(due, i, day),
+          installment_group: group,
+          installment_no: group ? i + 1 : null,
+          installment_total: group ? count : null,
+        })
+      ).id
+    );
+    firstId = ids[0];
+  }
+  if (paidNow) {
+    const result = payPayable({ p_payable_id: firstId, p_amount_cents: amount, p_method: p.method, p_date: p?.paidOn || todayDateStr(), p_settle: true, p_from_reserve: p?.fromReserve === true });
+    if (!result.ok) return result;
+  }
+  return { ok: true, id: firstId };
 }
 
 function registerPurchase({ p }: Json) {
@@ -1050,6 +1112,7 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   receive_sale_payment: receiveSalePayment,
   cancel_sale: cancelSale,
   pay_payable: payPayable,
+  create_payable: createPayable,
   undo_payable_payment: undoPayablePayment,
   register_purchase: registerPurchase,
   replace_service_products: replaceServiceProducts,

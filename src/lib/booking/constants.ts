@@ -28,7 +28,8 @@ export const STATUS_COLORS: Record<string, { bg: string; text: string; dot: stri
 };
 
 export const BLOCK_REASON_LABELS: Record<string, string> = {
-  personal: "Compromisso pessoal",
+  lunch: "Almoço",
+  personal: "Ausência / compromisso",
   vacation: "Férias",
   holiday: "Feriado",
   training: "Treinamento",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Ban, History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -53,6 +53,8 @@ interface NewAppointmentModalProps {
   initialStartTime?: string;
   /** Já abre com este cliente selecionado (ex.: botão "Agendar" na ficha do cliente). */
   initialCustomerId?: string;
+  /** Mostra "Bloquear este horário" (almoço, ausência) e troca para o bloqueio com a data e a hora do formulário. */
+  onBlockInstead?: (date: string, startTime: string) => void;
 }
 
 export function NewAppointmentModal({
@@ -62,6 +64,7 @@ export function NewAppointmentModal({
   initialDate,
   initialStartTime,
   initialCustomerId,
+  onBlockInstead,
 }: NewAppointmentModalProps) {
   // Secretária marca com o preço do serviço; valor, desconto e produtos ficam com o administrador.
   const isAdmin = useIsAdmin();
@@ -86,6 +89,7 @@ export function NewAppointmentModal({
   const [savingPast, setSavingPast] = useState(false);
   /** Horários em que o serviço escolhido cabe na data escolhida (null = ainda carregando / sem serviço e data). */
   const [freeTimes, setFreeTimes] = useState<string[] | null>(null);
+  const [dayWindows, setDayWindows] = useState<{ startTime: string; endTime: string }[]>([]);
 
   const {
     register,
@@ -182,7 +186,11 @@ export function NewAppointmentModal({
     let cancelled = false;
     setFreeTimes(null);
     adminFreeTimesAction(serviceId, date).then(
-      (times) => !cancelled && setFreeTimes(times),
+      (result) => {
+        if (cancelled) return;
+        setFreeTimes(result.times);
+        setDayWindows(result.windows);
+      },
       () => !cancelled && setFreeTimes(null)
     );
     return () => {
@@ -191,6 +199,9 @@ export function NewAppointmentModal({
   }, [open, serviceId, date, pastVisit]);
 
   const timeOutsideFree = !!startTime && freeTimes != null && !freeTimes.includes(startTime);
+  const outsideHours =
+    timeOutsideFree && dayWindows.length > 0 && !dayWindows.some((w) => startTime >= w.startTime && startTime < w.endTime);
+  const hoursText = dayWindows.map((w) => `${w.startTime} às ${w.endTime}`).join(" e ");
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
   const customerMatches = useMemo(
@@ -299,6 +310,18 @@ export function NewAppointmentModal({
     <>
     <Modal open={open} onClose={onClose} title="Novo agendamento" widthClassName="max-w-xl">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {onBlockInstead ? (
+          <button
+            type="button"
+            onClick={() => onBlockInstead(date, startTime)}
+            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-brand-beige px-3 py-2 text-left text-sm text-brand-graphite/80 transition hover:border-brand-moss hover:bg-brand-cream/50"
+          >
+            <Ban size={15} className="shrink-0 text-brand-moss" aria-hidden="true" />
+            <span>
+              Não é atendimento? <strong>Bloquear este horário</strong> (almoço, ausência, compromisso).
+            </span>
+          </button>
+        ) : null}
         {loadProblem ? (
           <div role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 p-4 text-sm text-red-900">
             <p className="flex items-center gap-2 font-semibold text-red-800">
@@ -500,9 +523,11 @@ export function NewAppointmentModal({
             ) : (
               <>
                 <p className={timeOutsideFree ? "text-amber-800" : "text-brand-graphite/70"}>
-                  {timeOutsideFree
-                    ? `${startTime} não está livre para este serviço. Horários livres nesse dia:`
-                    : "Horários livres nesse dia:"}
+                  {outsideHours
+                    ? `${startTime} está fora do horário de atendimento desse dia (${hoursText}). Para atender nesse horário, ajuste em Configurações > Horários. Horários livres:`
+                    : timeOutsideFree
+                      ? `${startTime} não está livre para este serviço. Horários livres nesse dia:`
+                      : "Horários livres nesse dia:"}
                 </p>
                 <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
                   {freeTimes.map((t) => (

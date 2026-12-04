@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -73,7 +73,7 @@ export function BlockedSlotsManager({ blockedSlots }: { blockedSlots: BlockedSlo
                     : `${formatShortDatePtBR(b.startDate)} — ${formatShortDatePtBR(b.endDate)}`}
                   {b.isFullDay ? " · Dia inteiro" : ` · ${b.startTime}–${b.endTime}`}
                 </p>
-                <p className="text-sm text-brand-graphite/60">{BLOCK_REASON_LABELS[b.reason]}</p>
+                <p className="text-sm text-brand-graphite/60">{BLOCK_REASON_LABELS[b.reason] ?? b.reason}</p>
                 {b.notes ? <p className="mt-1 text-xs text-brand-graphite/50">{b.notes}</p> : null}
               </div>
               <button
@@ -101,14 +101,23 @@ export function BlockedSlotsManager({ blockedSlots }: { blockedSlots: BlockedSlo
   );
 }
 
-function BlockFormModal({
+export interface BlockFormInitial {
+  date: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+/** Também usado na Agenda: com `initial`, já abre como bloqueio de parte do dia naquela data e hora. */
+export function BlockFormModal({
   open,
   onClose,
   onSaved,
+  initial,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: (conflicts: AppointmentWithRelations[]) => void;
+  initial?: BlockFormInitial | null;
 }) {
   const {
     register,
@@ -122,15 +131,40 @@ function BlockFormModal({
   });
 
   const isFullDay = watch("isFullDay");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setSubmitError(null);
+    reset(
+      initial
+        ? {
+            startDate: initial.date,
+            endDate: initial.date,
+            isFullDay: false,
+            startTime: initial.startTime,
+            endTime: initial.endTime,
+            reason: "personal",
+            notes: "",
+          }
+        : { startDate: "", endDate: "", isFullDay: true, reason: "personal", notes: "" }
+    );
+  }, [open, initial, reset]);
 
   async function onSubmit(values: BlockFormValues) {
-    const result = await createBlockedSlotAction(values);
-    reset();
-    onSaved(result.conflicting);
+    setSubmitError(null);
+    try {
+      const result = await createBlockedSlotAction(values);
+      reset();
+      onSaved(result.conflicting);
+    } catch (err) {
+      console.error(err);
+      setSubmitError("O bloqueio não foi salvo. Confira as datas e os horários e tente de novo.");
+    }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Novo bloqueio">
+    <Modal open={open} onClose={onClose} title="Bloquear horário">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -177,9 +211,10 @@ function BlockFormModal({
         </div>
 
         <div>
-          <FieldLabel htmlFor="notes">Observações (opcional)</FieldLabel>
-          <Textarea id="notes" rows={2} {...register("notes")} />
+          <FieldLabel htmlFor="notes">O que é (aparece na agenda)</FieldLabel>
+          <Textarea id="notes" rows={2} placeholder="Ex.: Dentista, buscar o filho na escola, reunião com fornecedor" {...register("notes")} />
         </div>
+        {submitError ? <p className="text-sm text-red-600">{submitError}</p> : null}
 
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>

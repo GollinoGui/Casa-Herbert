@@ -232,6 +232,12 @@ html[data-hide-header] .site-header:not(:focus-within) {
 
 /* FullCalendar (agenda do admin): botões na paleta da marca e cabeçalho que quebra
    em telas estreitas em vez de estourar a largura. */
+/* Bloqueio na agenda (almoço, ausência): listrado, para não ser confundido com atendimento. */
+.fc .evento-bloqueio {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.35) 0 6px, transparent 6px 12px);
+  font-style: italic;
+}
+
 .fc {
   --fc-button-bg-color: rgb(var(--c-white));
   --fc-button-border-color: rgb(var(--c-beige));

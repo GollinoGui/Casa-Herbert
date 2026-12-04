@@ -20,6 +20,7 @@ import {
   adminFreeTimes,
   adminRescheduleAppointment,
   type AdminCreateAppointmentInput,
+  type AdminFreeTimes,
 } from "@/lib/data/availability";
 import { getDayRoute } from "@/lib/data/day-route";
 import type { AppointmentWithRelations } from "@/types";
@@ -104,9 +105,9 @@ export async function adminCreateAppointmentAction(input: AdminCreateAppointment
   return result;
 }
 
-export async function adminFreeTimesAction(serviceId: string, date: string): Promise<string[]> {
+export async function adminFreeTimesAction(serviceId: string, date: string): Promise<AdminFreeTimes> {
   await requireStaff();
-  if (!serviceId || serviceId.length > 64 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  if (!serviceId || serviceId.length > 64 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { times: [], windows: [] };
   return adminFreeTimes(serviceId, date);
 }
 

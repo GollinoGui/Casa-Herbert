@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { addCashAdjustment, reverseCashAdjustment } from "@/lib/data/financials";
 import {
   cancelPayable,
-  createPayable,
+  createPayableEntry,
   payPayable,
   saveRecurringBill,
   undoPayablePayment,
@@ -70,23 +70,60 @@ const payableSchema = z.object({
   amountCents: cents,
   dueDate: dateStr,
   notes: z.string().trim().max(500).nullable(),
+  kind: z.enum(["fixa", "variavel", "investimento"]),
 });
 
-export async function savePayableAction(id: string | null, input: z.infer<typeof payableSchema>) {
+export async function savePayableAction(id: string, input: z.infer<typeof payableSchema>) {
   await requireAdmin();
   const parsed = payableSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   if (!(await isKnownPayableCategory(parsed.data.category))) return { ok: false, error: UNKNOWN_CATEGORY };
-  const values = { ...parsed.data, supplier: parsed.data.supplier || null, notes: parsed.data.notes || null };
-  const result = id ? await updatePayable(id, values) : (await createPayable(values), { ok: true });
+  const result = await updatePayable(id, { ...parsed.data, supplier: parsed.data.supplier || null, notes: parsed.data.notes || null });
   revalidateFinancePaths();
   return result;
 }
 
-export async function payPayableAction(input: { id: string; amountCents: number; method: PaymentMethod; date: string; settle: boolean }) {
+const newPayableSchema = payableSchema
+  .extend({
+    installments: z.number().int().min(1).max(60, "No máximo 60 parcelas."),
+    paidNow: z.boolean(),
+    method: z.string().nullable(),
+    paidOn: dateStr.nullable(),
+    fromReserve: z.boolean(),
+  })
+  .refine((v) => v.kind !== "fixa" || v.installments === 1, "Conta fixa não é parcelada: ela já se repete todo mês.")
+  .refine((v) => !v.paidNow || (!!v.method && !!v.paidOn && v.amountCents > 0), "Para lançar como paga, informe o valor, a forma e a data.");
+
+export async function createPayableAction(input: z.infer<typeof newPayableSchema>) {
+  await requireAdmin();
+  const parsed = newPayableSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const data = parsed.data;
+  if (!(await isKnownPayableCategory(data.category))) return { ok: false, error: UNKNOWN_CATEGORY };
+  if (data.paidNow && !(await isPaymentMethodEnabled(data.method as PaymentMethod))) return { ok: false, error: METHOD_OFF };
+  const result = await createPayableEntry({
+    ...data,
+    supplier: data.supplier || null,
+    notes: data.notes || null,
+    method: data.paidNow ? (data.method as PaymentMethod) : null,
+    paidOn: data.paidNow ? data.paidOn : null,
+    fromReserve: data.paidNow && data.fromReserve,
+  });
+  if (result.ok) revalidateFinancePaths();
+  return result;
+}
+
+export async function payPayableAction(input: {
+  id: string;
+  amountCents: number;
+  method: PaymentMethod;
+  date: string;
+  settle: boolean;
+  fromReserve?: boolean;
+}) {
   await requireAdmin();
   if (!(await isPaymentMethodEnabled(input.method))) return { ok: false, error: METHOD_OFF };
-  const result = await payPayable({ ...input, settle: input.settle !== false });
+  const result = await payPayable({ ...input, settle: input.settle !== false, fromReserve: input.fromReserve === true });
   if (result.ok) revalidateFinancePaths();
   return result;
 }
