@@ -92,23 +92,23 @@ export const adminAppointmentFormSchema = z
     newCustomerName: z.string().trim().optional(),
     newCustomerPhone: z.string().trim().optional(),
     newCustomerEmail: z.string().trim().optional(),
-    serviceId: z.string().min(1, "Selecione um serviço."),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
-    startTime: z.string().regex(/^\d{2}:\d{2}$/, "Horário inválido."),
+    serviceId: z.string().min(1, "Escolha o serviço: clique no campo, digite o começo do nome e clique nele."),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha a data no calendário."),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/, "Digite o horário (ex.: 14:30) ou clique num dos horários livres."),
     priceCents: z.coerce.number().int().nonnegative("Preço inválido.").optional().nullable(),
     adminNotes: z.string().trim().max(500, "Observação muito longa.").optional(),
     status: z.enum(["CONFIRMED", "PENDING"]),
   })
   .refine((v) => v.customerMode !== "existing" || !!v.customerId, {
-    message: "Selecione um cliente.",
+    message: "Escolha o cliente: digite o nome ou o telefone e clique nele na lista.",
     path: ["customerId"],
   })
   .refine((v) => v.customerMode !== "new" || (v.newCustomerName?.trim().length ?? 0) >= 3, {
-    message: "Informe o nome completo do cliente.",
+    message: "Digite o nome completo do cliente (nome e sobrenome).",
     path: ["newCustomerName"],
   })
   .refine((v) => v.customerMode !== "new" || (v.newCustomerPhone ?? "").replace(/\D/g, "").length >= 10, {
-    message: "Informe um WhatsApp válido com DDD.",
+    message: "Digite o WhatsApp com DDD, por exemplo (16) 99999-9999.",
     path: ["newCustomerPhone"],
   });
 

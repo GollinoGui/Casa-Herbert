@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/Field";
-import { formatPhoneDisplay } from "@/lib/utils/phone";
+import { canonicalPhone, formatPhoneDisplay } from "@/lib/utils/phone";
 import { searchCustomers } from "@/lib/utils/customer-search";
 import type { Customer } from "@/types";
 
@@ -39,8 +39,28 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
         <Input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar cliente por nome ou telefone"
+          onChange={(e) => {
+            const value = e.target.value;
+            setQuery(value);
+            // Telefone completo de alguém já cadastrado: escolhe direto, sem precisar clicar.
+            const phone = canonicalPhone(value);
+            if (/[a-z]/i.test(value) || phone.length < 10) return;
+            const same = customers.filter((c) => c.normalizedPhone === phone);
+            if (same.length === 1) {
+              onChange(same[0].id);
+              setQuery("");
+            }
+          }}
+          onKeyDown={(e) => {
+            // Enter escolhe o primeiro da lista em vez de enviar o formulário em volta.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (matches[0] && query.trim()) {
+              onChange(matches[0].id);
+              setQuery("");
+            }
+          }}
+          placeholder="Digite o nome ou o telefone"
           aria-label="Buscar cliente"
           className="pl-9"
         />
@@ -48,7 +68,11 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
       {query ? (
         <ul className="mt-2 max-h-44 overflow-y-auto overscroll-contain rounded-xl border border-brand-beige">
           {matches.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-brand-graphite/50">Nenhum cliente encontrado.</li>
+            <li className="px-4 py-3 text-sm text-brand-graphite/70">
+              {customers.length === 0
+                ? "A lista de clientes está vazia. Se já existem clientes, atualize a página (F5)."
+                : "Nenhum cliente com esse nome ou telefone. Confira se digitou certo ou tente só as primeiras letras."}
+            </li>
           ) : (
             matches.map((c) => (
               <li key={c.id}>
@@ -68,7 +92,9 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
           )}
         </ul>
       ) : (
-        <p className="mt-1.5 text-xs text-brand-graphite/50">{emptyLabel} se não escolher ninguém.</p>
+        <p className="mt-1.5 text-xs text-brand-graphite/60">
+          Basta o começo do nome (ex.: &quot;mari&quot;) ou parte do telefone. {emptyLabel} se não escolher ninguém.
+        </p>
       )}
     </div>
   );

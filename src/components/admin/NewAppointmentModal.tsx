@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { History, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -26,6 +26,7 @@ import { canonicalPhone, formatPhoneDisplay } from "@/lib/utils/phone";
 import { searchCustomers } from "@/lib/utils/customer-search";
 import { formatLongDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
+import { diagnoseFailure, resolveProblem, type Problem } from "@/lib/panel/problems";
 import type { Customer, Product, Professional, Service } from "@/types";
 
 type FormValues = z.infer<typeof adminAppointmentFormSchema>;
@@ -68,7 +69,10 @@ export function NewAppointmentModal({
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerQuery, setCustomerQuery] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingLists, setLoadingLists] = useState(false);
+  /** Listas que não vieram do servidor e o porquê. */
+  const [loadProblem, setLoadProblem] = useState<{ problem: Problem; lists: string[] } | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [professionalId, setProfessionalId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -97,28 +101,52 @@ export function NewAppointmentModal({
 
   useEffect(() => {
     if (!open) return;
-    setSubmitError(null);
-    setLoadError(null);
+    let cancelled = false;
+    setLoadProblem(null);
+    setLoadingLists(true);
     // Cada lista carrega sozinha: uma falha não pode deixar o formulário inteiro vazio e mudo.
-    const failed = (what: string) => (err: unknown) => {
-      console.error(`Novo agendamento: falha ao carregar ${what}`, err);
-      setLoadError((prev) => (prev ? `${prev}, ${what}` : `Não foi possível carregar: ${what}`));
+    const failedLists: string[] = [];
+    function load<T>(what: string, call: () => Promise<T>, apply: (value: T) => void) {
+      return call()
+        .then((value) => {
+          // Sessão vencida: o middleware redireciona a chamada e ela volta vazia, sem erro.
+          if (value === undefined) throw new Error(`${what}: resposta vazia do servidor`);
+          if (!cancelled) apply(value);
+        })
+        .catch((err) => {
+          console.error(`Novo agendamento: falha ao carregar ${what}`, err);
+          failedLists.push(what);
+        });
+    }
+    Promise.all([
+      load("clientes", listCustomersAction, setCustomers),
+      load("serviços", listActiveServicesAction, setServices),
+      load("profissionais", listProfessionalsAction, (pros) => {
+        setProfessionals(pros);
+        // Hoje só o Herbert atende: já vem selecionado.
+        setProfessionalId(pros[0]?.id ?? "");
+      }),
+      isAdmin ? load("produtos", listActiveProductsAction, setProducts) : setProducts([]),
+    ]).then(async () => {
+      const problem = failedLists.length ? await diagnoseFailure() : null;
+      if (cancelled) return;
+      if (problem) setLoadProblem({ problem, lists: failedLists });
+      setLoadingLists(false);
+    });
+    return () => {
+      cancelled = true;
     };
-    listActiveServicesAction().then(setServices, failed("serviços"));
-    listCustomersAction().then(setCustomers, failed("clientes"));
-    listProfessionalsAction().then((pros) => {
-      setProfessionals(pros);
-      // Hoje só o Herbert atende: já vem selecionado.
-      setProfessionalId(pros[0]?.id ?? "");
-    }, failed("profissionais"));
-    if (isAdmin) listActiveProductsAction().then(setProducts, failed("produtos"));
-    else setProducts([]);
+  }, [open, isAdmin, loadAttempt]);
+
+  useEffect(() => {
+    if (!open) return;
+    setSubmitError(null);
     setProductLines([]);
     setAddingProduct(false);
     setDiscountCents(0);
     setCustomerQuery("");
     reset(EMPTY_VALUES(initialDate ?? "", initialStartTime ?? "", initialCustomerId));
-  }, [open, initialDate, initialStartTime, initialCustomerId, reset, isAdmin]);
+  }, [open, initialDate, initialStartTime, initialCustomerId, reset]);
 
   const customerMode = watch("customerMode");
   const priceCents = watch("priceCents") ?? null;
@@ -182,6 +210,26 @@ export function NewAppointmentModal({
     setCustomerQuery("");
   }
 
+  const queryIsPhone = /\d/.test(customerQuery) && !/[a-z]/i.test(customerQuery);
+
+  function onCustomerQueryChange(value: string) {
+    setCustomerQuery(value);
+    // Telefone completo de alguém já cadastrado: escolhe direto, sem precisar clicar.
+    const phone = canonicalPhone(value);
+    if (/[a-z]/i.test(value) || phone.length < 10) return;
+    const same = customers.filter((c) => c.normalizedPhone === phone);
+    if (same.length === 1) pickCustomer(same[0]);
+  }
+
+  /** Não achou: leva o que foi digitado para o cadastro de cliente novo. */
+  function startNewCustomerFromQuery() {
+    const typed = customerQuery.trim();
+    setValue("customerMode", "new");
+    if (queryIsPhone) setValue("newCustomerPhone", typed);
+    else setValue("newCustomerName", typed);
+    setCustomerQuery("");
+  }
+
   function handleServiceChange(id: string) {
     setValue("serviceId", id, { shouldValidate: true });
     const service = services.find((s) => s.id === id);
@@ -200,7 +248,9 @@ export function NewAppointmentModal({
 
   async function save(values: FormValues) {
     setSubmitError(null);
-    const result = await adminCreateAppointmentAction({
+    let result: Awaited<ReturnType<typeof adminCreateAppointmentAction>>;
+    try {
+      result = await adminCreateAppointmentAction({
       serviceId: values.serviceId,
       date: values.date,
       startTime: values.startTime,
@@ -221,6 +271,14 @@ export function NewAppointmentModal({
       products: productLines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
       pastVisit,
     });
+      // Sessão vencida: a chamada é redirecionada e volta vazia, sem erro.
+      if (!result) throw new Error("Resposta vazia do servidor");
+    } catch (err) {
+      console.error(err);
+      const problem = await diagnoseFailure();
+      setSubmitError(`O agendamento não foi salvo. ${problem.title}: ${problem.text}`);
+      return;
+    }
 
     if (!result.ok) {
       if (result.freeTimes) setFreeTimes(result.freeTimes);
@@ -241,9 +299,31 @@ export function NewAppointmentModal({
     <>
     <Modal open={open} onClose={onClose} title="Novo agendamento" widthClassName="max-w-xl">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {loadError ? (
-          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {loadError}. Feche e abra de novo; se continuar, avise o suporte.
+        {loadProblem ? (
+          <div role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 p-4 text-sm text-red-900">
+            <p className="flex items-center gap-2 font-semibold text-red-800">
+              <AlertTriangle size={18} aria-hidden="true" />
+              {loadProblem.problem.title}
+            </p>
+            <p className="mt-1">
+              Não carregou: <strong>{loadProblem.lists.join(", ")}</strong>. Por isso essas listas estão vazias.
+            </p>
+            <p className="mt-1 leading-relaxed">{loadProblem.problem.text}</p>
+            <button
+              type="button"
+              onClick={() => {
+                const kind = loadProblem.problem.kind;
+                if (kind === "updated" || kind === "session") resolveProblem(kind);
+                else setLoadAttempt((n) => n + 1);
+              }}
+              className="mt-3 rounded-xl bg-red-700 px-5 py-2.5 font-semibold text-snow hover:bg-red-800"
+            >
+              {loadProblem.problem.action}
+            </button>
+          </div>
+        ) : loadingLists ? (
+          <p role="status" className="rounded-xl bg-brand-cream/60 px-4 py-3 text-sm text-brand-graphite/80">
+            Carregando clientes e serviços...
           </p>
         ) : null}
         <div>
@@ -281,16 +361,47 @@ export function NewAppointmentModal({
                     />
                     <Input
                       value={customerQuery}
-                      onChange={(e) => setCustomerQuery(e.target.value)}
-                      placeholder="Buscar por nome ou telefone"
+                      onChange={(e) => onCustomerQueryChange(e.target.value)}
+                      onKeyDown={(e) => {
+                        // Enter escolhe o primeiro da lista em vez de enviar o formulário pela metade.
+                        if (e.key !== "Enter") return;
+                        e.preventDefault();
+                        if (customerQuery.trim() && customerMatches[0]) pickCustomer(customerMatches[0]);
+                      }}
+                      placeholder="Digite o nome ou o telefone"
                       aria-label="Buscar cliente"
+                      aria-describedby="customer-search-hint"
                       className="pl-9"
                     />
                   </div>
+                  <p id="customer-search-hint" className="mt-1.5 text-xs text-brand-graphite/60">
+                    Basta o começo do nome (ex.: &quot;mari&quot;) ou parte do telefone. Depois clique no cliente.
+                  </p>
                   <ul className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-brand-beige">
                     {customerMatches.length === 0 ? (
-                      <li className="px-4 py-3 text-sm text-brand-graphite/50">
-                        {customers.length === 0 ? "Nenhum cliente cadastrado." : "Nenhum cliente encontrado."}
+                      <li className="px-4 py-3 text-sm text-brand-graphite/70">
+                        {loadingLists ? (
+                          "Carregando clientes..."
+                        ) : loadProblem?.lists.includes("clientes") ? (
+                          "A lista de clientes não carregou. Veja o aviso em vermelho acima."
+                        ) : customers.length === 0 ? (
+                          "Ainda não há clientes cadastrados. Marque “Novo cliente” acima."
+                        ) : (
+                          <>
+                            <p>
+                              Nenhum cliente com {queryIsPhone ? "esse telefone" : "esse nome"}. Confira se digitou certo ou
+                              tente só as primeiras letras.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={startNewCustomerFromQuery}
+                              className="mt-2 inline-flex items-center gap-1.5 font-medium text-brand-moss hover:underline"
+                            >
+                              <UserPlus size={15} aria-hidden="true" />
+                              Cadastrar “{customerQuery.trim()}” como cliente novo
+                            </button>
+                          </>
+                        )}
                       </li>
                     ) : (
                       customerMatches.map((c) => (
@@ -349,8 +460,16 @@ export function NewAppointmentModal({
             id="serviceId"
             value={serviceId}
             onChange={handleServiceChange}
-            placeholder="Digite para buscar o serviço"
-            emptyText="Nenhum serviço encontrado."
+            placeholder="Clique e digite o começo do serviço"
+            emptyText={
+              loadingLists
+                ? "Carregando serviços..."
+                : loadProblem?.lists.includes("serviços")
+                  ? "A lista de serviços não carregou. Veja o aviso em vermelho no topo."
+                  : services.length === 0
+                    ? "Nenhum serviço ativo. Cadastre em Serviços, no menu."
+                    : "Nenhum serviço com esse nome. Tente só as primeiras letras."
+            }
             options={services.map((s) => ({ value: s.id, label: s.name, hint: `${s.durationMinutes} min` }))}
           />
           <FieldError>{errors.serviceId?.message}</FieldError>
@@ -528,7 +647,16 @@ export function NewAppointmentModal({
           <Textarea id="adminNotes" rows={2} {...register("adminNotes")} />
         </div>
 
-        {submitError ? <p className="text-sm text-red-600">{submitError}</p> : null}
+        {Object.keys(errors).length > 0 ? (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            Falta preencher: <strong>{missingFields(errors).join(", ")}</strong>. Os campos estão marcados em vermelho acima.
+          </p>
+        ) : null}
+        {submitError ? (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {submitError}
+          </p>
+        ) : null}
 
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>
@@ -583,4 +711,19 @@ export function NewAppointmentModal({
     ) : null}
     </>
   );
+}
+
+const FIELD_NAMES: Partial<Record<keyof FormValues, string>> = {
+  customerId: "cliente",
+  newCustomerName: "nome do cliente",
+  newCustomerPhone: "WhatsApp do cliente",
+  serviceId: "serviço",
+  date: "data",
+  startTime: "horário",
+  priceCents: "valor",
+  adminNotes: "observações",
+};
+
+function missingFields(errors: Partial<Record<keyof FormValues, unknown>>): string[] {
+  return (Object.keys(errors) as (keyof FormValues)[]).map((k) => FIELD_NAMES[k] ?? k);
 }

@@ -11,6 +11,7 @@ import { getFinanceOptions } from "@/lib/data/finance-options";
 import { isSiteEnabled } from "@/lib/site";
 import { getPanelUser } from "@/lib/auth/require-admin";
 import { PanelUserProvider } from "@/components/admin/PanelUserProvider";
+import { PanelHealth } from "@/components/admin/PanelHealth";
 
 export default async function AdminShellLayout({ children }: { children: ReactNode }) {
   // O middleware já barrou quem não tem ficha; aqui o papel só decide o menu.
@@ -42,6 +43,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
           </div>
           <ShortcutBar />
           <CommandPalette siteEnabled={isSiteEnabled()} />
+          <PanelHealth />
         </div>
       </FinanceOptionsProvider>
     </PanelUserProvider>

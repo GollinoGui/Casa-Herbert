@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: { next?: string };
+  searchParams: { next?: string; motivo?: string };
 }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-brand-pine via-brand-pineSoft to-brand-pine px-4 py-12">
@@ -28,6 +28,11 @@ export default function AdminLoginPage({
         </div>
         {/* Sem backdrop-blur: ele achata o preserve-3d do cartão. */}
         <TiltCard className="rounded-2xl bg-white/95 p-6 shadow-lift sm:p-8">
+          {searchParams?.motivo === "sessao" ? (
+            <p role="status" className="mb-5 rounded-xl border border-brand-gold/40 bg-brand-gold/10 px-4 py-3 text-sm leading-relaxed text-brand-graphite">
+              Por segurança, sua entrada venceu. Digite seu e-mail e senha de novo para continuar de onde parou.
+            </p>
+          ) : null}
           <LoginForm next={searchParams?.next} />
         </TiltCard>
         {isDemoMode() ? (

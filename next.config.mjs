@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Marca de cada build: a aba aberta compara a dela com a do servidor (/admin/status)
+  // para perceber que saiu versão nova, cujas Server Actions ela não consegue mais chamar.
+  env: { NEXT_PUBLIC_BUILD_ID: Date.now().toString(36) },
   images: {
     // A Cloudflare não otimiza imagem de graça: as fotos saem direto do Supabase Storage.
     unoptimized: true,
