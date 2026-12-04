@@ -219,6 +219,8 @@ function ProductFormModal({
   const [price, setPrice] = useState<number | null>(null);
   const [cost, setCost] = useState<number | null>(null);
   const [stock, setStock] = useState("0");
+  // Estoque que a tela mostrava ao abrir: o servidor só grava o novo se ainda for este.
+  const [stockBase, setStockBase] = useState(0);
   const [minStock, setMinStock] = useState("");
   const [barcode, setBarcode] = useState("");
   const [brandId, setBrandId] = useState("");
@@ -239,6 +241,7 @@ function ProductFormModal({
     setPrice(editing?.priceCents ?? null);
     setCost(editing?.costCents ?? null);
     setStock(String(editing?.stockQuantity ?? 0));
+    setStockBase(editing?.stockQuantity ?? 0);
     setMinStock(editing?.minStock != null ? String(editing.minStock) : "");
     setBarcode(editing?.barcode ?? initialBarcode ?? "");
     setBrandId(editing?.brandId ?? "");
@@ -265,7 +268,8 @@ function ProductFormModal({
       name: name.trim(),
       priceCents: price,
       costCents: cost,
-      stockQuantity,
+      // Sem mexer no campo, o estoque não vai: venda ou compra no meio-tempo continuam valendo.
+      stockQuantity: editing && stockQuantity === stockBase ? undefined : stockQuantity,
       minStock: min,
       barcode: barcode.trim() || null,
       brandId: brandId || null,
@@ -276,9 +280,17 @@ function ProductFormModal({
       imagePosition,
     };
     setBusy(true);
-    const result = editing ? await updateProductAction(editing.id, input) : await createProductAction(input);
+    const result = editing
+      ? await updateProductAction(editing.id, input, stockBase)
+      : await createProductAction({ ...input, stockQuantity });
     setBusy(false);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) {
+      if ("currentStock" in result && result.currentStock !== undefined) {
+        setStockBase(result.currentStock);
+        setStock(String(result.currentStock));
+      }
+      return setError(result.error);
+    }
     onSaved();
   }
 

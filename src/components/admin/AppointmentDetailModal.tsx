@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertCircle, CalendarClock, Layers, MessageCircle, Phone, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarClock, CheckCircle2, Layers, MessageCircle, Phone, Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
@@ -39,6 +39,7 @@ import {
   consumePackageSessionAction,
   cancelPackageSessionAction,
   reopenPackageSessionAction,
+  listPackageSessionsAction,
 } from "@/lib/actions/admin/packages";
 import { PackageSessionsModal, freeSessions } from "@/components/admin/PackageSessionsScheduler";
 import { useIsAdmin } from "@/components/admin/PanelUserProvider";
@@ -86,6 +87,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   const [outcome, setOutcome] = useState<PackageOutcome | null>(null);
   const [unbookReason, setUnbookReason] = useState("");
   const [makeupOpen, setMakeupOpen] = useState(false);
+  const [makeupDate, setMakeupDate] = useState<string | undefined>(undefined);
   const [isPending, startTransition] = useTransition();
 
   function loadRelated(appt: AppointmentWithRelations) {
@@ -253,6 +255,20 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     });
   }
 
+  /** Reposição vai para depois da última sessão marcada: a semana seguinte à falta já é da próxima sessão. */
+  function openMakeup() {
+    if (!appointment?.customerPackageId) return;
+    const from = appointment.date < today ? today : appointment.date;
+    startTransition(async () => {
+      const sessions = await listPackageSessionsAction(appointment.customerPackageId!);
+      const last = sessions
+        .filter((s) => s.status === "PENDING" || s.status === "CONFIRMED")
+        .reduce((max, s) => (s.date > max ? s.date : max), from);
+      setMakeupDate(addDaysToDateStr(last, 7));
+      setMakeupOpen(true);
+    });
+  }
+
   function handleReopen() {
     if (!appointment) return;
     setPackageError(null);
@@ -313,6 +329,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   // Sessão de pacote já foi paga na venda: valor, produtos e checkout não se aplicam.
   const editable = active && !isPackageSession && isAdmin;
   const today = todayDateStr();
+  const isFutureVisit = !!appointment && appointment.date > today;
   const usablePackages = packages.filter(
     (p) => p.status === "active" && freeSessions(p) > 0 && (!p.expiresOn || !appointment || appointment.date <= p.expiresOn)
   );
@@ -590,7 +607,14 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                 <p className="flex items-start gap-2 rounded-xl border border-brand-sage/50 bg-brand-sage/10 p-3 text-sm text-brand-graphite">
                   <Layers size={16} className="mt-0.5 shrink-0 text-brand-moss" aria-hidden="true" />
                   <span>
-                    Sessão do pacote <strong className="font-medium">{linkedPackage?.name ?? ""}</strong>
+                    {appointment.packageSession?.number ? (
+                      <strong className="font-medium">
+                        Sessão {appointment.packageSession.number} de {appointment.packageSession.total}{" "}
+                      </strong>
+                    ) : (
+                      "Sessão "
+                    )}
+                    do pacote <strong className="font-medium">{linkedPackage?.name ?? ""}</strong>
                     {linkedPackage ? (
                       <span className="text-brand-graphite/70">
                         {" "}
@@ -611,7 +635,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                         onClick={() => linkedPackage && handleUsePackage(linkedPackage)}
                         disabled={isPending || !linkedPackage || appointment.date > today}
                       >
-                        Concluir sessão
+                        <CheckCircle2 size={16} /> Atendida
                       </Button>
                     ) : null}
                     <LinkButton
@@ -734,7 +758,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {appointment.packageOutcome === "returned" && linkedPackage?.status === "active" && freeSessions(linkedPackage) > 0 ? (
-                    <Button className="!px-3 !py-1.5 text-xs" onClick={() => setMakeupOpen(true)} disabled={isPending}>
+                    <Button className="!px-3 !py-1.5 text-xs" onClick={openMakeup} disabled={isPending}>
                       <Plus size={14} /> Marcar reposição
                     </Button>
                   ) : null}
@@ -806,7 +830,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   </div>
                 ) : null}
                 <div className="flex flex-wrap gap-3">
-                  {isAdmin ? (
+                  {isAdmin && !isFutureVisit ? (
                     <Button onClick={() => setCheckoutOpen(true)} disabled={isPending || valuesDirty}>
                       Finalizar e receber
                     </Button>
@@ -820,7 +844,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   >
                     Enviar confirmação
                   </LinkButton>
-                  {isAdmin ? (
+                  {isAdmin && !isFutureVisit ? (
                     <Button variant="secondary" onClick={handleComplete} disabled={isPending}>
                       Concluir sem venda
                     </Button>
@@ -831,6 +855,9 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                     </Button>
                   ) : null}
                 </div>
+                {isAdmin && isFutureVisit ? (
+                  <p className="text-xs text-brand-graphite/60">Finalizar e receber fica disponível no dia do atendimento.</p>
+                ) : null}
                 {valuesDirty ? <p className="text-xs text-amber-800">Salve o valor/desconto antes de finalizar.</p> : null}
                 {showCancelForm ? (
                   <div className="space-y-2 rounded-xl border border-brand-beige p-3">
@@ -898,7 +925,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
             open={makeupOpen}
             pkg={linkedPackage}
             count={1}
-            initialDate={appointment ? addDaysToDateStr(appointment.date < today ? today : appointment.date, 7) : undefined}
+            initialDate={makeupDate}
             initialTime={appointment?.startTime}
             onClose={() => setMakeupOpen(false)}
             onDone={() => {

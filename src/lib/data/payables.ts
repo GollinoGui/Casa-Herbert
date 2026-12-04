@@ -8,6 +8,8 @@ function toPayable(r: Record<string, any>): Payable {
     category: r.category,
     supplier: r.supplier,
     amountCents: r.amount_cents,
+    paidCents: r.paid_cents ?? 0,
+    originalAmountCents: r.original_amount_cents ?? null,
     dueDate: r.due_date,
     status: r.status,
     paidOn: r.paid_on,
@@ -72,8 +74,7 @@ export async function createPayable(input: PayableInput) {
 
 /** Só conta em aberto pode ser editada — a paga já está no livro-caixa. */
 export async function updatePayable(id: string, input: PayableInput): Promise<{ ok: boolean; error?: string }> {
-  const row = unwrap(
-    await getSupabase()
+  const result = await getSupabase()
       .from("payables")
       .update({
         description: input.description,
@@ -86,9 +87,10 @@ export async function updatePayable(id: string, input: PayableInput): Promise<{ 
       .eq("id", id)
       .eq("status", "open")
       .select("id")
-      .maybeSingle()
-  );
-  return row ? { ok: true } : { ok: false, error: "Só contas em aberto podem ser editadas. Desfaça o pagamento antes." };
+      .maybeSingle();
+  // chk_payables_paid_le_amount (0025): o valor não fica abaixo do que já foi pago.
+  if (result.error?.code === "23514") return { ok: false, error: "O valor não pode ficar abaixo do que já foi pago desta conta." };
+  return unwrap(result) ? { ok: true } : { ok: false, error: "Só contas em aberto podem ser editadas. Desfaça o pagamento antes." };
 }
 
 export async function cancelPayable(id: string): Promise<{ ok: boolean; error?: string }> {
@@ -98,21 +100,26 @@ export async function cancelPayable(id: string): Promise<{ ok: boolean; error?: 
       .update({ status: "cancelled" })
       .eq("id", id)
       .eq("status", "open")
+      .eq("paid_cents", 0)
       .select("id")
       .maybeSingle()
   );
-  return row ? { ok: true } : { ok: false, error: "Só contas em aberto podem ser canceladas." };
+  return row
+    ? { ok: true }
+    : { ok: false, error: "Só contas em aberto e sem pagamento podem ser canceladas. Desfaça os pagamentos antes." };
 }
 
 type RpcResult = { ok: boolean; error?: string };
 
-export async function payPayable(input: { id: string; amountCents: number; method: PaymentMethod; date: string }) {
+/** settle = quitar (o total pago vira o valor final da conta); senão é pagamento parcial e ela segue em aberto. */
+export async function payPayable(input: { id: string; amountCents: number; method: PaymentMethod; date: string; settle: boolean }) {
   return unwrap(
     await getSupabase().rpc("pay_payable", {
       p_payable_id: input.id,
       p_amount_cents: input.amountCents,
       p_method: input.method,
       p_date: input.date,
+      p_settle: input.settle,
     })
   ) as RpcResult;
 }

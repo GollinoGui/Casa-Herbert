@@ -1,10 +1,10 @@
 "use client";
 
 import { SearchSelect } from "@/components/ui/SearchSelect";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarPlus, History, Layers, Pencil, Plus } from "lucide-react";
+import { CalendarClock, CalendarPlus, CheckCircle2, ChevronDown, History, Layers, Pencil, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +15,9 @@ import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
 import {
   extendPackageValidityAction,
+  consumePackageSessionAction,
   getCustomerPackageAction,
+  listPackageSessionsAction,
   listServicePackagesAction,
   saveServicePackageAction,
   sellPackageAction,
@@ -26,11 +28,13 @@ import {
   PastPackageSessionModal,
   freeSessions,
 } from "@/components/admin/PackageSessionsScheduler";
+import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { formatBRL } from "@/lib/utils/money";
-import { addDaysToDateStr, diffInCalendarDays, formatShortDatePtBR, todayDateStr } from "@/lib/utils/date-format";
+import { addDaysToDateStr, diffInCalendarDays, formatShortDatePtBR, formatWeekdayPtBR, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
-import type { Customer, CustomerPackage, CustomerPackageStatus, PaymentMethod, Service, ServicePackage } from "@/types";
+import { reportFailure } from "@/lib/panel/problems";
+import type { Customer, CustomerPackage, CustomerPackageStatus, PackageSession, PaymentMethod, Service, ServicePackage } from "@/types";
 
 const STATUS_LABEL: Record<CustomerPackageStatus, string> = {
   active: "Em andamento",
@@ -157,6 +161,7 @@ export function PackagesManager({
                     onSchedule={() => setScheduling(p)}
                     onExtend={() => setExtending(p)}
                     onRecordPast={() => setRecordingPast(p)}
+                    onChanged={() => router.refresh()}
                   />
                 </li>
               ))}
@@ -252,9 +257,12 @@ export function CustomerPackageCard({
   onSchedule,
   onExtend,
   onRecordPast,
+  onChanged,
 }: {
   pkg: CustomerPackage;
   compact?: boolean;
+  /** Algo mudou numa sessão aberta pela lista (atendida, remarcada, desmarcada). */
+  onChanged?: () => void;
   /** Mostra "Agendar sessões" quando sobra sessão sem data. */
   onSchedule?: () => void;
   /** Mostra "Mudar validade" em pacote em andamento com prazo. */
@@ -315,6 +323,9 @@ export function CustomerPackageCard({
         {pkg.status === "active" && pkg.sessionsScheduled ? ` (${pkg.sessionsScheduled} agendada${pkg.sessionsScheduled > 1 ? "s" : ""})` : ""}
         {pkg.expiresOn ? ` · vale até ${formatShortDatePtBR(pkg.expiresOn)}` : ""}
       </p>
+      {pkg.sessionsUsed + pkg.sessionsScheduled > 0 || pkg.status === "active" ? (
+        <PackageSessionList pkg={pkg} free={pkg.status === "active" ? free : 0} onChanged={onChanged} />
+      ) : null}
       {(onSchedule && pkg.status === "active" && free > 0 && !expired) ||
       (onRecordPast && pkg.status === "active" && free > 0) ||
       (onExtend && pkg.status === "active" && pkg.expiresOn) ? (
@@ -335,6 +346,147 @@ export function CustomerPackageCard({
             </Button>
           ) : null}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+type SessionTone = "done" | "today" | "late" | "planned" | "missed" | "returned";
+
+function sessionState(session: PackageSession, today: string): { label: string; tone: SessionTone } {
+  if (session.status === "COMPLETED") return { label: "Atendida", tone: "done" };
+  if (session.status === "CANCELLED") {
+    const what = session.noShow ? "Faltou" : "Desmarcou";
+    return session.packageOutcome === "counted"
+      ? { label: `${what} · contou`, tone: "missed" }
+      : { label: `${what} · voltou ao pacote`, tone: "returned" };
+  }
+  if (session.date === today) return { label: "Hoje", tone: "today" };
+  if (session.date < today) return { label: "Falta lançar", tone: "late" };
+  return { label: session.status === "PENDING" ? "A confirmar" : "Marcada", tone: "planned" };
+}
+
+const TONE_CLASS: Record<SessionTone, string> = {
+  done: "bg-brand-forest text-brand-ink",
+  today: "bg-brand-gold/25 text-brand-graphite",
+  late: "bg-amber-100 text-amber-900",
+  planned: "bg-brand-sage/20 text-brand-moss",
+  missed: "bg-brand-cream text-brand-graphite/70",
+  returned: "bg-brand-cream text-brand-graphite/50",
+};
+
+/**
+ * Sessões do pacote em ordem: tocar numa abre o atendimento (remarcar, desmarcar, faltou);
+ * a do dia, ou a que passou sem lançar, já tem o "Atendida" ali mesmo.
+ */
+function PackageSessionList({ pkg, free, onChanged }: { pkg: CustomerPackage; free: number; onChanged?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [sessions, setSessions] = useState<PackageSession[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const today = todayDateStr();
+
+  // pkg muda de identidade a cada recarga da lista: atualiza as sessões junto.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    listPackageSessionsAction(pkg.id).then((list) => {
+      if (!cancelled) setSessions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, pkg]);
+
+  function reload() {
+    listPackageSessionsAction(pkg.id).then(setSessions);
+    onChanged?.();
+  }
+
+  function markAttended(appointmentId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await consumePackageSessionAction(appointmentId, pkg.id);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      reload();
+    });
+  }
+
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1 text-xs font-medium text-brand-moss hover:underline"
+      >
+        <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} aria-hidden="true" />
+        {open ? "Esconder sessões" : "Ver sessões"}
+      </button>
+      {open ? (
+        sessions === null ? (
+          <p className="mt-2 text-xs text-brand-graphite/50">Carregando...</p>
+        ) : (
+          <ol className="mt-2 space-y-1">
+            {sessions.map((session) => {
+              const state = sessionState(session, today);
+              const canAttend = session.status === "CONFIRMED" && session.date <= today;
+              return (
+                <li key={session.appointmentId} className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(session.appointmentId)}
+                    className={cn(
+                      "flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition hover:border-brand-sage",
+                      state.tone === "today" || state.tone === "late" ? "border-brand-gold/60" : "border-brand-beige",
+                      state.tone === "returned" && "opacity-70"
+                    )}
+                  >
+                    <span className="w-8 shrink-0 text-center font-semibold tabular-nums text-brand-graphite">
+                      {session.number ? `${session.number}/${session.total}` : "—"}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-brand-graphite/80">
+                      <span className="capitalize">{formatWeekdayPtBR(session.date).slice(0, 3)}</span>,{" "}
+                      {formatShortDatePtBR(session.date)} · {session.startTime}
+                    </span>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[state.tone])}>
+                      {state.label}
+                    </span>
+                  </button>
+                  {canAttend ? (
+                    <Button
+                      className="!px-2.5 !py-1.5 text-xs"
+                      onClick={() => markAttended(session.appointmentId)}
+                      disabled={isPending}
+                      aria-label={`Marcar sessão ${session.number ?? ""} como atendida`}
+                    >
+                      <CheckCircle2 size={14} /> Atendida
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
+            {free > 0 ? (
+              <li className="rounded-lg border border-dashed border-brand-beige px-2 py-1.5 text-xs text-brand-graphite/60">
+                {free === 1 ? "1 sessão ainda sem data" : `${free} sessões ainda sem data`}
+              </li>
+            ) : null}
+            {sessions.length === 0 && free === 0 ? (
+              <li className="text-xs text-brand-graphite/50">Nenhuma sessão registrada.</li>
+            ) : null}
+          </ol>
+        )
+      ) : null}
+      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
+      {open ? (
+        <p className="mt-1.5 text-[11px] text-brand-graphite/50">Toque numa sessão para remarcar ou registrar que desmarcou/faltou.</p>
+      ) : null}
+      {open ? (
+        <AppointmentDetailModal appointmentId={selected} open={!!selected} onClose={() => setSelected(null)} onMutated={reload} />
       ) : null}
     </div>
   );
@@ -516,20 +668,27 @@ export function SellPackageModal({
       return setError("No pagamento parcial, o valor recebido deve ser menor que o total.");
     }
     setSubmitting(true);
-    const result = await sellPackageAction({
-      packageId: pkg.id,
-      customerId,
-      saleDate,
-      discountCents,
-      dueDate: paymentMode === "full" ? undefined : dueDate,
-      notes: notes || undefined,
-      payment: paidNow > 0 ? { amountCents: paidNow, method } : undefined,
-    });
+    let result: Awaited<ReturnType<typeof sellPackageAction>>;
+    try {
+      result = await sellPackageAction({
+        packageId: pkg.id,
+        customerId,
+        saleDate,
+        discountCents,
+        dueDate: paymentMode === "full" ? undefined : dueDate,
+        notes: notes || undefined,
+        payment: paidNow > 0 ? { amountCents: paidNow, method } : undefined,
+      });
+    } catch (err) {
+      setSubmitting(false);
+      return setError(`${(await reportFailure(err)).title}. Confira em Pacotes se a venda entrou antes de tentar de novo.`);
+    }
     if (!result.ok) {
       setSubmitting(false);
       return setError(result.error);
     }
-    const created = result.customerPackageId ? await getCustomerPackageAction(result.customerPackageId) : null;
+    // A venda já entrou: se só a busca do pacote falhar, fecha e ele aparece na lista.
+    const created = result.customerPackageId ? await getCustomerPackageAction(result.customerPackageId).catch(() => null) : null;
     setSubmitting(false);
     if (created) setSold(created);
     else onCompleted();

@@ -12,6 +12,7 @@ import { closeCashDrawerAction, openCashDrawerAction } from "@/lib/actions/admin
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
+import { reportFailure } from "@/lib/panel/problems";
 import type { CashClosing, CashDrawerPreview, CashOpening } from "@/types";
 
 const TIME = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -141,10 +142,15 @@ function OpenPanel({ preview, onCloseWithoutOpening }: { preview: CashDrawerPrev
     if (countedCents == null) return setError("Conte o troco da gaveta e informe o valor.");
     setSaving(true);
     setError(null);
-    const result = await openCashDrawerAction({ countedCents, postDifference, notes: notes.trim() || undefined });
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    router.refresh();
+    try {
+      const result = await openCashDrawerAction({ countedCents, postDifference, notes: notes.trim() || undefined });
+      if (!result.ok) return setError(result.error);
+      router.refresh();
+    } catch (err) {
+      setError((await reportFailure(err)).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -220,20 +226,25 @@ function ClosePanel({ preview, onCancel }: { preview: CashDrawerPreview; onCance
     if ((withdrawnCents ?? 0) > countedCents) return setError("A retirada não pode passar do que foi contado.");
     setSaving(true);
     setError(null);
-    const result = await closeCashDrawerAction({
-      countedCents,
-      withdrawnCents: withdrawnCents ?? 0,
-      openingCents: preview.firstClosing ? opening : undefined,
-      postDifference,
-      notes: notes.trim() || undefined,
-    });
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    setDone(result.differenceCents);
-    setCountedCents(null);
-    setWithdrawnCents(null);
-    setNotes("");
-    router.refresh();
+    try {
+      const result = await closeCashDrawerAction({
+        countedCents,
+        withdrawnCents: withdrawnCents ?? 0,
+        openingCents: preview.firstClosing ? opening : undefined,
+        postDifference,
+        notes: notes.trim() || undefined,
+      });
+      if (!result.ok) return setError(result.error);
+      setDone(result.differenceCents);
+      setCountedCents(null);
+      setWithdrawnCents(null);
+      setNotes("");
+      router.refresh();
+    } catch (err) {
+      setError((await reportFailure(err)).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

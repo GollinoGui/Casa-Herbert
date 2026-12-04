@@ -25,12 +25,12 @@ export default async function PacotesPage() {
             depois). Em seguida, marque os dias: primeira data, horário e frequência (ex.: toda terça às 10h).
           </>,
           <>
-            No dia de cada sessão, abra o atendimento e toque em <strong>Concluir sessão</strong>. Para mudar o dia, use{" "}
-            <strong>Remarcar</strong>.
+            No dia, a sessão aparece na agenda como “sessão 2/4”. Toque em <strong>Atendida</strong> (no atendimento ou em{" "}
+            <strong>Ver sessões</strong>, no card) e o pacote avança. Para mudar o dia, use <strong>Remarcar</strong>.
           </>,
           <>
             Se a cliente desmarcar ou faltar, toque em <strong>Desmarcou ou faltou</strong> e escolha: a sessão conta ou volta para o
-            pacote (aí é só marcar a reposição).
+            pacote (aí é só marcar a reposição, que vai para a semana depois da última sessão).
           </>,
           <>
             A cliente pediu mais prazo? Use <strong>Mudar validade</strong> no card. O sino avisa 15 dias antes quando um pacote

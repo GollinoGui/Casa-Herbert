@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceWithSession } from "@/lib/utils/package-session";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -498,7 +499,7 @@ function RemindersCard({ items, direct }: { items: ReminderQueueItem[]; direct: 
                     <p className="truncate text-sm font-medium text-brand-graphite">{a.customer.fullName}</p>
                     <p className="truncate text-xs text-brand-graphite/60">
                       <span className="font-medium text-brand-moss">{shortTimingLabel(item.rule.timing)}</span> ·{" "}
-                      {formatChipDatePtBR(a.date)} {a.startTime} · {a.service.name}
+                      {formatChipDatePtBR(a.date)} {a.startTime} · {serviceWithSession(a)}
                     </p>
                   </div>
                   {done?.sentDirect ? (
@@ -777,7 +778,7 @@ function AppointmentRow({
         <div className="min-w-0">
           <p className="truncate font-medium text-brand-graphite">{appointment.customer.fullName}</p>
           <p className="truncate text-xs text-brand-graphite/60">
-            {appointment.service.name} · {showDate ? `${formatShortDatePtBR(appointment.date)} · ` : ""}
+            {serviceWithSession(appointment)} · {showDate ? `${formatShortDatePtBR(appointment.date)} · ` : ""}
             {appointment.startTime}
           </p>
         </div>

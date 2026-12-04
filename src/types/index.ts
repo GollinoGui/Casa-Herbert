@@ -105,6 +105,21 @@ export interface Appointment {
 export interface AppointmentWithRelations extends Appointment {
   customer: Customer;
   service: Service;
+  /** Posição da sessão no pacote ("2 de 4"); number null = desmarcada que voltou ao pacote. */
+  packageSession?: { number: number | null; total: number } | null;
+}
+
+/** Uma sessão de pacote, como aparece na lista do card do pacote. */
+export interface PackageSession {
+  appointmentId: string;
+  /** Ordem entre as sessões que ocupam vaga; null = desmarcada que voltou para o pacote. */
+  number: number | null;
+  total: number;
+  date: string;
+  startTime: string;
+  status: AppointmentStatus;
+  packageOutcome: PackageOutcome | null;
+  noShow: boolean;
 }
 
 export interface Product {
@@ -233,6 +248,10 @@ export interface Payable {
   category: string;
   supplier: string | null;
   amountCents: number;
+  /** Já pago (parciais + quitação). Em aberto falta amountCents − paidCents. */
+  paidCents: number;
+  /** Valor antes de quitar com juros/desconto; o "desfazer" volta a ele. */
+  originalAmountCents: number | null;
   dueDate: string;
   status: PayableStatus;
   paidOn: string | null;

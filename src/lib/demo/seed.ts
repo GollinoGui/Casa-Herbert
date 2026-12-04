@@ -26,7 +26,9 @@ let idCounter = 0;
 function id(prefix: string) {
   idCounter += 1;
   const n = idCounter.toString(16).padStart(12, "0");
-  return `${prefix.padEnd(8, "0").slice(0, 8)}-0000-4000-8000-${n}`;
+  // UUID válido (só hex): as actions validam com z.string().uuid(). O prefixo vira os códigos das letras.
+  const head = [...prefix].map((c) => c.charCodeAt(0).toString(16)).join("").padEnd(8, "0").slice(0, 8);
+  return `${head}-0000-4000-8000-${n}`;
 }
 
 function ts(date: string, time = "12:00") {
@@ -534,6 +536,8 @@ export function buildSeed(): Tables {
       notes: "Início do protocolo. Combinado acompanhamento a cada 15 dias e reavaliação na 3ª sessão.", created_at: ts(packageSaleDate, "11:10"),
     },
   ];
+
+  for (const p of payables) p.paid_cents = p.status === "paid" ? p.amount_cents : 0;
 
   return {
     settings: [settings],

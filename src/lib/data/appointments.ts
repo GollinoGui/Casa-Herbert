@@ -3,6 +3,7 @@ import type { AppointmentStatus, AppointmentWithRelations } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations } from "@/lib/supabase/mappers";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
+import { attachPackageSessions } from "@/lib/data/package-sessions";
 
 const ACTIVE_STATUSES: AppointmentStatus[] = ["PENDING", "CONFIRMED"];
 
@@ -30,14 +31,16 @@ export async function listAppointments(filters: AppointmentFilters = {}): Promis
     ? items.filter((a) => matchesSearch(search, a.customer.fullName, a.service.name) || a.customer.phone.includes(search))
     : items;
 
-  return filtered.sort(byDateTime);
+  return attachPackageSessions(filtered.sort(byDateTime));
 }
 
 export async function getAppointmentById(id: string): Promise<AppointmentWithRelations | null> {
   const row = unwrap(
     await getSupabase().from("appointments").select(APPOINTMENT_WITH_RELATIONS).eq("id", id).maybeSingle()
   );
-  return row ? toAppointmentWithRelations(row) : null;
+  if (!row) return null;
+  const [appointment] = await attachPackageSessions([toAppointmentWithRelations(row)]);
+  return appointment;
 }
 
 /**
@@ -49,10 +52,12 @@ async function transition(
   id: string,
   fromStatuses: AppointmentStatus[],
   changes: Record<string, unknown>,
-  onlyStandalone = false
+  onlyStandalone = false,
+  untilDate?: string
 ): Promise<AppointmentWithRelations | null> {
   let query = getSupabase().from("appointments").update(changes).eq("id", id).in("status", fromStatuses);
   if (onlyStandalone) query = query.is("customer_package_id", null);
+  if (untilDate) query = query.lte("appointment_date", untilDate);
   const row = unwrap(await query.select(APPOINTMENT_WITH_RELATIONS).maybeSingle());
   return row ? toAppointmentWithRelations(row) : null;
 }
@@ -77,8 +82,9 @@ export async function cancelAppointment(id: string, reason?: string): Promise<Ap
   }, true);
 }
 
+/** Só no dia do atendimento ou depois: concluir baixa a receita do estoque (trigger de 0016). Mesma regra do register_sale (0025). */
 export async function completeAppointment(id: string): Promise<AppointmentWithRelations | null> {
-  return transition(id, ["CONFIRMED"], { status: "COMPLETED" }, true);
+  return transition(id, ["CONFIRMED"], { status: "COMPLETED" }, true, todayDateStr());
 }
 
 async function updateFields(id: string, changes: Record<string, unknown>): Promise<AppointmentWithRelations | null> {
@@ -120,7 +126,7 @@ export async function getDashboardStats() {
     getSupabase().from("appointments").select("id", { count: "exact", head: true }).eq("status", "CONFIRMED"),
   ]);
 
-  const nextMonth = unwrap(upcomingRows).map(toAppointmentWithRelations).sort(byDateTime);
+  const nextMonth = await attachPackageSessions(unwrap(upcomingRows).map(toAppointmentWithRelations).sort(byDateTime));
   const todayAppointments = nextMonth.filter((a) => a.date === today);
 
   return {

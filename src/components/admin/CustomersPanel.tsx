@@ -364,6 +364,10 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                           compact
                           onSchedule={() => setScheduling(p)}
                           onRecordPast={() => setRecordingPast(p)}
+                          onChanged={() => {
+                            loadExtras(selected.id);
+                            router.refresh();
+                          }}
                         />
                       </li>
                     ))}

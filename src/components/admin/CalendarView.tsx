@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceWithSession } from "@/lib/utils/package-session";
 import { useCallback, useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -75,7 +76,7 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
 
   const events = appointments.map((a) => ({
     id: a.id,
-    title: `${a.service.name} — ${a.customer.fullName}`,
+    title: `${serviceWithSession(a)} — ${a.customer.fullName}`,
     start: `${a.date}T${a.startTime}:00`,
     end: `${a.date}T${a.endTime}:00`,
     backgroundColor: STATUS_BG[a.status],

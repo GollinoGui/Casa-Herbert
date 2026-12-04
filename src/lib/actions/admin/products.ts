@@ -32,10 +32,10 @@ export async function createProductAction(input: ProductInput) {
   return result;
 }
 
-export async function updateProductAction(id: string, input: Partial<ProductInput>) {
+export async function updateProductAction(id: string, input: Partial<ProductInput>, expectedStock?: number) {
   await requireAdmin();
   if (invalidMinStock(input)) return { ok: false as const, error: "Estoque mínimo inválido." };
-  const result = await updateProduct(id, input);
+  const result = await updateProduct(id, input, expectedStock);
   revalidateProductPaths();
   return result;
 }

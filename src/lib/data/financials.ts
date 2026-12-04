@@ -148,7 +148,7 @@ export async function getDashboardFinance(payableDueDays = 7): Promise<Dashboard
     supabase.from("sales").select("total_cents, paid_cents").eq("status", "open"),
     supabase
       .from("payables")
-      .select("amount_cents, due_date")
+      .select("amount_cents, paid_cents, due_date")
       .eq("status", "open")
       .lte("due_date", addDaysToDateStr(today, payableDueDays)),
   ]);
@@ -174,7 +174,7 @@ export async function getDashboardFinance(payableDueDays = 7): Promise<Dashboard
     monthOutCents,
     receivableCents: openSales.reduce((s, r) => s + r.total_cents - r.paid_cents, 0),
     receivableCount: openSales.length,
-    payableDueCents: duePayables.reduce((s, r) => s + r.amount_cents, 0),
+    payableDueCents: duePayables.reduce((s, r) => s + r.amount_cents - (r.paid_cents ?? 0), 0),
     payableDueCount: duePayables.length,
     overduePayables: duePayables.filter((r) => r.due_date < today).length,
   };

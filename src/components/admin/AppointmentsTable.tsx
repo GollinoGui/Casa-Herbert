@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceWithSession } from "@/lib/utils/package-session";
 import { useEffect, useMemo, useState } from "react";
 import { Input, Select } from "@/components/ui/Field";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
@@ -155,7 +156,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium text-brand-graphite">{a.customer.fullName}</p>
-                    <p className="truncate text-xs text-brand-graphite/60">{a.service.name}</p>
+                    <p className="truncate text-xs text-brand-graphite/60">{serviceWithSession(a)}</p>
                     <p className="mt-1 text-xs font-medium tabular-nums text-brand-graphite/80">
                       {formatShortDatePtBR(a.date)} · {a.startTime}
                     </p>
@@ -206,7 +207,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
                   <td className="px-4 py-3">{formatShortDatePtBR(a.date)}</td>
                   <td className="px-4 py-3">{a.startTime}</td>
                   <td className="px-4 py-3 font-medium text-brand-graphite">{a.customer.fullName}</td>
-                  <td className="px-4 py-3">{a.service.name}</td>
+                  <td className="px-4 py-3">{serviceWithSession(a)}</td>
                   <td className="px-4 py-3 tabular-nums">
                     {a.priceCents == null ? "—" : formatServicePrice(a.priceCents - a.discountCents)}
                   </td>

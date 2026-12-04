@@ -69,7 +69,7 @@ const DEFAULTS: Record<string, () => Row> = {
   gallery: () => ({ image_url: null, storage_path: null, caption: null, category: null, is_published: true, display_order: 0, media_id: null }),
   media: () => ({ storage_path: null, alt: null, width: null, height: null }),
   special_hours: () => ({ is_closed: false, reason: null }),
-  payables: () => ({ category: "outros", supplier: null, status: "open", paid_on: null, payment_method: null, recurring_bill_id: null, competence: null, purchase_id: null, notes: null }),
+  payables: () => ({ paid_cents: 0, original_amount_cents: null, category: "outros", supplier: null, status: "open", paid_on: null, payment_method: null, recurring_bill_id: null, competence: null, purchase_id: null, notes: null }),
   recurring_bills: () => ({ category: "outros", supplier: null, is_active: true, starts_on: todayDateStr() }),
   payable_categories: () => ({ active: true, sort_order: 0 }),
   cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null }),
@@ -93,6 +93,7 @@ const NO_TIMESTAMPS = new Set(["business_hours", "special_hours_ranges", "sale_i
 const HAS_UPDATED_AT = new Set(["waitlist", "services", "customers", "blocked_slots", "appointments", "settings", "products", "recurring_bills", "payables", "site_image_slots"]);
 
 const UNIQUE: Record<string, string[][]> = {
+  customers: [["normalized_phone"]],
   services: [["slug"]],
   products: [["barcode"]],
   special_hours: [["special_date"]],
@@ -170,6 +171,9 @@ function constraintError(table: string, row: Row, ignoreKey?: unknown): PgError 
         : b.start_date === row.appointment_date && b.start_time < row.end_time && row.start_time < b.end_time
     );
     if (blocked) return { code: "P0001", message: "SLOT_BLOCKED" };
+  }
+  if (table === "payables" && Number(row.paid_cents ?? 0) > Number(row.amount_cents)) {
+    return { code: "23514", message: "violates check constraint chk_payables_paid_le_amount" };
   }
   return null;
 }

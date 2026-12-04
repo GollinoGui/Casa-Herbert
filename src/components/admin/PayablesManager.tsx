@@ -57,6 +57,7 @@ export function PayablesManager({ payables, recurringBills, defaults }: Payables
   const open = visible.filter((p) => p.status === "open");
   const paid = visible.filter((p) => p.status === "paid");
   const overdue = open.filter((p) => p.dueDate < today);
+  const remaining = (p: Payable) => p.amountCents - p.paidCents;
 
   async function run(action: () => Promise<{ ok: boolean; error?: string }>) {
     setActionError(null);
@@ -107,10 +108,10 @@ export function PayablesManager({ payables, recurringBills, defaults }: Payables
             ]}
           />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <StatTile label="A pagar" value={formatBRL(open.reduce((s, p) => s + p.amountCents, 0))} hint={`${open.length} conta(s)`} tone="warn" />
+            <StatTile label="A pagar" value={formatBRL(open.reduce((s, p) => s + remaining(p), 0))} hint={`${open.length} conta(s)`} tone="warn" />
             <StatTile
               label="Atrasadas"
-              value={formatBRL(overdue.reduce((s, p) => s + p.amountCents, 0))}
+              value={formatBRL(overdue.reduce((s, p) => s + remaining(p), 0))}
               hint={`${overdue.length} conta(s)`}
               tone={overdue.length ? "out" : undefined}
             />
@@ -144,6 +145,14 @@ export function PayablesManager({ payables, recurringBills, defaults }: Payables
                         {p.paidOn ? ` · paga em ${formatShortDatePtBR(p.paidOn)}` : ""}
                         {p.paymentMethod ? ` (${fin.methodLabel(p.paymentMethod)})` : ""}
                       </p>
+                      {p.status === "open" && p.paidCents > 0 ? (
+                        <p className="mt-0.5 text-xs font-medium text-brand-graphite/80">
+                          Pago {formatBRL(p.paidCents)} · falta {formatBRL(remaining(p))}
+                        </p>
+                      ) : null}
+                      {p.status === "paid" && p.originalAmountCents != null && p.originalAmountCents !== p.amountCents ? (
+                        <p className="mt-0.5 text-xs text-brand-graphite/60">Valor original {formatBRL(p.originalAmountCents)}</p>
+                      ) : null}
                       {p.notes ? <p className="mt-1 text-xs text-brand-graphite/50">{p.notes}</p> : null}
                     </div>
                     <p className="text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(p.amountCents)}</p>
@@ -158,22 +167,36 @@ export function PayablesManager({ payables, recurringBills, defaults }: Payables
                           <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setEditing(p)}>
                             <Pencil size={14} /> Editar
                           </Button>
-                          <Button
-                            variant="ghost"
-                            className="!px-3 !py-1.5 text-xs"
-                            onClick={() => {
-                              if (confirm(`Cancelar a conta "${p.description}"?`)) void run(() => cancelPayableAction(p.id));
-                            }}
-                          >
-                            <XCircle size={14} /> Cancelar
-                          </Button>
+                          {p.paidCents > 0 ? (
+                            <Button
+                              variant="ghost"
+                              className="!px-3 !py-1.5 text-xs"
+                              onClick={() => {
+                                if (confirm("Desfazer o último pagamento? O valor volta para o saldo.")) {
+                                  void run(() => undoPayablePaymentAction(p.id));
+                                }
+                              }}
+                            >
+                              <RotateCcw size={14} /> Desfazer último pagamento
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              className="!px-3 !py-1.5 text-xs"
+                              onClick={() => {
+                                if (confirm(`Cancelar a conta "${p.description}"?`)) void run(() => cancelPayableAction(p.id));
+                              }}
+                            >
+                              <XCircle size={14} /> Cancelar
+                            </Button>
+                          )}
                         </>
                       ) : (
                         <Button
                           variant="ghost"
                           className="!px-3 !py-1.5 text-xs"
                           onClick={() => {
-                            if (confirm("Desfazer o pagamento? O valor volta para o saldo e a conta fica em aberto.")) {
+                            if (confirm("Desfazer o último pagamento? O valor volta para o saldo e a conta fica em aberto com o valor original.")) {
                               void run(() => undoPayablePaymentAction(p.id));
                             }
                           }}
@@ -270,19 +293,20 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
   const [date, setDate] = useState(todayDateStr());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const remaining = payable ? payable.amountCents - payable.paidCents : 0;
 
   useEffect(() => {
     if (!payable) return;
-    setAmount(payable.amountCents);
+    setAmount(payable.amountCents - payable.paidCents);
     setMethod(fin.pickMethod());
     setDate(todayDateStr());
     setError(null);
   }, [payable, fin]);
 
-  async function handleSubmit() {
+  async function handleSubmit(settle: boolean) {
     if (!payable || !amount) return setError("Informe o valor pago.");
     setBusy(true);
-    const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date });
+    const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date, settle });
     setBusy(false);
     if (!result.ok) return setError(result.error ?? "Erro ao pagar.");
     onDone();
@@ -294,6 +318,12 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
         <div className="space-y-4">
           <p className="text-sm text-brand-graphite/80">
             <strong>{payable.description}</strong> · vence {formatShortDatePtBR(payable.dueDate)}
+            {payable.paidCents > 0 ? (
+              <>
+                <br />
+                Já pago {formatBRL(payable.paidCents)} de {formatBRL(payable.amountCents)} · falta {formatBRL(remaining)}
+              </>
+            ) : null}
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
@@ -315,14 +345,21 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
               <Input id="pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          <p className="text-xs text-brand-graphite/60">O valor sai do saldo na data do pagamento.</p>
+          <p className="text-xs text-brand-graphite/60">
+            O valor sai do saldo na data do pagamento. <strong>Pagamento parcial</strong>: a conta continua em aberto com o
+            que faltar. <strong>Quitar conta</strong>: encerra a conta, e o total pago vira o valor final (com juros ou
+            desconto).
+          </p>
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button variant="ghost" onClick={onClose}>
               Voltar
             </Button>
-            <Button onClick={handleSubmit} disabled={busy}>
-              {busy ? "Salvando..." : "Confirmar pagamento"}
+            <Button variant="secondary" onClick={() => handleSubmit(false)} disabled={busy || !amount || amount >= remaining}>
+              Pagamento parcial
+            </Button>
+            <Button onClick={() => handleSubmit(true)} disabled={busy}>
+              {busy ? "Salvando..." : "Quitar conta"}
             </Button>
           </div>
         </div>

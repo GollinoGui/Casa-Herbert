@@ -115,6 +115,10 @@ function registerSale({ p }: Json) {
     if (!["CONFIRMED", "COMPLETED"].includes(appointment.status)) {
       return fail("Só é possível vender em atendimentos confirmados ou concluídos.");
     }
+    // Espelho do register_sale de 0025.
+    if (appointment.appointment_date > todayDateStr()) {
+      return fail("Este atendimento é de um dia que ainda não chegou. Finalize no dia do atendimento.");
+    }
     customerId = appointment.customer_id;
   }
   const saleProf: string | null = p?.professionalId || appointment?.professional_id || null;
@@ -321,13 +325,27 @@ function cancelSale({ p_sale_id, p_reason }: Json) {
   return { ok: true };
 }
 
-function payPayable({ p_payable_id, p_amount_cents, p_method, p_date }: Json) {
+// Espelho de pay_payable (0025): parcial soma em paid_cents; quitar fixa o valor final.
+function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle }: Json) {
   const payable = find("payables", p_payable_id);
   if (!payable) return fail("Conta não encontrada.");
   if (payable.status !== "open") return fail("Esta conta não está em aberto.");
   if (!p_amount_cents || p_amount_cents <= 0) return fail("Informe o valor pago.");
   const date = p_date || todayDateStr();
-  mustUpdate("payables", payable, { status: "paid", amount_cents: p_amount_cents, payment_method: p_method, paid_on: date });
+  const paid = Number(payable.paid_cents ?? 0);
+  if (p_settle === false) {
+    if (p_amount_cents >= payable.amount_cents - paid) return fail('Esse valor quita a conta. Use "Quitar conta".');
+    mustUpdate("payables", payable, { paid_cents: paid + p_amount_cents });
+  } else {
+    mustUpdate("payables", payable, {
+      status: "paid",
+      original_amount_cents: payable.original_amount_cents ?? payable.amount_cents,
+      amount_cents: paid + p_amount_cents,
+      paid_cents: paid + p_amount_cents,
+      payment_method: p_method,
+      paid_on: date,
+    });
+  }
   must(
     insertRow("cash_entries", {
       entry_date: date,
@@ -342,11 +360,24 @@ function payPayable({ p_payable_id, p_amount_cents, p_method, p_date }: Json) {
   return { ok: true };
 }
 
+// Espelho de undo_payable_payment (0025): estorna só o último pagamento.
 function undoPayablePayment({ p_payable_id }: Json) {
   const payable = find("payables", p_payable_id);
-  if (!payable || payable.status !== "paid") return fail("Esta conta não está paga.");
-  reverseEntries((e) => e.payable_id === payable.id, { payable_id: payable.id }, false);
-  mustUpdate("payables", payable, { status: "open", paid_on: null, payment_method: null });
+  if (!payable || payable.status === "cancelled") return fail("Conta não encontrada.");
+  const last = db()
+    .cash_entries.filter((e) => e.payable_id === payable.id && e.direction === "out" && e.reversal_of == null && !isReversed(e))
+    .at(-1);
+  if (!last) return fail("Esta conta não tem pagamento para desfazer.");
+  reverseEntries((e) => e.id === last.id, { payable_id: payable.id }, false);
+  const wasPaid = payable.status === "paid";
+  mustUpdate("payables", payable, {
+    status: "open",
+    paid_cents: Math.max(Number(payable.paid_cents ?? 0) - last.amount_cents, 0),
+    amount_cents: wasPaid ? payable.original_amount_cents ?? payable.amount_cents : payable.amount_cents,
+    original_amount_cents: wasPaid ? null : payable.original_amount_cents,
+    paid_on: null,
+    payment_method: null,
+  });
   return { ok: true };
 }
 

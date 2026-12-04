@@ -19,6 +19,7 @@ import {
   type SellPackageInput,
 } from "@/lib/data/packages";
 import { checkPackageSessionSlots } from "@/lib/data/availability";
+import { listPackageSessions } from "@/lib/data/package-sessions";
 import { isPaymentMethodEnabled } from "@/lib/data/finance-options";
 import { todayDateStr } from "@/lib/utils/date-format";
 
@@ -67,6 +68,12 @@ export async function saveServicePackageAction(id: string | null, input: z.infer
 export async function listCustomerPackagesAction(filters?: CustomerPackageFilters) {
   await requireAdmin();
   return listCustomerPackages(filters);
+}
+
+export async function listPackageSessionsAction(customerPackageId: string) {
+  await requireAdmin();
+  if (!z.string().uuid().safeParse(customerPackageId).success) return [];
+  return listPackageSessions(customerPackageId);
 }
 
 export async function sellPackageAction(input: SellPackageInput) {

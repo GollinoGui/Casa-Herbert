@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceWithSession } from "@/lib/utils/package-session";
 import { useEffect, useState } from "react";
 import { ArrowRight, Scissors, Timer } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -59,7 +60,7 @@ export function NowNextCard({
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-medium text-brand-onPine/70">Atendendo agora · até {current.endTime}</span>
             <span className="block truncate text-lg font-semibold">{current.customer.fullName}</span>
-            <span className="block truncate text-xs text-brand-onPine/70">{current.service.name}</span>
+            <span className="block truncate text-xs text-brand-onPine/70">{serviceWithSession(current)}</span>
           </span>
           <span className="shrink-0 text-xs tabular-nums text-brand-onPine/70">
             faltam {Math.max(0, timeToMinutes(current.endTime) - nowMin)} min
@@ -94,7 +95,7 @@ export function NowNextCard({
             </span>
             <span className="block truncate text-lg font-semibold text-brand-graphite">{next.customer.fullName}</span>
             <span className="block truncate text-xs text-brand-graphite/60">
-              {next.service.name}
+              {serviceWithSession(next)}
               {next.status === "PENDING" ? " · ainda não confirmado" : ""}
             </span>
           </span>

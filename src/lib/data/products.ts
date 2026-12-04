@@ -73,7 +73,9 @@ export async function getLowStockProducts(): Promise<Product[]> {
     .sort((a, b) => a.stockQuantity - (a.minStock ?? 0) - (b.stockQuantity - (b.minStock ?? 0)) || a.name.localeCompare(b.name, "pt-BR"));
 }
 
-export type SaveProductResult = { ok: true; product: Product } | { ok: false; error: string };
+export type SaveProductResult =
+  | { ok: true; product: Product }
+  | { ok: false; error: string; /** Estoque atual, quando ele mudou enquanto o produto estava aberto. */ currentStock?: number };
 
 async function barcodeTakenError(barcode: string | null | undefined): Promise<SaveProductResult> {
   const owner = barcode ? await getProductByBarcode(barcode) : null;
@@ -89,16 +91,25 @@ export async function createProduct(input: ProductInput): Promise<SaveProductRes
   return { ok: true, product: toProduct(unwrap(result)) };
 }
 
-export async function updateProduct(id: string, input: Partial<ProductInput>): Promise<SaveProductResult> {
-  const result = await getSupabase()
-    .from("products")
-    .update(toRow(input))
-    .eq("id", id)
-    .select(PRODUCT_WITH_IMAGE)
-    .maybeSingle();
+/**
+ * expectedStock = o estoque que a tela mostrava quando o produto foi aberto. Com ele, o
+ * novo estoque só é gravado se ninguém mexeu nesse meio-tempo (venda, compra, consumo);
+ * senão nada é salvo e volta o estoque atual para a pessoa conferir.
+ */
+export async function updateProduct(id: string, input: Partial<ProductInput>, expectedStock?: number): Promise<SaveProductResult> {
+  let query = getSupabase().from("products").update(toRow(input)).eq("id", id);
+  if (input.stockQuantity !== undefined && expectedStock !== undefined) query = query.eq("stock_quantity", expectedStock);
+  const result = await query.select(PRODUCT_WITH_IMAGE).maybeSingle();
   if (result.error?.code === PG_UNIQUE_VIOLATION) return barcodeTakenError(input.barcode);
   const row = unwrap(result);
-  return row ? { ok: true, product: toProduct(row) } : { ok: false, error: "Produto não encontrado." };
+  if (row) return { ok: true, product: toProduct(row) };
+  const current = await getProductById(id);
+  if (!current) return { ok: false, error: "Produto não encontrado." };
+  return {
+    ok: false,
+    error: `O estoque mudou para ${current.stockQuantity} enquanto o produto estava aberto (venda, compra ou consumo). Confira a quantidade e salve de novo.`,
+    currentStock: current.stockQuantity,
+  };
 }
 
 export async function getProductByBarcode(barcode: string): Promise<Product | null> {

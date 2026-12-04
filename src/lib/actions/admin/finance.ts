@@ -83,10 +83,10 @@ export async function savePayableAction(id: string | null, input: z.infer<typeof
   return result;
 }
 
-export async function payPayableAction(input: { id: string; amountCents: number; method: PaymentMethod; date: string }) {
+export async function payPayableAction(input: { id: string; amountCents: number; method: PaymentMethod; date: string; settle: boolean }) {
   await requireAdmin();
   if (!(await isPaymentMethodEnabled(input.method))) return { ok: false, error: METHOD_OFF };
-  const result = await payPayable(input);
+  const result = await payPayable({ ...input, settle: input.settle !== false });
   if (result.ok) revalidateFinancePaths();
   return result;
 }
