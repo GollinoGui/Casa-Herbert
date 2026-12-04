@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarPlus, HandCoins, Layers, ListChecks, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CustomerRecordsCard } from "@/components/admin/CustomerRecordsCard";
+import { CustomerCreditCard } from "@/components/admin/CustomerCreditCard";
 import { CustomerTimeline } from "@/components/admin/CustomerTimeline";
 import { CustomerPackageCard, SellPackageModal } from "@/components/admin/PackagesManager";
 import { PackageSessionsModal, PastPackageSessionModal } from "@/components/admin/PackageSessionsScheduler";
@@ -343,6 +344,8 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                   </ul>
                 )}
               </Card>
+
+              <CustomerCreditCard customerId={selected.id} refreshKey={customerSales} />
 
               <Card className="p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

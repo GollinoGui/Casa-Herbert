@@ -74,11 +74,17 @@ export function resolveProblem(kind: ProblemKind) {
 
 const EVENT = "painel:problema";
 
-/** Mostra o aviso fixo do painel (PanelHealth) e devolve o diagnóstico para a tela usar também. */
-export async function reportFailure(error: unknown): Promise<Problem> {
+/**
+ * Mostra o aviso fixo do painel (PanelHealth) e devolve o diagnóstico para a tela usar também.
+ * `shownByScreen`: a tela já mostra o erro dentro da janela, então a falha "server" não ganha o
+ * aviso fixo por cima (ele cobria os botões). Sem internet, versão nova e sessão vencida continuam.
+ */
+export async function reportFailure(error: unknown, { shownByScreen = false } = {}): Promise<Problem> {
   console.error(error);
   const problem = await diagnoseFailure();
-  window.dispatchEvent(new CustomEvent<Problem>(EVENT, { detail: problem }));
+  if (!(shownByScreen && problem.kind === "server")) {
+    window.dispatchEvent(new CustomEvent<Problem>(EVENT, { detail: problem }));
+  }
   return problem;
 }
 

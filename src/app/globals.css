@@ -648,6 +648,12 @@ html[data-tema="escuro"] .painel .border-amber-300 { border-color: rgb(251 191 3
 html[data-tema="escuro"] .painel .text-red-600,
 html[data-tema="escuro"] .painel .text-red-700,
 html[data-tema="escuro"] .painel .text-red-900 { color: rgb(252 165 165); }
+html[data-tema="escuro"] .painel .text-red-800 { color: rgb(254 202 202); }
+html[data-tema="escuro"] .painel .border-red-200,
+html[data-tema="escuro"] .painel .border-red-300 { border-color: rgb(248 113 113 / 0.5); }
+/* Aviso que flutua sobre a tela: fundo opaco, senão o texto de trás aparece através dele. */
+.painel .aviso-fixo { background-color: rgb(254 242 242); }
+html[data-tema="escuro"] .painel .aviso-fixo { background-color: rgb(54 22 22); }
 html[data-tema="escuro"] .painel .text-amber-600,
 html[data-tema="escuro"] .painel .text-amber-800,
 html[data-tema="escuro"] .painel .text-amber-900 { color: rgb(252 211 77); }

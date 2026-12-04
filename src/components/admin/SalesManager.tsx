@@ -152,6 +152,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
                   <p className="mt-0.5 text-xs text-brand-graphite/60">
                     {formatShortDatePtBR(sale.saleDate)}
                     {sale.paymentMethod ? ` · ${fin.methodLabel(sale.paymentMethod)}` : ""}
+                    {sale.creditCents > 0 ? ` · ${formatBRL(sale.creditCents)} pago com saldo` : ""}
                     {sale.appointmentId ? " · atendimento" : ""}
                   </p>
                   <p className="mt-1.5 text-brand-graphite/80">{describeItems(items)}</p>

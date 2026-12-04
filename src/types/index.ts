@@ -169,6 +169,8 @@ export interface Sale {
   discountCents: number;
   totalCents: number; // já com desconto
   paidCents: number;
+  /** Parte do pago que veio do saldo do cliente (não passou pelo caixa). */
+  creditCents: number;
   status: SaleStatus;
   paymentMethod: PaymentMethod | null; // última forma usada; null = nada recebido ainda
   notes: string | null;
@@ -220,6 +222,18 @@ export interface CommissionRule {
 }
 
 export type CashDirection = "in" | "out";
+
+/** Saldo do cliente (0026): + entrou no saldo, − saiu. */
+export type CustomerCreditKind = "troco" | "entrada" | "uso" | "estorno" | "devolucao";
+
+export interface CustomerCreditEntry {
+  id: string;
+  amountCents: number;
+  kind: CustomerCreditKind;
+  saleId: string | null;
+  description: string;
+  createdAt: string;
+}
 
 export interface CashEntry {
   id: string;

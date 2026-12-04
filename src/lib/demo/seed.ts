@@ -558,6 +558,7 @@ export function buildSeed(): Tables {
     sales,
     sale_items,
     cash_entries,
+    customer_credits: [],
     payable_categories,
     recurring_bills,
     payables,

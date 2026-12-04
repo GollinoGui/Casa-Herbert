@@ -1,4 +1,4 @@
-import { addDaysToDateStr, addMinutesToTime, todayDateStr } from "@/lib/utils/date-format";
+import { addDaysToDateStr, addMinutesToTime, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 import { consumeServiceProducts, db, insertRow, resolveCommissionBps, updateRow, type PgError } from "@/lib/demo/client";
 import type { Row } from "@/lib/demo/seed";
 
@@ -97,7 +97,7 @@ function upsertSpecialHours({ p_date, p_is_closed, p_reason, p_ranges }: Json) {
   return row.id;
 }
 
-function registerSale({ p }: Json) {
+function registerSaleCore({ p }: Json) {
   const items: Json[] = p?.items ?? [];
   const discount = Number(p?.discountCents ?? 0);
   let customerId: string | null = p?.customerId || null;
@@ -241,6 +241,115 @@ function registerSale({ p }: Json) {
   return { ok: true, saleId: sale.id };
 }
 
+const creditBalance = (customerId: unknown) =>
+  db().customer_credits.filter((c) => c.customer_id === customerId).reduce((s, c) => s + Number(c.amount_cents), 0);
+
+/** Total que o core vai calcular, para validar o saldo antes de gravar (o demo não tem transação). */
+function previewSaleTotal(p: Json) {
+  const subtotal = (p?.items ?? []).reduce((s: number, i: Json) => {
+    const ref = i.type === "product" ? find("products", i.productId) : i.type === "service" ? find("services", i.serviceId) : undefined;
+    return s + Number(i.unitPriceCents ?? ref?.price_cents ?? 0) * Number(i.quantity ?? 1);
+  }, 0);
+  return subtotal - Number(p?.discountCents ?? 0);
+}
+
+// Espelho do register_sale de 0026: saldo usado (creditCents) e troco guardado (changeToCreditCents).
+function registerSale({ p }: Json) {
+  const credit = Number(p?.payment?.creditCents ?? 0);
+  const change = Number(p?.payment?.changeToCreditCents ?? 0);
+  if (!credit && !change) return registerSaleCore({ p });
+  const amount = Number(p?.payment?.amountCents ?? 0);
+  const method: string | null = p?.payment?.method || null;
+  const appointment = p?.appointmentId ? find("appointments", p.appointmentId) : undefined;
+  const customerId = appointment?.customer_id ?? (p?.customerId || null);
+  if (credit < 0 || change < 0) return fail("Valor de saldo inválido.");
+  if (!customerId) return fail("Escolha o cliente: o saldo fica guardado no nome dele.");
+  if (change > 0 && (!amount || !method)) return fail("Informe quanto o cliente pagou para guardar o troco.");
+  const balance = creditBalance(customerId);
+  if (credit > balance) return fail(`O cliente tem só R$ ${formatReais(balance)} de saldo.`);
+  const total = previewSaleTotal(p);
+  if (amount + credit > total) return fail("O valor pago com saldo passa do total da venda.");
+  if (change > 0 && amount + credit < total) return fail("Só dá para guardar troco quando a venda fica paga por inteiro.");
+
+  const result = registerSaleCore({ p: amount ? p : { ...p, payment: null } }) as Json;
+  if (!result.ok) return result;
+  const sale = find("sales", result.saleId)!;
+  if (credit > 0) {
+    const paid = sale.paid_cents + credit;
+    const done = paid >= sale.total_cents;
+    mustUpdate("sales", sale, { paid_cents: paid, status: done ? "paid" : "open", paid_at: done ? now() : null, due_date: done ? null : sale.due_date });
+    must(
+      insertRow("customer_credits", {
+        customer_id: customerId,
+        amount_cents: -credit,
+        kind: "uso",
+        sale_id: sale.id,
+        description: `Usado na venda: ${itemsDescription(sale.id) ?? "venda"}`,
+      })
+    );
+  }
+  if (change > 0) {
+    const entry = must(
+      insertRow("cash_entries", {
+        entry_date: sale.sale_date,
+        direction: "in",
+        amount_cents: change,
+        category: "saldo_cliente",
+        description: "Troco guardado como saldo do cliente",
+        payment_method: method,
+        customer_id: customerId,
+      })
+    );
+    must(
+      insertRow("customer_credits", {
+        customer_id: customerId,
+        amount_cents: change,
+        kind: "troco",
+        sale_id: sale.id,
+        cash_entry_id: entry.id,
+        description: "Troco guardado",
+      })
+    );
+  }
+  return result;
+}
+
+// Espelho de adjust_customer_credit (0026).
+function adjustCustomerCredit({ p }: Json) {
+  const customerId = p?.customerId || null;
+  const dir = p?.direction;
+  const amount = Number(p?.amountCents ?? 0);
+  const method = p?.method || null;
+  const notes = String(p?.notes ?? "").trim() || null;
+  if (!customerId || !find("customers", customerId)) return fail("Cliente não encontrado.");
+  if (dir !== "in" && dir !== "out") return fail("Operação inválida.");
+  if (amount <= 0) return fail("Informe o valor.");
+  if (!method) return fail("Informe a forma de pagamento.");
+  const balance = creditBalance(customerId);
+  if (dir === "out" && amount > balance) return fail(`O cliente tem só R$ ${formatReais(balance)} de saldo.`);
+  const entry = must(
+    insertRow("cash_entries", {
+      entry_date: p?.date || todayDateStr(),
+      direction: dir,
+      amount_cents: amount,
+      category: "saldo_cliente",
+      description: notes ?? (dir === "in" ? "Saldo deixado pelo cliente" : "Saldo devolvido ao cliente"),
+      payment_method: method,
+      customer_id: customerId,
+    })
+  );
+  must(
+    insertRow("customer_credits", {
+      customer_id: customerId,
+      amount_cents: dir === "in" ? amount : -amount,
+      kind: dir === "in" ? "entrada" : "devolucao",
+      cash_entry_id: entry.id,
+      description: notes ?? (dir === "in" ? "Deixou dinheiro como saldo" : "Saldo devolvido"),
+    })
+  );
+  return { ok: true };
+}
+
 function receiveSalePayment({ p_sale_id, p_amount_cents, p_method, p_date, p_receipt_txid }: Json) {
   const sale = find("sales", p_sale_id);
   const txid = String(p_receipt_txid ?? "").trim() || null;
@@ -316,6 +425,24 @@ function cancelSale({ p_sale_id, p_reason }: Json) {
     if (product) mustUpdate("products", product, { stock_quantity: product.stock_quantity + item.quantity });
   }
   reverseEntries((e) => e.sale_id === sale.id, { sale_id: sale.id }, true);
+  // 0026: o saldo usado na venda volta para o cliente.
+  const used = new Map<string, number>();
+  for (const c of db().customer_credits.filter((c) => c.sale_id === sale.id && (c.kind === "uso" || c.kind === "estorno"))) {
+    used.set(c.customer_id, (used.get(c.customer_id) ?? 0) + Number(c.amount_cents));
+  }
+  for (const [customerId, net] of used) {
+    if (net < 0) {
+      must(
+        insertRow("customer_credits", {
+          customer_id: customerId,
+          amount_cents: -net,
+          kind: "estorno",
+          sale_id: sale.id,
+          description: "Venda cancelada: saldo devolvido",
+        })
+      );
+    }
+  }
   const reason = String(p_reason ?? "").trim();
   mustUpdate("sales", sale, {
     status: "cancelled",
@@ -798,9 +925,14 @@ function commissionLines({ p_until }: Json) {
     const sale = find("sales", saleId);
     if (!sale) return 0;
     if (sale.total_cents === 0) return 1;
-    const net = db()
-      .cash_entries.filter((e) => e.sale_id === saleId && e.entry_date <= until)
-      .reduce((s, e) => s + (e.direction === "in" ? e.amount_cents : -e.amount_cents), 0);
+    // 0026: o saldo do cliente usado na venda também conta como recebido.
+    const net =
+      db()
+        .cash_entries.filter((e) => e.sale_id === saleId && e.entry_date <= until)
+        .reduce((s, e) => s + (e.direction === "in" ? e.amount_cents : -e.amount_cents), 0) -
+      db()
+        .customer_credits.filter((c) => c.sale_id === saleId && (c.kind === "uso" || c.kind === "estorno") && salonDateOf(c.created_at) <= until)
+        .reduce((s, c) => s + Number(c.amount_cents), 0);
     return Math.min(Math.max(net, 0), sale.total_cents) / sale.total_cents;
   };
   const groups = new Map<string, Json>();
@@ -914,6 +1046,7 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   replace_business_hours: replaceBusinessHours,
   upsert_special_hours: upsertSpecialHours,
   register_sale: registerSale,
+  adjust_customer_credit: adjustCustomerCredit,
   receive_sale_payment: receiveSalePayment,
   cancel_sale: cancelSale,
   pay_payable: payPayable,

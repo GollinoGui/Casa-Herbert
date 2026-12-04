@@ -35,7 +35,7 @@ function revalidateMoneyPaths() {
 
 export async function registerSaleAction(input: RegisterSaleInput) {
   await requireAdmin();
-  if (input.payment && !(await isPaymentMethodEnabled(input.payment.method))) return { ok: false as const, error: METHOD_OFF };
+  if (input.payment?.amountCents && !(await isPaymentMethodEnabled(input.payment.method))) return { ok: false as const, error: METHOD_OFF };
   const result = await registerSale(input);
   if (result.ok) revalidateMoneyPaths();
   return result;

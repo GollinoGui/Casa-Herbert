@@ -147,7 +147,7 @@ function OpenPanel({ preview, onCloseWithoutOpening }: { preview: CashDrawerPrev
       if (!result.ok) return setError(result.error);
       router.refresh();
     } catch (err) {
-      setError((await reportFailure(err)).title);
+      setError((await reportFailure(err, { shownByScreen: true })).title);
     } finally {
       setSaving(false);
     }
@@ -192,7 +192,11 @@ function OpenPanel({ preview, onCloseWithoutOpening }: { preview: CashDrawerPrev
         <Textarea id="co-notes" rows={2} className="!min-h-0" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+          <p role="alert" className="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            {error}
+          </p>
+        ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={handleOpen} disabled={saving || countedCents == null}>
@@ -241,7 +245,7 @@ function ClosePanel({ preview, onCancel }: { preview: CashDrawerPreview; onCance
       setNotes("");
       router.refresh();
     } catch (err) {
-      setError((await reportFailure(err)).title);
+      setError((await reportFailure(err, { shownByScreen: true })).title);
     } finally {
       setSaving(false);
     }
@@ -307,7 +311,11 @@ function ClosePanel({ preview, onCancel }: { preview: CashDrawerPreview; onCance
           <Textarea id="cc-notes" rows={2} className="!min-h-0" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
 
-        {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            {error}
+          </p>
+        ) : null}
         {done !== null ? (
           <p className="mt-3 flex items-center gap-1.5 text-sm text-brand-moss">
             <CheckCircle2 size={16} aria-hidden="true" /> Caixa fechado{done ? ` com diferença de ${signed(done)}` : ""}.

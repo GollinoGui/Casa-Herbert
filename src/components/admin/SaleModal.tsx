@@ -12,6 +12,7 @@ import { BarcodeScanner } from "@/components/admin/BarcodeScanner";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { ReceiptButton } from "@/components/admin/ReceiptButton";
 import { registerSaleAction } from "@/lib/actions/admin/sales";
+import { getCustomerCreditBalanceAction } from "@/lib/actions/admin/customer-credits";
 import { listActiveProductsAction } from "@/lib/actions/admin/products";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
@@ -76,6 +77,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [scannerOpen, setScannerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [creditBalance, setCreditBalance] = useState(0);
+  const [useCredit, setUseCredit] = useState(false);
+  const [handedCents, setHandedCents] = useState<number | null>(null);
+  const [keepChange, setKeepChange] = useState(false);
 
   const isCheckout = !!appointment && appointment.status === "CONFIRMED";
 
@@ -95,6 +100,9 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setMethod(prefill?.payment?.method ?? fin.pickMethod());
     setReceiptTxid(prefill?.payment?.receiptTxid ?? null);
     setPartialCents(null);
+    setUseCredit(false);
+    setHandedCents(null);
+    setKeepChange(false);
 
     const initial: SaleLine[] = prefill?.lines ? [...prefill.lines] : [];
     if (isCheckout && appointment) {
@@ -135,9 +143,25 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  useEffect(() => {
+    setCreditBalance(0);
+    setUseCredit(false);
+    if (!open || !customerId) return;
+    let alive = true;
+    getCustomerCreditBalanceAction(customerId).then((cents) => alive && setCreditBalance(cents));
+    return () => {
+      alive = false;
+    };
+  }, [open, customerId]);
+
   const subtotal = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
   const total = Math.max(0, subtotal - discountCents);
-  const paidNow = paymentMode === "full" ? total : paymentMode === "partial" ? partialCents ?? 0 : 0;
+  const creditUsed = useCredit && paymentMode !== "open" ? Math.min(creditBalance, total) : 0;
+  // O que entra agora pela forma de pagamento; o saldo usado não passa pelo caixa.
+  const cashNow = paymentMode === "full" ? total - creditUsed : paymentMode === "partial" ? partialCents ?? 0 : 0;
+  const paidNow = paymentMode === "open" ? 0 : cashNow + creditUsed;
+  const changeCents = paymentMode === "full" && method === "dinheiro" && cashNow > 0 && handedCents != null ? handedCents - cashNow : 0;
+  const changeToCredit = keepChange && customerId && changeCents > 0 ? changeCents : 0;
 
   function stockLeft(productId: string, exceptKey?: string) {
     const product = products.find((p) => p.id === productId);
@@ -197,9 +221,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     if (lines.length === 0) return setError("Adicione ao menos um item.");
     if (lines.some((l) => l.type === "custom" && !l.description.trim())) return setError("Descreva o item avulso.");
     if (discountCents > subtotal) return setError("O desconto é maior que o valor dos itens.");
-    if (paymentMode === "partial" && (!partialCents || partialCents >= total)) {
+    if (paymentMode === "partial" && (paidNow <= 0 || paidNow >= total)) {
       return setError("No pagamento parcial, o valor recebido deve ser menor que o total.");
     }
+    if (changeCents < 0) return setError("O valor entregue é menor do que falta pagar.");
     if (paymentMode !== "full" && !customerId) {
       return setError("Para deixar valor em aberto, escolha o cliente — é dele que vai ser cobrado.");
     }
@@ -222,7 +247,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
       notes: notes || null,
       professionalId: professionalId || null,
       items,
-      payment: paidNow > 0 ? { amountCents: paidNow, method, receiptTxid } : null,
+      payment:
+        paidNow > 0
+          ? { amountCents: cashNow, method, receiptTxid, creditCents: creditUsed, changeToCreditCents: changeToCredit }
+          : null,
     });
     setSubmitting(false);
     if (!result.ok) return setError(result.error);
@@ -438,7 +466,27 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             ))}
           </div>
 
-          {paymentMode !== "open" ? (
+          {paymentMode !== "open" && creditBalance > 0 ? (
+            <label className="flex items-start gap-3 rounded-xl border border-brand-beige p-3 text-sm text-brand-graphite">
+              <input
+                type="checkbox"
+                checked={useCredit}
+                onChange={(e) => setUseCredit(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-brand-beige accent-brand-forest"
+              />
+              <span>
+                Usar o saldo do cliente (<strong className="tabular-nums">{formatBRL(creditBalance)}</strong> guardado)
+                {creditUsed > 0 ? (
+                  <span className="block text-xs text-brand-graphite/60">
+                    Pago com saldo: {formatBRL(creditUsed)}
+                    {paymentMode === "full" ? ` · falta pagar ${formatBRL(total - creditUsed)}` : ""}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ) : null}
+
+          {paymentMode !== "open" && !(paymentMode === "full" && cashNow === 0 && creditUsed > 0) ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sale-method">Forma de pagamento</FieldLabel>
@@ -452,10 +500,41 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               </div>
               {paymentMode === "partial" ? (
                 <div>
-                  <FieldLabel htmlFor="sale-partial">Valor recebido</FieldLabel>
+                  <FieldLabel htmlFor="sale-partial">{creditUsed > 0 ? "Valor recebido (fora o saldo)" : "Valor recebido"}</FieldLabel>
                   <MoneyInput id="sale-partial" value={partialCents} allowEmpty onChange={setPartialCents} />
                 </div>
               ) : null}
+              {paymentMode === "full" && method === "dinheiro" ? (
+                <div>
+                  <FieldLabel htmlFor="sale-handed">Valor entregue (opcional)</FieldLabel>
+                  <MoneyInput id="sale-handed" value={handedCents} allowEmpty onChange={setHandedCents} />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {changeCents > 0 ? (
+            <div className="rounded-xl bg-brand-cream/60 p-3 text-sm text-brand-graphite">
+              <p>
+                Troco: <strong className="tabular-nums">{formatBRL(changeCents)}</strong>
+              </p>
+              <label className="mt-2 flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={keepChange}
+                  disabled={!customerId}
+                  onChange={(e) => setKeepChange(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-brand-beige accent-brand-forest"
+                />
+                <span>
+                  Sem troco agora: guardar {formatBRL(changeCents)} como saldo do cliente
+                  <span className="block text-xs text-brand-graphite/60">
+                    {customerId
+                      ? `Entram ${formatBRL(cashNow + changeCents)} no caixa, e o troco fica para a próxima vez.`
+                      : "Escolha o cliente para guardar o troco no nome dele."}
+                  </span>
+                </span>
+              </label>
             </div>
           ) : null}
 

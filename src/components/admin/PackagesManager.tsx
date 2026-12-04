@@ -681,7 +681,7 @@ export function SellPackageModal({
       });
     } catch (err) {
       setSubmitting(false);
-      return setError(`${(await reportFailure(err)).title}. Confira em Pacotes se a venda entrou antes de tentar de novo.`);
+      return setError(`${(await reportFailure(err, { shownByScreen: true })).title}. Confira em Pacotes se a venda entrou antes de tentar de novo.`);
     }
     if (!result.ok) {
       setSubmitting(false);
@@ -816,7 +816,11 @@ export function SellPackageModal({
           descontada quando acontece, sem novo lançamento.
         </p>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            {error}
+          </p>
+        ) : null}
         <div className="flex justify-end gap-3">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar

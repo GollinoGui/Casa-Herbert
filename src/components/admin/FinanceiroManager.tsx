@@ -30,6 +30,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   estorno: "Estorno",
   comissao: "Comissão",
   repasse: "Repasse de marca",
+  saldo_cliente: "Saldo do cliente",
 };
 
 interface FinanceiroManagerProps {

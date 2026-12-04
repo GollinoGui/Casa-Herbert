@@ -18,12 +18,21 @@ export interface RegisterSaleInput {
   professionalId?: string | null;
   items: SaleLineInput[];
   /** Ausente = tudo fica em aberto (conta a receber). */
-  payment?: { amountCents: number; method: PaymentMethod; receiptTxid?: string | null } | null;
+  payment?: {
+    /** O que entra agora pela forma de pagamento (sem o saldo usado e sem o troco guardado). */
+    amountCents: number;
+    method: PaymentMethod;
+    receiptTxid?: string | null;
+    /** Saldo do cliente usado nesta venda (0026). */
+    creditCents?: number;
+    /** Troco que o cliente deixou como saldo; exige a venda paga por inteiro. */
+    changeToCreditCents?: number;
+  } | null;
 }
 
 export type SaleActionResult = { ok: true; saleId?: string } | { ok: false; error: string };
 
-const SALE_SELECT = "*, sale_items(*), customer:customers(id, full_name, phone)";
+const SALE_SELECT = "*, sale_items(*), customer:customers(id, full_name, phone), customer_credits(amount_cents, kind)";
 
 function toSale(r: Record<string, any>): Sale {
   const items: SaleItem[] = ((r.sale_items ?? []) as Record<string, any>[])
@@ -46,6 +55,9 @@ function toSale(r: Record<string, any>): Sale {
     discountCents: r.discount_cents ?? 0,
     totalCents: r.total_cents,
     paidCents: r.paid_cents ?? 0,
+    creditCents: -((r.customer_credits ?? []) as { amount_cents: number; kind: string }[])
+      .filter((c) => c.kind === "uso" || c.kind === "estorno")
+      .reduce((sum, c) => sum + c.amount_cents, 0),
     status: r.status,
     paymentMethod: r.payment_method,
     notes: r.notes,

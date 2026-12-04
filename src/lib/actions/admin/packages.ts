@@ -82,7 +82,15 @@ export async function sellPackageAction(input: SellPackageInput) {
   if (input.saleDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.saleDate) || input.saleDate > todayDateStr())) {
     return { ok: false as const, error: "A data da venda não pode ser depois de hoje." };
   }
-  const result = await sellPackage(input);
+  let result: Awaited<ReturnType<typeof sellPackage>>;
+  try {
+    result = await sellPackage(input);
+  } catch (err) {
+    // Em produção o Next esconde a mensagem de erro lançado; devolvida, ela aparece na tela e diz a causa.
+    console.error("sell_package", err);
+    const detail = err instanceof Error ? err.message : String(err);
+    return { ok: false as const, error: `O banco recusou a venda (nada foi gravado). Detalhe para o suporte: ${detail}` };
+  }
   if (result.ok) revalidatePackagePaths();
   return result;
 }

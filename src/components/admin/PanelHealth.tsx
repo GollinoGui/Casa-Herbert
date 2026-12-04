@@ -84,13 +84,13 @@ export function PanelHealth() {
   return createPortal(
     <div
       role="alert"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+var(--barra-atalhos))] z-[100] mx-auto max-w-lg rounded-2xl border-2 border-red-300 bg-red-50 p-4 shadow-lift sm:inset-x-auto sm:left-1/2 sm:w-[32rem] sm:-translate-x-1/2"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+var(--barra-atalhos))] z-[100] mx-auto max-w-lg aviso-fixo rounded-2xl border-2 border-red-300 p-4 shadow-lift sm:inset-x-auto sm:left-1/2 sm:w-[32rem] sm:-translate-x-1/2"
     >
       <div className="flex items-start gap-3">
         <Icon className="mt-0.5 h-6 w-6 shrink-0 text-red-700" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold text-red-800">{problem.title}</p>
-          <p className="mt-1 text-sm leading-relaxed text-red-900/90">{problem.text}</p>
+          <p className="mt-1 text-sm leading-relaxed text-red-900">{problem.text}</p>
           <button
             type="button"
             onClick={act}

@@ -73,6 +73,7 @@ const DEFAULTS: Record<string, () => Row> = {
   recurring_bills: () => ({ category: "outros", supplier: null, is_active: true, starts_on: todayDateStr() }),
   payable_categories: () => ({ active: true, sort_order: 0 }),
   cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null }),
+  customer_credits: () => ({ sale_id: null, cash_entry_id: null }),
   business_hours: () => ({ is_active: true }),
   site_image_slots: () => ({ object_position: null }),
   sales: () => ({ appointment_id: null, customer_id: null, payment_method: null, notes: null, status: "paid", discount_cents: 0, paid_cents: 0, sale_date: todayDateStr(), due_date: null, paid_at: null, cancelled_at: null, professional_id: null }),
@@ -152,8 +153,8 @@ function constraintError(table: string, row: Row, ignoreKey?: unknown): PgError 
     const clash = rows.find((r) => r[key] !== ignoreKey && cols.every((c) => String(r[c]) === String(row[c])));
     if (clash) return { code: "23505", message: `duplicate key value violates unique constraint (${table}.${cols.join(",")})` };
   }
-  if (table === "cash_entries" && ignoreKey !== undefined) {
-    return { code: "P0001", message: "cash_entries é só de inserção: corrija com um estorno." };
+  if ((table === "cash_entries" || table === "customer_credits") && ignoreKey !== undefined) {
+    return { code: "P0001", message: `${table} é só de inserção: corrija com um estorno.` };
   }
   if (table === "appointments" && (row.status === "PENDING" || row.status === "CONFIRMED")) {
     const overlap = rows.some(
