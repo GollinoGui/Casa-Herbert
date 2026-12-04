@@ -77,6 +77,8 @@ function getGuides(siteEnabled: boolean): Record<string, React.ReactNode[]> {
     salao: [
       <>WhatsApp, endereço e redes sociais aparecem no site e nas mensagens.</>,
       <>As regras de agendamento e o horário semanal definem quais horários os clientes podem escolher.</>,
+      <>Em <strong>Dias e horários de atendimento</strong>, desligue os dias em que o salão não abre (ex.: segunda, sábado e domingo).</>,
+      <>Para fechar só uma data ou um período (feriado, férias), use um bloqueio na Agenda em vez de desligar o dia.</>,
     ],
     site: [
       ...(siteEnabled ? [<>O aviso aparece numa faixa no topo de todas as páginas do site.</>] : []),

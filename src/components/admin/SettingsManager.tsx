@@ -25,10 +25,10 @@ export function SalonSettings({ settings, businessHours }: { settings: Settings;
       <GeneralSettingsForm settings={settings} />
 
       <Card className="p-5 sm:p-6">
-        <h2 className="mb-1 font-serif text-xl text-brand-forest">Horário de funcionamento semanal</h2>
+        <h2 className="mb-1 font-serif text-xl text-brand-forest">Dias e horários de atendimento</h2>
         <p className="mb-5 text-sm text-brand-graphite/60">
-          Alterações são aplicadas imediatamente. Agendamentos futuros que ficarem fora do novo horário são
-          listados como aviso — nada é cancelado automaticamente.
+          Desligue os dias em que o salão não atende: eles ficam sem horários livres para marcar. Ligar ou desligar vale na
+          hora. Se algum agendamento futuro ficar fora do horário, ele aparece num aviso, e nada é cancelado sozinho.
         </p>
         <BusinessHoursEditor businessHours={businessHours} />
       </Card>
