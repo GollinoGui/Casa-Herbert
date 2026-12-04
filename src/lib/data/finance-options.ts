@@ -45,7 +45,15 @@ export async function isKnownPayableCategory(slug: string): Promise<boolean> {
 
 export async function savePaymentMethodOptions(list: PaymentMethodOption[]): Promise<void> {
   const value = Object.fromEntries(
-    list.map((m) => [m.value, { label: m.label.trim(), enabled: m.enabled, feeBps: m.value === "dinheiro" ? 0 : m.feeBps }])
+    list.map((m) => [
+      m.value,
+      {
+        label: m.label.trim(),
+        enabled: m.enabled,
+        feeBps: m.value === "dinheiro" ? 0 : m.feeBps,
+        ...(m.value === "cartao_credito" ? { installmentFeesBps: m.installmentFeesBps } : {}),
+      },
+    ])
   );
   unwrap(await getSupabase().from("settings").update({ payment_method_options: value }).eq("id", 1));
 }

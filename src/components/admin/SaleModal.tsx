@@ -18,6 +18,7 @@ import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { getAppointmentProductsAction, listProfessionalsAction } from "@/lib/actions/admin/appointments";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
+import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFields";
 import { formatBRL } from "@/lib/utils/money";
 import { todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
@@ -67,6 +68,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [discountCents, setDiscountCents] = useState(0);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("full");
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [installments, setInstallments] = useState(1);
   const [partialCents, setPartialCents] = useState<number | null>(null);
   const [receiptTxid, setReceiptTxid] = useState<string | null>(null);
   const [receiptNote, setReceiptNote] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setDiscountCents(isCheckout ? appointment!.discountCents : 0);
     setPaymentMode(mode === "pending" ? "open" : "full");
     setMethod(prefill?.payment?.method ?? fin.pickMethod());
+    setInstallments(1);
     setReceiptTxid(prefill?.payment?.receiptTxid ?? null);
     setPartialCents(null);
     setUseCredit(false);
@@ -249,7 +252,14 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
       items,
       payment:
         paidNow > 0
-          ? { amountCents: cashNow, method, receiptTxid, creditCents: creditUsed, changeToCreditCents: changeToCredit }
+          ? {
+              amountCents: cashNow,
+              method,
+              installments: method === "cartao_credito" ? installments : null,
+              receiptTxid,
+              creditCents: creditUsed,
+              changeToCreditCents: changeToCredit,
+            }
           : null,
     });
     setSubmitting(false);
@@ -498,6 +508,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                   ))}
                 </Select>
               </div>
+              <InstallmentsSelect id="sale-installments" method={method} installments={installments} onChange={setInstallments} />
               {paymentMode === "partial" ? (
                 <div>
                   <FieldLabel htmlFor="sale-partial">{creditUsed > 0 ? "Valor recebido (fora o saldo)" : "Valor recebido"}</FieldLabel>
@@ -511,6 +522,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {paymentMode !== "open" && cashNow > 0 ? (
+            <CardFeeNotice method={method} installments={installments} amountCents={cashNow} />
           ) : null}
 
           {changeCents > 0 ? (

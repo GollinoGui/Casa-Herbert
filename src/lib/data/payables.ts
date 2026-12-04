@@ -1,5 +1,6 @@
 import type { Payable, PayableKind, PaymentMethod, RecurringBill } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
+import type { PaymentSource } from "@/lib/finance/source";
 
 function toPayable(r: Record<string, any>): Payable {
   return {
@@ -74,6 +75,8 @@ export interface NewPayableInput extends PayableInput {
   method: PaymentMethod | null;
   paidOn: string | null;
   fromReserve: boolean;
+  /** Conferida na action contra a forma; o banco grava a origem deduzida da forma (trigger de 0029), que é a mesma. */
+  source: PaymentSource | null;
 }
 
 /** Tudo numa RPC (create_payable, 0028): conta fixa + conta do mês, parcelas e a baixa, ou nada. */
@@ -131,6 +134,7 @@ export async function payPayable(input: {
   date: string;
   settle: boolean;
   fromReserve: boolean;
+  source: PaymentSource;
 }) {
   return unwrap(
     await getSupabase().rpc("pay_payable", {
@@ -140,6 +144,7 @@ export async function payPayable(input: {
       p_date: input.date,
       p_settle: input.settle,
       p_from_reserve: input.fromReserve,
+      p_source: input.source,
     })
   ) as RpcResult;
 }

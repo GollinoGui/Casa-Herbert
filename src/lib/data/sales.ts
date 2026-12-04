@@ -22,6 +22,8 @@ export interface RegisterSaleInput {
     /** O que entra agora pela forma de pagamento (sem o saldo usado e sem o troco guardado). */
     amountCents: number;
     method: PaymentMethod;
+    /** Só no crédito: 1 = à vista. Decide a taxa da maquininha (0030). */
+    installments?: number | null;
     receiptTxid?: string | null;
     /** Saldo do cliente usado nesta venda (0026). */
     creditCents?: number;
@@ -87,6 +89,7 @@ export async function receiveSalePayment(input: {
   method: PaymentMethod;
   date: string;
   receiptTxid?: string | null;
+  installments?: number | null;
 }): Promise<SaleActionResult> {
   const result = unwrap(
     await getSupabase().rpc("receive_sale_payment", {
@@ -95,6 +98,7 @@ export async function receiveSalePayment(input: {
       p_method: input.method,
       p_date: input.date,
       p_receipt_txid: input.receiptTxid ?? null,
+      p_installments: input.method === "cartao_credito" ? input.installments ?? null : null,
     })
   ) as RpcResult;
   return toResult(result, "Erro ao registrar o recebimento.");

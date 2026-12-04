@@ -16,6 +16,7 @@ import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { getAppointmentProductsAction } from "@/lib/actions/admin/appointments";
 import type { ReadReceiptActionResult } from "@/lib/actions/admin/receipts";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
+import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFields";
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
@@ -66,6 +67,7 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
   const [amountCents, setAmountCents] = useState<number | null>(null);
   const [date, setDate] = useState(todayDateStr());
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [installments, setInstallments] = useState(1);
   const [customerId, setCustomerId] = useState("");
   const [suggestion, setSuggestion] = useState<Target | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
@@ -153,11 +155,12 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
     setError(null);
     if (!amountCents) return setError("Informe o valor pago.");
     const txid = read.data.transactionId;
+    const parcelas = method === "cartao_credito" ? installments : null;
     setSubmitting(true);
 
     let result: { ok: boolean; error?: string };
     if (target.kind === "openSale") {
-      result = await receiveSalePaymentAction({ saleId: target.sale.id, amountCents, method, date, receiptTxid: txid });
+      result = await receiveSalePaymentAction({ saleId: target.sale.id, amountCents, method, date, receiptTxid: txid, installments: parcelas });
     } else {
       const full = targetValue(target) ?? amountCents;
       if (amountCents > full) {
@@ -187,7 +190,7 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
         dueDate: todayDateStr(),
         discountCents: target.kind === "appointment" ? target.appointment.discountCents : 0,
         items: [item],
-        payment: { amountCents, method, receiptTxid: txid },
+        payment: { amountCents, method, installments: parcelas, receiptTxid: txid },
       });
     }
     setSubmitting(false);
@@ -249,7 +252,9 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
                 ))}
               </Select>
             </div>
+            <InstallmentsSelect id="r-installments" method={method} installments={installments} onChange={setInstallments} />
           </div>
+          {amountCents ? <CardFeeNotice method={method} installments={installments} amountCents={amountCents} /> : null}
 
           <div>
             <FieldLabel>Cliente</FieldLabel>

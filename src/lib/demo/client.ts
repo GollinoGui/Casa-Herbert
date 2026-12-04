@@ -72,7 +72,7 @@ const DEFAULTS: Record<string, () => Row> = {
   payables: () => ({ paid_cents: 0, original_amount_cents: null, category: "outros", supplier: null, status: "open", paid_on: null, payment_method: null, recurring_bill_id: null, competence: null, purchase_id: null, notes: null, kind: "variavel", installment_group: null, installment_no: null, installment_total: null }),
   recurring_bills: () => ({ category: "outros", supplier: null, is_active: true, starts_on: todayDateStr() }),
   payable_categories: () => ({ active: true, sort_order: 0 }),
-  cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null, from_reserve: false, fee_of: null }),
+  cash_entries: () => ({ payment_method: null, sale_id: null, payable_id: null, customer_id: null, receipt_txid: null, reversal_of: null, professional_id: null, brand_id: null, from_reserve: false, fee_of: null, source: null, installments: null }),
   customer_credits: () => ({ sale_id: null, cash_entry_id: null }),
   business_hours: () => ({ is_active: true }),
   site_image_slots: () => ({ object_position: null }),
@@ -188,6 +188,7 @@ export function insertRow(table: string, input: Row): { row?: Row; error?: PgErr
   if (!NO_TIMESTAMPS.has(table) && row.created_at == null) row.created_at = nowIso();
   if (HAS_UPDATED_AT.has(table) && row.updated_at == null) row.updated_at = nowIso();
   normalizeRow(table, row);
+  if (table === "cash_entries") fillSource(row);
   const error = constraintError(table, row);
   if (error) return { error };
   rows.push(row);
@@ -195,7 +196,18 @@ export function insertRow(table: string, input: Row): { row?: Row; error?: PgErr
   return { row };
 }
 
-/** Espelho de trg_cash_entries_card_fee (0028): taxa da maquininha junto da entrada, e estorno junto do estorno. */
+/** Espelho de trg_cash_entries_source (0029): origem deduzida da forma; estorno copia a do original. */
+function fillSource(entry: Row) {
+  if (entry.source != null) return;
+  if (entry.reversal_of != null) {
+    entry.source = db().cash_entries.find((o) => o.id === entry.reversal_of)?.source ?? null;
+  } else if (entry.direction === "out" && entry.payment_method) {
+    entry.source =
+      entry.fee_of != null ? "banco" : entry.payment_method === "dinheiro" ? "caixa" : entry.payment_method === "cartao_credito" ? "cartao_proprio" : "banco";
+  }
+}
+
+/** Espelho de trg_cash_entries_card_fee (0028, parcelas em 0030): taxa da maquininha junto da entrada, e estorno junto do estorno. */
 function cardFee(entry: Row) {
   const entries = db().cash_entries;
   const reversed = (id: unknown) => entries.some((r) => r.reversal_of === id);
@@ -217,8 +229,12 @@ function cardFee(entry: Row) {
   }
   if (entry.direction !== "in" || !["venda", "recebimento"].includes(entry.category) || !entry.payment_method || entry.payment_method === "dinheiro") return;
   const option = db().settings[0]?.payment_method_options?.[entry.payment_method];
-  const bps = typeof option?.feeBps === "number" ? Math.trunc(option.feeBps) : 0;
+  const n = entry.payment_method === "cartao_credito" ? Number(entry.installments) || 1 : 1;
+  const table: unknown[] = n > 1 && Array.isArray(option?.installmentFeesBps) ? option.installmentFeesBps : [];
+  const raw = table.length ? table[Math.min(n - 2, table.length - 1)] : option?.feeBps;
+  const bps = typeof raw === "number" ? Math.trunc(raw) : 0;
   if (bps <= 0 || bps > 3000) return;
+  const how = n > 1 ? ` ${n}x` : entry.payment_method === "cartao_credito" ? " à vista" : "";
   const fee = Math.round((entry.amount_cents * bps) / 10000);
   if (fee <= 0) return;
   insertRow("cash_entries", {
@@ -226,7 +242,7 @@ function cardFee(entry: Row) {
     direction: "out",
     amount_cents: fee,
     category: "taxa",
-    description: `Taxa ${option?.label || entry.payment_method} ${(bps / 100).toFixed(2).replace(".", ",")}% · ${entry.description}`,
+    description: `Taxa ${option?.label || entry.payment_method}${how} ${(bps / 100).toFixed(2).replace(".", ",")}% · ${entry.description}`,
     payment_method: entry.payment_method,
     customer_id: entry.customer_id,
     fee_of: entry.id,

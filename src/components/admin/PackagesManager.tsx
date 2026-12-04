@@ -13,6 +13,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
+import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFields";
 import {
   extendPackageValidityAction,
   consumePackageSessionAction,
@@ -625,6 +626,7 @@ export function SellPackageModal({
   const [discountCents, setDiscountCents] = useState(0);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("full");
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [installments, setInstallments] = useState(1);
   const [partialCents, setPartialCents] = useState<number | null>(null);
   const [saleDate, setSaleDate] = useState(todayDateStr());
   const [dueDate, setDueDate] = useState(todayDateStr());
@@ -640,6 +642,7 @@ export function SellPackageModal({
     setDiscountCents(0);
     setPaymentMode("full");
     setMethod(fin.pickMethod());
+    setInstallments(1);
     setPartialCents(null);
     setSaleDate(todayDateStr());
     setDueDate(todayDateStr());
@@ -677,7 +680,8 @@ export function SellPackageModal({
         discountCents,
         dueDate: paymentMode === "full" ? undefined : dueDate,
         notes: notes || undefined,
-        payment: paidNow > 0 ? { amountCents: paidNow, method } : undefined,
+        payment:
+          paidNow > 0 ? { amountCents: paidNow, method, installments: method === "cartao_credito" ? installments : null } : undefined,
       });
     } catch (err) {
       setSubmitting(false);
@@ -791,7 +795,11 @@ export function SellPackageModal({
                   <MoneyInput id="sp-partial" value={partialCents} allowEmpty onChange={setPartialCents} />
                 </div>
               ) : null}
+              <InstallmentsSelect id="sp-installments" method={method} installments={installments} onChange={setInstallments} />
             </div>
+          ) : null}
+          {paymentMode !== "open" && paidNow > 0 ? (
+            <CardFeeNotice method={method} installments={installments} amountCents={paidNow} />
           ) : null}
           {paymentMode !== "full" ? (
             <div className="grid gap-3 sm:grid-cols-2">

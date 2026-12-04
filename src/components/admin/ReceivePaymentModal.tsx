@@ -8,6 +8,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { ReceiptButton } from "@/components/admin/ReceiptButton";
 import { receiveSalePaymentAction } from "@/lib/actions/admin/sales";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
+import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFields";
 import { openAmount } from "@/lib/finance/charge";
 import { formatBRL } from "@/lib/utils/money";
 import { todayDateStr } from "@/lib/utils/date-format";
@@ -23,6 +24,7 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
   const fin = useFinanceOptions();
   const [amount, setAmount] = useState<number | null>(null);
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [installments, setInstallments] = useState(1);
   const [date, setDate] = useState(todayDateStr());
   const [txid, setTxid] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -33,6 +35,7 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
     if (!sale) return;
     setAmount(openAmount(sale));
     setMethod(fin.pickMethod());
+    setInstallments(1);
     setDate(todayDateStr());
     setTxid(null);
     setNote(null);
@@ -43,7 +46,14 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
     if (!sale || !amount) return setError("Informe o valor recebido.");
     setSubmitting(true);
     setError(null);
-    const result = await receiveSalePaymentAction({ saleId: sale.id, amountCents: amount, method, date, receiptTxid: txid });
+    const result = await receiveSalePaymentAction({
+      saleId: sale.id,
+      amountCents: amount,
+      method,
+      date,
+      receiptTxid: txid,
+      installments: method === "cartao_credito" ? installments : null,
+    });
     setSubmitting(false);
     if (!result.ok) return setError(result.error);
     onCompleted();
@@ -99,6 +109,8 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
               <Input id="rp-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
+          <InstallmentsSelect id="rp-installments" method={method} installments={installments} onChange={setInstallments} />
+          {amount ? <CardFeeNotice method={method} installments={installments} amountCents={amount} /> : null}
           {amount != null && amount < remaining && amount > 0 ? (
             <p className="text-xs text-brand-graphite/60">Pagamento parcial: continuam em aberto {formatBRL(remaining - amount)}.</p>
           ) : null}

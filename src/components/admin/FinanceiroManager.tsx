@@ -20,6 +20,7 @@ import { BotanicalBranch } from "@/components/admin/BotanicalBranch";
 import { cn } from "@/lib/utils/cn";
 import type { Statement } from "@/lib/data/financials";
 import type { CashDirection } from "@/types";
+import { PAYMENT_SOURCE_LABELS } from "@/lib/finance/source";
 
 const CATEGORY_LABELS: Record<string, string> = {
   venda: "Venda",
@@ -151,6 +152,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
                     {formatShortDatePtBR(e.entryDate)} · {CATEGORY_LABELS[e.category] ?? e.category}
                     {e.customerName ? ` · ${e.customerName}` : ""}
                     {e.paymentMethod ? ` · ${fin.methodLabel(e.paymentMethod)}` : ""}
+                    {e.source && e.direction === "out" && !e.feeOf ? ` · saiu de: ${PAYMENT_SOURCE_LABELS[e.source]}` : ""}
                     {e.fromReserve && e.direction === "out" ? " · pago com o saldo do mês anterior" : ""}
                     {e.reversed ? " · estornado" : ""}
                   </p>

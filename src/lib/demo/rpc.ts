@@ -235,6 +235,7 @@ function registerSaleCore({ p }: Json) {
         sale_id: sale.id,
         customer_id: customerId,
         receipt_txid: txid,
+        installments: method === "cartao_credito" ? Number(p?.payment?.installments) || null : null,
       })
     );
   }
@@ -254,8 +255,11 @@ function previewSaleTotal(p: Json) {
   return subtotal - Number(p?.discountCents ?? 0);
 }
 
-// Espelho do register_sale de 0026: saldo usado (creditCents) e troco guardado (changeToCreditCents).
+// Espelho do register_sale de 0030 (parcelas) por cima do de 0026: saldo usado (creditCents) e troco guardado (changeToCreditCents).
 function registerSale({ p }: Json) {
+  const installments = p?.payment?.installments == null ? null : Number(p.payment.installments);
+  if (installments != null && (!Number.isInteger(installments) || installments < 1 || installments > 24)) return fail("Número de parcelas inválido.");
+  if (installments != null && installments > 1 && p?.payment?.method !== "cartao_credito") return fail("Só o cartão de crédito é parcelado.");
   const credit = Number(p?.payment?.creditCents ?? 0);
   const change = Number(p?.payment?.changeToCreditCents ?? 0);
   if (!credit && !change) return registerSaleCore({ p });
@@ -351,7 +355,9 @@ function adjustCustomerCredit({ p }: Json) {
   return { ok: true };
 }
 
-function receiveSalePayment({ p_sale_id, p_amount_cents, p_method, p_date, p_receipt_txid }: Json) {
+function receiveSalePayment({ p_sale_id, p_amount_cents, p_method, p_date, p_receipt_txid, p_installments }: Json) {
+  if (p_installments != null && (p_installments < 1 || p_installments > 24)) return fail("Número de parcelas inválido.");
+  if ((p_installments ?? 1) > 1 && p_method !== "cartao_credito") return fail("Só o cartão de crédito é parcelado.");
   const sale = find("sales", p_sale_id);
   const txid = String(p_receipt_txid ?? "").trim() || null;
   if (!sale) return fail("Venda não encontrada.");
@@ -373,6 +379,7 @@ function receiveSalePayment({ p_sale_id, p_amount_cents, p_method, p_date, p_rec
       sale_id: sale.id,
       customer_id: sale.customer_id,
       receipt_txid: txid,
+      installments: p_method === "cartao_credito" ? p_installments ?? null : null,
     })
   );
   const paid = sale.paid_cents + p_amount_cents;
@@ -453,8 +460,17 @@ function cancelSale({ p_sale_id, p_reason }: Json) {
   return { ok: true };
 }
 
-// Espelho de pay_payable (0028): parcial soma em paid_cents; quitar fixa o valor final.
-function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle, p_from_reserve }: Json) {
+// Espelho de pay_payable (0029): parcial soma em paid_cents; quitar fixa o valor final.
+function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle, p_from_reserve, p_source }: Json) {
+  if (
+    p_source != null &&
+    (!["caixa", "banco", "cartao_proprio"].includes(p_source) ||
+      (p_source === "caixa" && p_method !== "dinheiro") ||
+      (p_source === "cartao_proprio" && p_method !== "cartao_credito") ||
+      (p_source === "banco" && ["dinheiro", "cartao_credito"].includes(p_method)))
+  )
+    return fail("A forma de pagamento não combina com de onde saiu o dinheiro.");
+  if (p_source === "cartao_proprio" && p_from_reserve === true) return fail("Pago no cartão não sai do saldo dos meses anteriores.");
   const payable = find("payables", p_payable_id);
   if (!payable) return fail("Conta não encontrada.");
   if (payable.status !== "open") return fail("Esta conta não está em aberto.");
@@ -484,6 +500,7 @@ function payPayable({ p_payable_id, p_amount_cents, p_method, p_date, p_settle, 
       payment_method: p_method,
       payable_id: payable.id,
       from_reserve: p_from_reserve === true,
+      source: p_source ?? null,
     })
   );
   return { ok: true };

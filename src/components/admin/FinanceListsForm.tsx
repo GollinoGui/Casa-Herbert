@@ -13,7 +13,7 @@ import {
   savePayableCategoriesAction,
   savePaymentMethodsAction,
 } from "@/lib/actions/admin/settings";
-import type { PayableCategoryOption, PaymentMethodOption } from "@/lib/finance/options";
+import { MAX_INSTALLMENTS, type PayableCategoryOption, type PaymentMethodOption } from "@/lib/finance/options";
 
 function useSaveState() {
   const [saving, setSaving] = useState(false);
@@ -34,6 +34,68 @@ function useSaveState() {
     return true;
   }
   return { saving, saved, error, run };
+}
+
+function PercentInput({ label, bps, onChange }: { label: string; bps: number; onChange: (bps: number) => void }) {
+  return (
+    <Input
+      type="number"
+      inputMode="decimal"
+      min={0}
+      max={30}
+      step={0.01}
+      aria-label={label}
+      value={bps ? bps / 100 : ""}
+      placeholder="0"
+      onChange={(e) => {
+        const n = Number(e.target.value.replace(",", "."));
+        onChange(Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0);
+      }}
+      className="!w-20 !px-2 text-right tabular-nums"
+    />
+  );
+}
+
+/** Taxa do crédito parcelado: índice 0 = 2x. A nova parcela nasce com a taxa da anterior. */
+function InstallmentFees({ label, fees, onChange }: { label: string; fees: number[]; onChange: (fees: number[]) => void }) {
+  return (
+    <div className="sm:col-span-3">
+      <p className="mb-2 text-xs text-brand-graphite/60">
+        Parcelado: taxa por número de parcelas. Sem parcela cadastrada, o crédito só passa à vista.
+      </p>
+      {fees.length ? (
+        <ul className="mb-2 grid gap-2 sm:grid-cols-3">
+          {fees.map((bps, i) => (
+            <li key={i} className="flex items-center gap-2 text-xs text-brand-graphite/70">
+              <span className="w-8 tabular-nums">{i + 2}x</span>
+              <PercentInput
+                label={`Taxa em % (${label}, ${i + 2} parcelas)`}
+                bps={bps}
+                onChange={(v) => onChange(fees.map((f, j) => (j === i ? v : f)))}
+              />
+              %
+              {i === fees.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => onChange(fees.slice(0, -1))}
+                  aria-label={`Tirar ${i + 2} parcelas`}
+                  className="rounded-lg p-1 text-brand-graphite/50 hover:bg-brand-cream hover:text-brand-graphite"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {fees.length < MAX_INSTALLMENTS - 1 ? (
+        <Button type="button" variant="ghost" className="!px-3 !py-1.5" onClick={() => onChange([...fees, fees[fees.length - 1] ?? 0])}>
+          <Plus className="h-4 w-4" />
+          Incluir {fees.length + 2} parcelas
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[] }) {
@@ -60,7 +122,8 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
       </p>
       <p className="mb-5 -mt-3 text-sm text-brand-graphite/60">
         <strong>Taxa da maquininha</strong>: a cada venda recebida nessa forma, o sistema lança a taxa como saída no extrato
-        (ex.: 3,49% de R$ 100,00 = R$ 3,49). Mudar a taxa vale só para os próximos recebimentos.
+        (ex.: 3,49% de R$ 100,00 = R$ 3,49). No crédito, a taxa muda com o número de parcelas: cadastre a de cada uma
+        abaixo do à vista. Mudar a taxa vale só para os próximos recebimentos.
       </p>
       <ul className="space-y-2">
         {list.map((m, i) => (
@@ -82,20 +145,10 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
             ) : (
               <label className="flex items-center gap-2 text-xs text-brand-graphite/70 sm:w-36">
                 Taxa
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={30}
-                  step={0.01}
-                  aria-label={`Taxa da maquininha em % (${m.label})`}
-                  value={m.feeBps ? m.feeBps / 100 : ""}
-                  placeholder="0"
-                  onChange={(e) => {
-                    const n = Number(e.target.value.replace(",", "."));
-                    patch(i, { feeBps: Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0 });
-                  }}
-                  className="!w-20 !px-2 text-right tabular-nums"
+                <PercentInput
+                  label={`Taxa da maquininha em % (${m.label}${m.value === "cartao_credito" ? ", à vista" : ""})`}
+                  bps={m.feeBps}
+                  onChange={(feeBps) => patch(i, { feeBps })}
                 />
                 %
               </label>
@@ -103,6 +156,13 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
             <div className="sm:w-48">
               <Switch label={m.enabled ? "Aceita" : "Não aceita"} checked={m.enabled} onChange={(v) => patch(i, { enabled: v })} />
             </div>
+            {m.value === "cartao_credito" ? (
+              <InstallmentFees
+                label={m.label}
+                fees={m.installmentFeesBps}
+                onChange={(installmentFeesBps) => patch(i, { installmentFeesBps })}
+              />
+            ) : null}
           </li>
         ))}
       </ul>

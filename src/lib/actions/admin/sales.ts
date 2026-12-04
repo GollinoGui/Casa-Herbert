@@ -47,6 +47,7 @@ export async function receiveSalePaymentAction(input: {
   method: PaymentMethod;
   date: string;
   receiptTxid?: string | null;
+  installments?: number | null;
 }) {
   await requireAdmin();
   if (!(await isPaymentMethodEnabled(input.method))) return { ok: false as const, error: METHOD_OFF };

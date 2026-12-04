@@ -256,6 +256,8 @@ export interface CashEntry {
   fromReserve: boolean;
   /** Taxa da maquininha (ou o estorno dela): a entrada que a gerou. */
   feeOf: string | null;
+  /** Saídas e seus estornos: de onde saiu o dinheiro (0029). */
+  source: "caixa" | "banco" | "cartao_proprio" | null;
   createdAt: string;
 }
 

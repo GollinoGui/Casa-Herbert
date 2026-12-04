@@ -28,6 +28,8 @@ export function useFinanceOptions() {
     return {
       /** Rótulo para exibir qualquer registro, inclusive de forma desligada. */
       methodLabel: (m: PaymentMethod | string) => methodLabels.get(m as PaymentMethod) ?? m,
+      /** Configuração da forma (taxa, parcelas). */
+      methodOption: (m: PaymentMethod) => options.paymentMethods.find((o) => o.value === m),
       /** Formas para um lançamento novo. Inclui `current` para não sumir a já escolhida. */
       methodChoices: (current?: PaymentMethod | null): PaymentMethodOption[] =>
         options.paymentMethods.filter((m) => m.enabled || m.value === current),

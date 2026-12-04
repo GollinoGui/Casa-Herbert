@@ -23,6 +23,7 @@ import { formatBRL } from "@/lib/utils/money";
 import { diffInCalendarDays, formatShortDatePtBR, formatWeekdayPtBR, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
 import type { Payable, PayableKind, PaymentMethod, RecurringBill } from "@/types";
+import { BANK_METHODS, PAYMENT_SOURCES, PAYMENT_SOURCE_LABELS, methodForSource, type PaymentSource } from "@/lib/finance/source";
 
 const KINDS: { value: PayableKind; title: string; single: string; short: string; hint: string }[] = [
   { value: "fixa", title: "Contas fixas", single: "Conta fixa", short: "Fixa", hint: "Repetem todo mês: luz, água, aluguel, internet." },
@@ -154,7 +155,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                 <p className="mt-0.5 text-xs text-brand-graphite/60">
                   {fin.categoryLabel(p.category)}
                   {p.supplier ? ` · ${p.supplier}` : ""}
-                  {p.paymentMethod ? ` · ${fin.methodLabel(p.paymentMethod)}` : ""}
+                  {p.paymentMethod ? ` · ${paidWith(p.paymentMethod, fin.methodLabel)}` : ""}
                 </p>
                 {p.status === "open" && p.paidCents > 0 ? (
                   <p className="mt-0.5 text-xs font-medium text-brand-graphite/80">
@@ -452,6 +453,71 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
   );
 }
 
+const defaultSource = (method: PaymentMethod): PaymentSource =>
+  method === "dinheiro" ? "caixa" : method === "cartao_credito" ? "cartao_proprio" : "banco";
+
+/** Conta paga: a forma diz a origem (o "Dar baixa" só deixa combinações certas). */
+function paidWith(method: PaymentMethod, methodLabel: (m: PaymentMethod) => string) {
+  const source = defaultSource(method);
+  return source === "banco" ? `${PAYMENT_SOURCE_LABELS.banco} (${methodLabel(method)})` : PAYMENT_SOURCE_LABELS[source];
+}
+
+function SourcePicker({
+  id,
+  source,
+  bankMethod,
+  onSource,
+  onBankMethod,
+}: {
+  id: string;
+  source: PaymentSource;
+  bankMethod: PaymentMethod;
+  onSource: (s: PaymentSource) => void;
+  onBankMethod: (m: PaymentMethod) => void;
+}) {
+  const fin = useFinanceOptions();
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1.5 text-sm font-medium text-brand-graphite">De onde saiu o dinheiro?</legend>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {PAYMENT_SOURCES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            onClick={() => onSource(s.value)}
+            aria-pressed={source === s.value}
+            className={cn(
+              "rounded-xl border p-3 text-left text-sm transition",
+              source === s.value ? "border-brand-forest bg-brand-forest/10" : "border-brand-beige bg-white hover:border-brand-moss"
+            )}
+          >
+            <span className="block font-medium text-brand-graphite">{s.label}</span>
+            <span className="mt-0.5 block text-xs text-brand-graphite/60">{s.hint}</span>
+          </button>
+        ))}
+      </div>
+      {source === "banco" ? (
+        <div className="sm:w-1/2">
+          <FieldLabel htmlFor={id}>Como pagou</FieldLabel>
+          <Select id={id} value={bankMethod} onChange={(e) => onBankMethod(e.target.value as PaymentMethod)}>
+            {BANK_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {m === "outro" ? "Boleto / transferência / outro" : fin.methodLabel(m)}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : source === "caixa" ? (
+        <p className="text-xs text-brand-graphite/60">Sai como dinheiro e entra no fechamento do caixa do dia.</p>
+      ) : (
+        <p className="text-xs text-brand-graphite/60">
+          Desconta do saldo do mês agora, sem mexer no caixa do dia. Quando a fatura do cartão chegar, não lance de novo.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 function ReserveCheckbox({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label htmlFor={id} className="flex items-start gap-2 rounded-xl bg-brand-cream/50 p-3 text-sm text-brand-graphite">
@@ -469,7 +535,8 @@ function ReserveCheckbox({ id, checked, onChange }: { id: string; checked: boole
 function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClose: () => void; onDone: () => void }) {
   const fin = useFinanceOptions();
   const [amount, setAmount] = useState<number | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [source, setSource] = useState<PaymentSource>("banco");
+  const [bankMethod, setBankMethod] = useState<PaymentMethod>("pix");
   const [date, setDate] = useState(todayDateStr());
   const [fromReserve, setFromReserve] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -479,7 +546,8 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
   useEffect(() => {
     if (!payable) return;
     setAmount(remaining(payable));
-    setMethod(fin.pickMethod());
+    setSource(defaultSource(fin.pickMethod()));
+    setBankMethod(methodForSource("banco", fin.pickMethod()));
     setDate(todayDateStr());
     setFromReserve(false);
     setError(null);
@@ -488,7 +556,9 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
   async function handleSubmit(settle: boolean) {
     if (!payable || !amount) return setError("Informe o valor pago.");
     setBusy(true);
-    const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date, settle, fromReserve });
+    const method = methodForSource(source, bankMethod);
+    const reserve = source !== "cartao_proprio" && fromReserve;
+    const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date, settle, fromReserve: reserve, source });
     setBusy(false);
     if (!result.ok) return setError(result.error ?? "Erro ao dar baixa.");
     onDone();
@@ -509,27 +579,18 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
               </>
             ) : null}
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="pay-amount">Valor pago</FieldLabel>
               <MoneyInput id="pay-amount" value={amount} allowEmpty onChange={setAmount} />
-            </div>
-            <div>
-              <FieldLabel htmlFor="pay-method">Forma</FieldLabel>
-              <Select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                {fin.methodChoices(method).map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </Select>
             </div>
             <div>
               <FieldLabel htmlFor="pay-date">Pago em</FieldLabel>
               <Input id="pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          <ReserveCheckbox id="pay-reserve" checked={fromReserve} onChange={setFromReserve} />
+          <SourcePicker id="pay-method" source={source} bankMethod={bankMethod} onSource={setSource} onBankMethod={setBankMethod} />
+          {source !== "cartao_proprio" ? <ReserveCheckbox id="pay-reserve" checked={fromReserve} onChange={setFromReserve} /> : null}
           <p className="text-xs text-brand-graphite/60">
             Já pagou antes e só está lançando agora? Coloque a data em que pagou. <strong>Pagamento parcial</strong>: a conta
             continua em aberto com o que faltar. <strong>Dar baixa</strong>: encerra a conta, e o total pago vira o valor final
@@ -591,7 +652,8 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
   const [installments, setInstallments] = useState(1);
   const [notes, setNotes] = useState("");
   const [paidNow, setPaidNow] = useState(false);
-  const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
+  const [source, setSource] = useState<PaymentSource>("banco");
+  const [bankMethod, setBankMethod] = useState<PaymentMethod>("pix");
   const [paidOn, setPaidOn] = useState(todayDateStr());
   const [fromReserve, setFromReserve] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -608,7 +670,8 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
     setInstallments(1);
     setNotes("");
     setPaidNow(false);
-    setMethod(fin.pickMethod());
+    setSource(defaultSource(fin.pickMethod()));
+    setBankMethod(methodForSource("banco", fin.pickMethod()));
     setPaidOn(todayDateStr());
     setFromReserve(false);
     setError(null);
@@ -631,9 +694,10 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
       notes: notes || null,
       installments: kind === "fixa" ? 1 : installments,
       paidNow,
-      method: paidNow ? method : null,
+      method: paidNow ? methodForSource(source, bankMethod) : null,
       paidOn: paidNow ? paidOn : null,
-      fromReserve: paidNow && fromReserve,
+      fromReserve: paidNow && source !== "cartao_proprio" && fromReserve,
+      source: paidNow ? source : null,
     });
     setBusy(false);
     if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
@@ -714,23 +778,12 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
           </label>
           {paidNow ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <FieldLabel htmlFor="np-method">Forma</FieldLabel>
-                  <Select id="np-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                    {fin.methodChoices(method).map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div>
-                  <FieldLabel htmlFor="np-paidon">Pago em</FieldLabel>
-                  <Input id="np-paidon" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-                </div>
+              <div className="sm:w-1/2">
+                <FieldLabel htmlFor="np-paidon">Pago em</FieldLabel>
+                <Input id="np-paidon" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </div>
-              <ReserveCheckbox id="np-reserve" checked={fromReserve} onChange={setFromReserve} />
+              <SourcePicker id="np-method" source={source} bankMethod={bankMethod} onSource={setSource} onBankMethod={setBankMethod} />
+              {source !== "cartao_proprio" ? <ReserveCheckbox id="np-reserve" checked={fromReserve} onChange={setFromReserve} /> : null}
             </>
           ) : (
             <p className="text-xs text-brand-graphite/60">Fica como “a pagar”. Quando pagar, clique em Dar baixa.</p>

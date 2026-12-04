@@ -112,7 +112,7 @@ export interface SellPackageInput {
   dueDate?: string;
   discountCents?: number;
   notes?: string;
-  payment?: { amountCents: number; method: PaymentMethod; receiptTxid?: string };
+  payment?: { amountCents: number; method: PaymentMethod; installments?: number | null; receiptTxid?: string };
 }
 
 export async function sellPackage(input: SellPackageInput): Promise<PackageActionResult> {

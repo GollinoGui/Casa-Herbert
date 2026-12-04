@@ -15,6 +15,7 @@ import {
 import { registerPurchase, type RegisterPurchaseInput } from "@/lib/data/purchases";
 import { isKnownPayableCategory, isPaymentMethodEnabled } from "@/lib/data/finance-options";
 import type { CashDirection, PaymentMethod } from "@/types";
+import { sourceMatchesMethod, type PaymentSource } from "@/lib/finance/source";
 
 const METHOD_OFF = "Esta forma de pagamento está desligada em Configurações. Escolha outra.";
 const UNKNOWN_CATEGORY = "Categoria não encontrada. Escolha uma da lista.";
@@ -90,6 +91,7 @@ const newPayableSchema = payableSchema
     method: z.string().nullable(),
     paidOn: dateStr.nullable(),
     fromReserve: z.boolean(),
+    source: z.enum(["caixa", "banco", "cartao_proprio"]).nullable(),
   })
   .refine((v) => v.kind !== "fixa" || v.installments === 1, "Conta fixa não é parcelada: ela já se repete todo mês.")
   .refine((v) => !v.paidNow || (!!v.method && !!v.paidOn && v.amountCents > 0), "Para lançar como paga, informe o valor, a forma e a data.");
@@ -100,7 +102,10 @@ export async function createPayableAction(input: z.infer<typeof newPayableSchema
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const data = parsed.data;
   if (!(await isKnownPayableCategory(data.category))) return { ok: false, error: UNKNOWN_CATEGORY };
-  if (data.paidNow && !(await isPaymentMethodEnabled(data.method as PaymentMethod))) return { ok: false, error: METHOD_OFF };
+  if (data.paidNow) {
+    const bad = paymentSourceError(data.source, data.method as PaymentMethod, data.fromReserve);
+    if (bad) return { ok: false, error: bad };
+  }
   const result = await createPayableEntry({
     ...data,
     supplier: data.supplier || null,
@@ -113,6 +118,14 @@ export async function createPayableAction(input: z.infer<typeof newPayableSchema
   return result;
 }
 
+// Pagar conta não confere "Aceita" das formas: aquilo é sobre receber do cliente.
+function paymentSourceError(source: PaymentSource | null, method: PaymentMethod, fromReserve: boolean) {
+  if (!source) return "Diga de onde saiu o dinheiro.";
+  if (!sourceMatchesMethod(source, method)) return "A forma de pagamento não combina com de onde saiu o dinheiro.";
+  if (source === "cartao_proprio" && fromReserve) return "Pago no cartão não sai do saldo dos meses anteriores.";
+  return null;
+}
+
 export async function payPayableAction(input: {
   id: string;
   amountCents: number;
@@ -120,9 +133,11 @@ export async function payPayableAction(input: {
   date: string;
   settle: boolean;
   fromReserve?: boolean;
+  source: PaymentSource;
 }) {
   await requireAdmin();
-  if (!(await isPaymentMethodEnabled(input.method))) return { ok: false, error: METHOD_OFF };
+  const bad = paymentSourceError(input.source, input.method, input.fromReserve === true);
+  if (bad) return { ok: false, error: bad };
   const result = await payPayable({ ...input, settle: input.settle !== false, fromReserve: input.fromReserve === true });
   if (result.ok) revalidateFinancePaths();
   return result;

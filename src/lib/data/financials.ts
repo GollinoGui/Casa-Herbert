@@ -26,6 +26,7 @@ function toCashEntry(r: Record<string, any>, reversedIds: Set<string>): CashEntr
     reversed: reversedIds.has(r.id),
     fromReserve: r.from_reserve === true,
     feeOf: r.fee_of ?? null,
+    source: r.source ?? null,
     createdAt: r.created_at,
   };
 }
