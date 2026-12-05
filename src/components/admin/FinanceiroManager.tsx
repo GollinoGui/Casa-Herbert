@@ -21,19 +21,7 @@ import { cn } from "@/lib/utils/cn";
 import type { Statement } from "@/lib/data/financials";
 import type { CashDirection } from "@/types";
 import { PAYMENT_SOURCE_LABELS } from "@/lib/finance/source";
-
-const CATEGORY_LABELS: Record<string, string> = {
-  venda: "Venda",
-  recebimento: "Recebimento",
-  conta: "Conta paga",
-  compra: "Compra",
-  ajuste: "Ajuste",
-  estorno: "Estorno",
-  comissao: "Comissão",
-  repasse: "Repasse de marca",
-  saldo_cliente: "Saldo do cliente",
-  taxa: "Taxa da maquininha",
-};
+import { CASH_CATEGORY_LABELS } from "@/lib/finance/cash-sessions";
 
 interface FinanceiroManagerProps {
   balanceCents: number;
@@ -149,7 +137,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-brand-graphite", e.reversed && "line-through")}>{e.description}</p>
                   <p className="text-xs text-brand-graphite/60">
-                    {formatShortDatePtBR(e.entryDate)} · {CATEGORY_LABELS[e.category] ?? e.category}
+                    {formatShortDatePtBR(e.entryDate)} · {CASH_CATEGORY_LABELS[e.category] ?? e.category}
                     {e.customerName ? ` · ${e.customerName}` : ""}
                     {e.paymentMethod ? ` · ${fin.methodLabel(e.paymentMethod)}` : ""}
                     {e.source && e.direction === "out" && !e.feeOf ? ` · saiu de: ${PAYMENT_SOURCE_LABELS[e.source]}` : ""}

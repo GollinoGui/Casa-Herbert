@@ -1,5 +1,7 @@
 import type { CashClosing, CashDrawerPreview, CashOpening } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
+import { buildCashSessions, type DrawerEntry } from "@/lib/finance/cash-sessions";
+import { salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 
 type Row = Record<string, any>;
 
@@ -50,6 +52,52 @@ export async function listCashOpenings(limit = 30): Promise<CashOpening[]> {
     await getSupabase().from("cash_openings").select("*").order("created_at", { ascending: false }).limit(limit)
   );
   return rows.map(toCashOpening);
+}
+
+/** Meia-noite (fuso do salão) do dia, como ISO. */
+function salonDayStartIso(date: string) {
+  return new Date(`${date}T00:00:00-03:00`).toISOString();
+}
+
+/**
+ * Tudo que a tela do caixa mostra: o caixa atual com os lançamentos (todas as formas, sem as
+ * taxas da maquininha, que não passam pela gaveta) e os últimos `shown` caixas fechados.
+ */
+export async function getCashDrawerScreen(shown = 30) {
+  const [preview, closings, openings] = await Promise.all([
+    getCashDrawerPreview(),
+    listCashClosings(shown + 1),
+    listCashOpenings(shown + 1),
+  ]);
+  const extra = closings.length > shown ? closings[closings.length - 1] : null;
+  const oldest = [...closings, ...openings].map((x) => x.createdAt).sort()[0];
+  const from = extra ? extra.createdAt : salonDayStartIso(oldest ? salonDateOf(oldest) : todayDateStr());
+
+  const supabase = getSupabase();
+  const rows = await fetchAll<Record<string, any>>((a, b) =>
+    supabase
+      .from("cash_entries")
+      .select("id, created_at, direction, amount_cents, category, description, payment_method, fee_of, customer:customers(full_name)")
+      .gte("created_at", from)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(a, b)
+  );
+  const entries: DrawerEntry[] = rows
+    .filter((r) => r.fee_of == null)
+    .map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
+      direction: r.direction,
+      amountCents: r.amount_cents,
+      category: r.category,
+      description: r.description,
+      paymentMethod: r.payment_method,
+      customerName: r.customer?.full_name ?? null,
+    }));
+
+  const sessions = buildCashSessions(closings, openings, entries, shown);
+  return { preview, ...sessions };
 }
 
 export interface OpenCashDrawerInput {

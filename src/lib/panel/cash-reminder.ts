@@ -20,7 +20,7 @@ export function cashDrawerReminder(preview: CashDrawerPreview, today: string, no
     return {
       tone: "alerta",
       title: `O caixa de ${formatShortDatePtBR(openedOn)} ficou aberto`,
-      detail: "Ninguém fechou. Conte a gaveta e feche antes de abrir o de hoje.",
+      detail: "Ninguém fechou. Feche antes de abrir o de hoje.",
       forgottenSince: openedOn,
     };
   }

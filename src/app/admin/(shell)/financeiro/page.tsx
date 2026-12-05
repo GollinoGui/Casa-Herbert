@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { FinanceiroManager } from "@/components/admin/FinanceiroManager";
 import { CashClosingPanel } from "@/components/admin/CashClosingPanel";
 import { getBalance, getStatement } from "@/lib/data/financials";
-import { getCashDrawerPreview, listCashClosings, listCashOpenings } from "@/lib/data/cash-closings";
+import { getCashDrawerScreen } from "@/lib/data/cash-closings";
 import { monthRange, parseListFilters } from "@/lib/utils/list-filters";
 import { todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
@@ -40,7 +40,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
   );
 
   if (tab === "fechamento") {
-    const [preview, closings, openings] = await Promise.all([getCashDrawerPreview(), listCashClosings(), listCashOpenings()]);
+    const { preview, current, past } = await getCashDrawerScreen();
     return (
       <div className="space-y-6">
         <PageHeader
@@ -49,19 +49,21 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
           guideKey="fechamento"
           guide={[
             <>
-              No começo do dia, clique em <strong>Abrir o caixa</strong> e informe o troco que está na gaveta. Pix e cartão não
-              entram aqui: só espécie.
+              No começo do dia, clique em <strong>Abrir o caixa</strong>.
             </>,
-            <>No fim do dia, conte o dinheiro da gaveta e clique em <strong>Fechar o caixa</strong>.</>,
-            <>O sistema compara com o que deveria ter: o troco da abertura, mais as entradas e menos as saídas em dinheiro.</>,
+            <>Durante o dia, tudo que é lançado (vendas, recebimentos, contas pagas) aparece em Movimento, separado por forma de pagamento.</>,
             <>
-              Se levar dinheiro para o banco, informe em <strong>Levei para o banco</strong>. O saldo total não muda, só a gaveta.
+              No fim do dia, clique em <strong>Fechar o caixa</strong>, confira o resumo e confirme.
             </>,
-            <>Sobrou ou faltou? Você escolhe se lança a diferença no saldo como ajuste.</>,
+            <>
+              Se contou a gaveta e o dinheiro não bateu, marque <strong>Contei a gaveta e não bateu</strong> no fechamento e informe o
+              valor.
+            </>,
+            <>Cada caixa fechado fica no histórico ao lado.</>,
           ]}
         />
         {tabs}
-        <CashClosingPanel preview={preview} closings={closings} openings={openings} />
+        <CashClosingPanel preview={preview} current={current} past={past} />
       </div>
     );
   }
