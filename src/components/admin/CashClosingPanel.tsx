@@ -62,7 +62,7 @@ export function CashClosingPanel({
         </div>
       ) : null}
 
-      <StatusBar preview={preview} moved={moved} onClose={() => setClosing(true)} onOpened={() => setDone(null)} />
+      <StatusBar preview={preview} automatic={current.opening?.automatic ?? false} moved={moved} onClose={() => setClosing(true)} onOpened={() => setDone(null)} />
 
       {done ? (
         <p role="status" className="flex items-center gap-2 text-sm text-brand-moss">
@@ -94,11 +94,13 @@ export function CashClosingPanel({
 
 function StatusBar({
   preview,
+  automatic,
   moved,
   onClose,
   onOpened,
 }: {
   preview: CashDrawerPreview;
+  automatic: boolean;
   moved: boolean;
   onClose: () => void;
   onOpened: () => void;
@@ -142,7 +144,7 @@ function StatusBar({
             <p className="font-serif text-xl text-brand-forest">{preview.isOpen ? "Caixa aberto" : "Caixa fechado"}</p>
             <p className="text-sm text-brand-graphite/60">
               {preview.isOpen
-                ? `Aberto ${when(preview.openedAt!)}`
+                ? `Aberto ${when(preview.openedAt!)}${automatic ? ", sozinho, na primeira venda" : ""}`
                 : preview.previousAt
                   ? `Fechado ${when(preview.previousAt)}`
                   : "Ainda não foi aberto nenhuma vez."}
@@ -273,7 +275,7 @@ function History({ past }: { past: PastCashSession[] }) {
         <EmptyState compact title="Nenhum caixa fechado ainda" hint="Cada fechamento fica aqui, com o que entrou em cada forma de pagamento." />
       ) : (
         <ul className="divide-y divide-brand-beige">
-          {past.map(({ closing, openedAt, totals }) => {
+          {past.map(({ closing, opening, totals }) => {
             const received = totals.reduce((s, t) => s + t.inCents, 0);
             const diff = closing.differenceCents;
             return (
@@ -283,7 +285,7 @@ function History({ past }: { past: PastCashSession[] }) {
                     {formatChipDatePtBR(closing.closingDate)}
                     <span className="font-normal text-brand-graphite/60">
                       {" "}
-                      · {openedAt ? `aberto ${when(openedAt)}, ` : ""}fechado às {TIME.format(new Date(closing.createdAt))}
+                      · {opening ? `aberto ${when(opening.createdAt)}${opening.automatic ? " (na primeira venda)" : ""}, ` : ""}fechado às {TIME.format(new Date(closing.createdAt))}
                     </span>
                   </p>
                   <span className="valor-sensivel font-serif text-lg tabular-nums text-brand-forest">{formatBRL(received)}</span>

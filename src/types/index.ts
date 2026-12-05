@@ -492,6 +492,8 @@ export interface CashOpening {
   differenceCents: number | null;
   posted: boolean;
   notes: string | null;
+  /** Aberto sozinho pela primeira venda/recebimento com o caixa fechado (0031). */
+  automatic: boolean;
   createdAt: string;
 }
 

@@ -31,6 +31,7 @@ function toCashOpening(r: Row): CashOpening {
     differenceCents: r.difference_cents ?? null,
     posted: r.adjustment_entry_id != null,
     notes: r.notes ?? null,
+    automatic: r.automatic === true,
     createdAt: r.created_at,
   };
 }

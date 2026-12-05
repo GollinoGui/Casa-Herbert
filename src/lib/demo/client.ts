@@ -85,7 +85,7 @@ const DEFAULTS: Record<string, () => Row> = {
   service_packages: () => ({ valid_days: null, is_active: true }),
   customer_packages: () => ({ package_id: null, status: "active", expires_on: null }),
   cash_closings: () => ({ withdrawn_cents: 0, adjustment_entry_id: null, notes: null, opening_id: null }),
-  cash_openings: () => ({ expected_cents: null, difference_cents: null, adjustment_entry_id: null, notes: null }),
+  cash_openings: () => ({ expected_cents: null, difference_cents: null, adjustment_entry_id: null, notes: null, automatic: false }),
   waitlist: () => ({ service_id: null, period: "any", notes: null, status: "waiting" }),
   customer_records: () => ({ appointment_id: null, notes: null }),
 };
@@ -191,9 +191,26 @@ export function insertRow(table: string, input: Row): { row?: Row; error?: PgErr
   if (table === "cash_entries") fillSource(row);
   const error = constraintError(table, row);
   if (error) return { error };
+  if (table === "cash_entries") autoOpenDrawer(row);
   rows.push(row);
   if (table === "cash_entries") cardFee(row);
   return { row };
+}
+
+/** Espelho de trg_cash_entries_auto_open (0031): venda/recebimento com o caixa fechado abre o caixa 1 ms antes. */
+function autoOpenDrawer(entry: Row) {
+  if (entry.direction !== "in" || !["venda", "recebimento"].includes(entry.category) || entry.reversal_of != null || entry.fee_of != null) return;
+  const preview = runRpc("cash_drawer_preview", { p_opening_cents: 0 }) as { isOpen: boolean; firstClosing: boolean; expectedCents: number };
+  if (preview.isOpen || preview.firstClosing) return;
+  const counted = Math.max(preview.expectedCents, 0);
+  insertRow("cash_openings", {
+    opening_date: todayDateStr(),
+    expected_cents: preview.expectedCents,
+    counted_cents: counted,
+    difference_cents: counted - preview.expectedCents,
+    automatic: true,
+    created_at: new Date(Date.parse(entry.created_at) - 1).toISOString(),
+  });
 }
 
 /** Espelho de trg_cash_entries_source (0029): origem deduzida da forma; estorno copia a do original. */

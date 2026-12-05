@@ -49,7 +49,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
           guideKey="fechamento"
           guide={[
             <>
-              No começo do dia, clique em <strong>Abrir o caixa</strong>.
+              No começo do dia, clique em <strong>Abrir o caixa</strong>. Se esquecer, ele abre sozinho na primeira venda.
             </>,
             <>Durante o dia, tudo que é lançado (vendas, recebimentos, contas pagas) aparece em Movimento, separado por forma de pagamento.</>,
             <>

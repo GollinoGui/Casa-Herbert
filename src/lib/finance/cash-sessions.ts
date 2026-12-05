@@ -34,7 +34,7 @@ export interface MethodTotal {
 /** Um caixa já fechado: tudo que foi lançado entre o fechamento anterior e este. */
 export interface PastCashSession {
   closing: CashClosing;
-  openedAt: string | null;
+  opening: CashOpening | null;
   totals: MethodTotal[];
   entryCount: number;
 }
@@ -42,6 +42,8 @@ export interface PastCashSession {
 export interface CurrentCashSession {
   /** Desde quando conta: o último fechamento ou, sem ele, o começo do período carregado. */
   since: string | null;
+  /** Abertura em vigor, se houver. */
+  opening: CashOpening | null;
   entries: DrawerEntry[];
   totals: MethodTotal[];
 }
@@ -81,14 +83,14 @@ export function buildCashSessions(
     const from = asc[i - 1]?.createdAt ?? null;
     const list = inWindow(sorted, from, closing.createdAt);
     const opening = inWindow(openings, from, closing.createdAt).at(-1) ?? null;
-    return { closing, openedAt: opening?.createdAt ?? null, totals: totalsByMethod(list), entryCount: list.length };
+    return { closing, opening, totals: totalsByMethod(list), entryCount: list.length };
   });
 
   const since = asc.at(-1)?.createdAt ?? null;
   const currentEntries = inWindow(sorted, since, null);
 
   return {
-    current: { since, entries: currentEntries.reverse(), totals: totalsByMethod(currentEntries) },
+    current: { since, opening: inWindow(openings, since, null).at(-1) ?? null, entries: currentEntries.reverse(), totals: totalsByMethod(currentEntries) },
     past: past.reverse().slice(0, shown),
   };
 }
