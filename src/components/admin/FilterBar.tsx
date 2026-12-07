@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Filter, Loader2, Search, X } from "lucide-react";
-import { Input, Select } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
+import { FilterSelect } from "@/components/ui/FilterSelect";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
 import { monthRange, parseListFilters } from "@/lib/utils/list-filters";
 import { cn } from "@/lib/utils/cn";
@@ -180,43 +181,43 @@ export function FilterBar({
             </label>
           ) : null}
           {fields.includes("product") ? (
-            <label className="min-w-0">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Produto</span>
-              <Select className="!py-2" value={current.productId} onChange={(e) => update({ produto: e.target.value })}>
-                <option value="">Todos</option>
-                {products.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
+              <FilterSelect
+                value={current.productId}
+                onChange={(v) => update({ produto: v })}
+                options={products}
+                allLabel="Todos"
+                title="Filtrar por produto"
+                aria-label="Produto"
+              />
+            </div>
           ) : null}
           {fields.includes("service") ? (
-            <label className="min-w-0">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Serviço</span>
-              <Select className="!py-2" value={current.serviceId} onChange={(e) => update({ servico: e.target.value })}>
-                <option value="">Todos</option>
-                {services.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
+              <FilterSelect
+                value={current.serviceId}
+                onChange={(v) => update({ servico: v })}
+                options={services}
+                allLabel="Todos"
+                title="Filtrar por serviço"
+                aria-label="Serviço"
+              />
+            </div>
           ) : null}
           {fields.includes("status") ? (
-            <label className="min-w-0">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Situação</span>
-              <Select className="!py-2" value={current.status} onChange={(e) => update({ status: e.target.value })}>
-                <option value="">Todas</option>
-                {statuses.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
+              <FilterSelect
+                value={current.status}
+                onChange={(v) => update({ status: v })}
+                options={statuses}
+                allLabel="Todas"
+                title="Filtrar por situação"
+                aria-label="Situação"
+              />
+            </div>
           ) : null}
           {fields.includes("value") ? (
             <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2 sm:col-span-1">

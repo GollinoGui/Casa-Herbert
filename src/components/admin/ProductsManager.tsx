@@ -1,5 +1,6 @@
 "use client";
 
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -67,6 +68,7 @@ export function ProductsManager({
     [products, filters]
   );
 
+  const list = useFilterTransition(visible, (p) => p.id);
   const active = products.filter((p) => p.isActive);
   const stockValue = active.reduce((s, p) => s + (p.costCents ?? 0) * p.stockQuantity, 0);
   const low = active.filter((p) => p.stockQuantity <= lowLimit(p)).length;
@@ -124,16 +126,20 @@ export function ProductsManager({
         <StatTile label="Valor em estoque (custo)" value={formatBRL(stockValue)} hint="só produtos com custo informado" />
       </div>
 
-      {visible.length === 0 ? (
+      {list.entries.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
           <EmptyState title="Nenhum produto encontrado" hint="Mude a busca ou cadastre um produto." />
         </div>
       ) : (
-        <ul className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
-          {visible.map((p) => {
+        <ul data-filtro={list.group} className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+          {list.entries.map(({ item: p, key, state }) => {
             const isLow = p.isActive && p.stockQuantity <= lowLimit(p);
             return (
-              <li key={p.id} className={cn("rounded-2xl border border-brand-beige bg-white p-4", !p.isActive && "opacity-60")}>
+              <li
+                key={key}
+                data-fkey={key}
+                className={cn("rounded-2xl border border-brand-beige bg-white p-4", !p.isActive && "opacity-60", filterItemClass(state))}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-brand-graphite">{p.name}</p>

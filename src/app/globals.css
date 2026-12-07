@@ -569,6 +569,52 @@ body.painel::before {
   }
 }
 
+/* Lista filtrada (useFilterTransition): quem sai do filtro acende em tom quente e
+   some deslizando; os que ficam sobem pelo FLIP do hook; quem volta entra com um
+   brilho verde. O seletor duplo vence a cascata de [data-cascata]. */
+[data-filtro] > .filtro-sai {
+  pointer-events: none;
+  animation: filtro-sai 420ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+[data-filtro] > .filtro-entra {
+  animation: filtro-entra 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes filtro-sai {
+  0% {
+    background-color: rgb(var(--c-gold) / 0);
+    box-shadow: inset 3px 0 0 rgb(var(--c-gold) / 0);
+  }
+  28% {
+    opacity: 1;
+    transform: none;
+    background-color: rgb(var(--c-gold) / 0.4);
+    box-shadow: inset 4px 0 0 rgb(var(--c-gold));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(14px) scale(0.98);
+    background-color: rgb(var(--c-gold) / 0.2);
+    box-shadow: inset 3px 0 0 rgb(var(--c-gold) / 0);
+  }
+}
+@keyframes filtro-entra {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+    background-color: rgb(var(--c-sage) / 0.28);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-filtro] > .filtro-sai,
+  [data-filtro] > .filtro-entra {
+    animation: none;
+  }
+}
+
 /* Cartão que reage ao passar o mouse: sobe um pouco e a sombra verde cresce. */
 .cartao-vivo {
   transition:

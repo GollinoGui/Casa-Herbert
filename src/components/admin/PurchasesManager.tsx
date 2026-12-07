@@ -1,5 +1,7 @@
 "use client";
 
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
+import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -43,6 +45,7 @@ export function PurchasesManager({ purchases, products, defaults }: PurchasesMan
       ),
     [purchases, filters]
   );
+  const list = useFilterTransition(visible, (p) => p.id);
   const total = visible.reduce((s, p) => s + p.totalCents, 0);
   const unpaid = visible.filter((p) => p.payable?.status === "open").reduce((s, p) => s + p.totalCents, 0);
 
@@ -65,14 +68,14 @@ export function PurchasesManager({ purchases, products, defaults }: PurchasesMan
         <StatTile label="Ainda a pagar" value={formatBRL(unpaid)} tone={unpaid ? "warn" : undefined} />
       </div>
 
-      {visible.length === 0 ? (
+      {list.entries.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
           <EmptyState title="Nenhuma compra neste filtro" hint="Mude o período ou registre uma compra." />
         </div>
       ) : (
-        <ul data-cascata className="space-y-2">
-          {visible.map((p) => (
-            <li key={p.id} className="rounded-2xl border border-brand-beige bg-white p-4 text-sm">
+        <ul data-cascata data-filtro={list.group} className="space-y-2">
+          {list.entries.map(({ item: p, key, state }) => (
+            <li key={key} data-fkey={key} className={cn("rounded-2xl border border-brand-beige bg-white p-4 text-sm", filterItemClass(state))}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

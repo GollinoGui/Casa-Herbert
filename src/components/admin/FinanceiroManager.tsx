@@ -1,5 +1,6 @@
 "use client";
 
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, RotateCcw, SlidersHorizontal } from "lucide-react";
@@ -47,6 +48,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
       ),
     [statement.entries, filters]
   );
+  const list = useFilterTransition(entries, (e) => e.id);
 
   async function reverse(entryId: string) {
     if (!confirm("Estornar este ajuste? Um lançamento contrário será criado.")) return;
@@ -119,12 +121,12 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
           <h2 className="font-serif text-lg text-brand-forest">Extrato</h2>
           <span className="text-xs text-brand-graphite/50">{entries.length} lançamento(s)</span>
         </div>
-        {entries.length === 0 ? (
+        {list.entries.length === 0 ? (
           <EmptyState title="Nenhum lançamento neste filtro" hint="Mude o período ou o tipo de lançamento." />
         ) : (
-          <ul data-cascata className="divide-y divide-brand-beige/70">
-            {entries.map((e) => (
-              <li key={e.id} className={cn("flex items-start gap-3 px-4 py-3 text-sm", e.reversed && "opacity-60")}>
+          <ul data-cascata data-filtro={list.group} className="divide-y divide-brand-beige/70">
+            {list.entries.map(({ item: e, key, state }) => (
+              <li key={key} data-fkey={key} className={cn("flex items-start gap-3 px-4 py-3 text-sm", e.reversed && "opacity-60", filterItemClass(state))}>
                 <span
                   className={cn(
                     "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",

@@ -1,5 +1,7 @@
 "use client";
 
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
+import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -87,6 +89,8 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
       ),
     [withoutSale, filters]
   );
+  const list = useFilterTransition(visible, (v) => v.sale.id);
+  const listWithoutSale = useFilterTransition(visibleWithoutSale, (a) => a.id);
   const active = visible.filter((v) => v.sale.status !== "cancelled");
   const total = active.reduce((s, x) => s + x.totalCents, 0);
   const received = active.reduce((s, x) => s + x.paidCents, 0);
@@ -132,7 +136,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
         <StatTile label="Falta receber" value={formatBRL(total - received)} tone={total - received > 0 ? "warn" : undefined} />
       </div>
 
-      {visible.length === 0 ? (
+      {list.entries.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
           <EmptyState
             title={isProducts ? "Nenhuma venda de produto encontrada" : "Nenhum serviço cobrado encontrado"}
@@ -140,9 +144,9 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
           />
         </div>
       ) : (
-        <ul data-cascata className="space-y-2">
-          {visible.map(({ sale, items, others, totalCents, paidCents }) => (
-            <li key={sale.id} className="rounded-2xl border border-brand-beige bg-white p-4 text-sm">
+        <ul data-cascata data-filtro={list.group} className="space-y-2">
+          {list.entries.map(({ item: { sale, items, others, totalCents, paidCents }, key, state }) => (
+            <li key={key} data-fkey={key} className={cn("rounded-2xl border border-brand-beige bg-white p-4 text-sm", filterItemClass(state))}>
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +211,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
         </ul>
       )}
 
-      {visibleWithoutSale.length > 0 ? (
+      {listWithoutSale.entries.length > 0 ? (
         <section className="space-y-2">
           <div>
             <h2 className="font-serif text-lg text-brand-forest">Feitos sem venda no período</h2>
@@ -215,9 +219,16 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
               Sessões de pacote (o valor entrou na venda do pacote) e atendimentos concluídos sem venda. Não somam no total acima.
             </p>
           </div>
-          <ul data-cascata className="space-y-2">
-            {visibleWithoutSale.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl border border-brand-beige bg-white p-4 text-sm">
+          <ul data-cascata data-filtro={listWithoutSale.group} className="space-y-2">
+            {listWithoutSale.entries.map(({ item: a, key, state }) => (
+              <li
+                key={key}
+                data-fkey={key}
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl border border-brand-beige bg-white p-4 text-sm",
+                  filterItemClass(state)
+                )}
+              >
                 <div className="min-w-0">
                   <p className="font-medium text-brand-graphite">{a.customer.fullName}</p>
                   <p className="mt-0.5 text-xs text-brand-graphite/60">

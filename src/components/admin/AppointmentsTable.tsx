@@ -2,7 +2,9 @@
 
 import { serviceWithSession } from "@/lib/utils/package-session";
 import { useEffect, useMemo, useState } from "react";
-import { Input, Select } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
+import { FilterSelect } from "@/components/ui/FilterSelect";
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { formatServicePrice } from "@/lib/utils/service-format";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -46,6 +48,10 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
       return (!serviceId || a.serviceId === serviceId) && (min == null || value >= min) && (max == null || value <= max);
     });
   }, [items, serviceId, minValue, maxValue]);
+
+  const serviceOptions = useMemo(() => services.map((s) => ({ value: s.id, label: s.name })), [services]);
+  const { group, entries } = useFilterTransition(visible, (a) => a.id);
+  const firstLoad = loading && items.length === 0;
 
   function load() {
     setLoading(true);
@@ -98,36 +104,37 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
             placeholder="Buscar por cliente ou telefone..."
             className="col-span-2 sm:col-span-1"
           />
-          <Select value={serviceId} onChange={(e) => setServiceId(e.target.value)} aria-label="Serviço" className="col-span-2 sm:col-span-1">
-            <option value="">Todos os serviços</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <FilterSelect
+            value={serviceId}
+            onChange={setServiceId}
+            options={serviceOptions}
+            allLabel="Todos os serviços"
+            title="Filtrar por serviço"
+            aria-label="Serviço"
+            className="col-span-2 sm:col-span-1 [&>button]:py-3"
+          />
           <Input inputMode="decimal" value={minValue} onChange={(e) => setMinValue(e.target.value)} placeholder="Valor de R$" aria-label="Valor mínimo" />
           <Input inputMode="decimal" value={maxValue} onChange={(e) => setMaxValue(e.target.value)} placeholder="até R$" aria-label="Valor máximo" />
         </div>
       </div>
 
-      {!loading && visible.length > 0 ? (
+      {!firstLoad && visible.length > 0 ? (
         <p className="-mb-2 text-xs text-brand-graphite/50 md:hidden">
           Dica: arraste um agendamento para a direita para confirmar, ou para a esquerda para abrir o WhatsApp.
         </p>
       ) : null}
-      <ul data-cascata className="space-y-2 md:hidden">
-        {loading ? (
+      <ul data-cascata data-filtro={group} className={cn("space-y-2 transition-opacity md:hidden", loading && !firstLoad && "opacity-60")}>
+        {firstLoad ? (
           [0, 1, 2].map((i) => (
             <li key={i} className="h-[84px] animate-pulse rounded-2xl border border-brand-beige bg-white/60" aria-hidden="true" />
           ))
-        ) : visible.length === 0 ? (
+        ) : entries.length === 0 ? (
           <li className="rounded-2xl border border-brand-beige bg-white">
             <EmptyState title="Nenhum agendamento encontrado" hint="Tente mudar os filtros ou o período." />
           </li>
         ) : (
-          visible.map((a) => (
-            <li key={a.id}>
+          entries.map(({ item: a, key, state }) => (
+            <li key={key} data-fkey={key} className={cn("rounded-2xl", filterItemClass(state))}>
               <SwipeRow
                 right={
                   a.status === "PENDING"
@@ -181,28 +188,32 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
               <th className="px-4 py-3">Status</th>
             </tr>
           </thead>
-          <tbody data-cascata>
-            {loading ? (
+          <tbody data-cascata data-filtro={group} className={cn("transition-opacity", loading && !firstLoad && "opacity-60")}>
+            {firstLoad ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-brand-graphite/50">
                   Carregando...
                 </td>
               </tr>
-            ) : visible.length === 0 ? (
+            ) : entries.length === 0 ? (
               <tr>
                 <td colSpan={6}>
                   <EmptyState title="Nenhum agendamento encontrado" hint="Tente mudar os filtros ou o período." />
                 </td>
               </tr>
             ) : (
-              visible.map((a) => (
+              entries.map(({ item: a, key, state }) => (
                 <tr
-                  key={a.id}
+                  key={key}
+                  data-fkey={key}
                   onClick={() => {
                     setSelectedId(a.id);
                     setOpen(true);
                   }}
-                  className="cursor-pointer border-b border-brand-beige/60 transition-colors hover:bg-brand-sage/10"
+                  className={cn(
+                    "cursor-pointer border-b border-brand-beige/60 transition-colors hover:bg-brand-sage/10",
+                    filterItemClass(state)
+                  )}
                 >
                   <td className="px-4 py-3">{formatShortDatePtBR(a.date)}</td>
                   <td className="px-4 py-3">{a.startTime}</td>

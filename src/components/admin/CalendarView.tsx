@@ -256,7 +256,20 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
         eventDurationEditable={false}
         eventDrop={handleEventDrop}
         dateClick={(info: DateClickArg) => {
-          openNewAppointment(formatDateOnly(info.date), formatTimeOnly(info.date));
+          const date = formatDateOnly(info.date);
+          const time = formatTimeOnly(info.date);
+          // Bloqueio de dia inteiro é evento de fundo: o clique cai no dia, não no evento.
+          const block = blocks.find(
+            (b) =>
+              date >= b.startDate &&
+              date <= b.endDate &&
+              (b.isFullDay || (!info.allDay && time >= (b.startTime ?? "") && time < (b.endTime ?? "")))
+          );
+          if (block) {
+            setViewingBlock(block);
+            return;
+          }
+          openNewAppointment(date, time);
         }}
         eventClick={(info: EventClickArg) => {
           if (info.event.id.startsWith(BLOCK_PREFIX)) {

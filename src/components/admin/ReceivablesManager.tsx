@@ -1,5 +1,6 @@
 "use client";
 
+import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -56,6 +57,7 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
     );
   }, [visible]);
 
+  const list = useFilterTransition(groups, (g) => g.key);
   const total = visible.reduce((s, x) => s + openAmount(x), 0);
   const overdue = visible.filter((s) => s.dueDate && s.dueDate < today).reduce((s, x) => s + openAmount(x), 0);
 
@@ -81,16 +83,16 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
         <StatTile label="Clientes devendo" value={String(groups.filter((g) => g.customerId).length)} />
       </div>
 
-      {groups.length === 0 ? (
+      {list.entries.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
           <EmptyState title="Nada a receber" hint="Tudo em dia: nenhuma venda em aberto." />
         </div>
       ) : (
-        <ul className="space-y-3">
-          {groups.map((group) => {
+        <ul data-filtro={list.group} className="space-y-3">
+          {list.entries.map(({ item: group, key, state }) => {
             const groupTotal = group.sales.reduce((s, x) => s + openAmount(x), 0);
             return (
-              <li key={group.key} className="rounded-2xl border border-brand-beige bg-white p-4">
+              <li key={key} data-fkey={key} className={cn("rounded-2xl border border-brand-beige bg-white p-4", filterItemClass(state))}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     {group.customerId ? (

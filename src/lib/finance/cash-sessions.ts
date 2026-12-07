@@ -37,6 +37,8 @@ export interface PastCashSession {
   opening: CashOpening | null;
   totals: MethodTotal[];
   entryCount: number;
+  /** Mais recentes primeiro. */
+  entries: DrawerEntry[];
 }
 
 export interface CurrentCashSession {
@@ -83,7 +85,7 @@ export function buildCashSessions(
     const from = asc[i - 1]?.createdAt ?? null;
     const list = inWindow(sorted, from, closing.createdAt);
     const opening = inWindow(openings, from, closing.createdAt).at(-1) ?? null;
-    return { closing, opening, totals: totalsByMethod(list), entryCount: list.length };
+    return { closing, opening, totals: totalsByMethod(list), entryCount: list.length, entries: [...list].reverse() };
   });
 
   const since = asc.at(-1)?.createdAt ?? null;

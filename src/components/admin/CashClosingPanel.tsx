@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, DoorOpen, LockKeyhole } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, DoorOpen, LockKeyhole } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -11,7 +11,13 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
 import { closeCashDrawerAction, openCashDrawerAction } from "@/lib/actions/admin/cash-closings";
-import { CASH_CATEGORY_LABELS, type CurrentCashSession, type MethodTotal, type PastCashSession } from "@/lib/finance/cash-sessions";
+import {
+  CASH_CATEGORY_LABELS,
+  type CurrentCashSession,
+  type DrawerEntry,
+  type MethodTotal,
+  type PastCashSession,
+} from "@/lib/finance/cash-sessions";
 import { formatBRL } from "@/lib/utils/money";
 import { formatChipDatePtBR, formatShortDatePtBR, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
@@ -176,20 +182,79 @@ function StatusBar({
   );
 }
 
-function MethodRows({ totals }: { totals: MethodTotal[] }) {
+function entryTime(iso: string) {
+  const date = salonDateOf(iso);
+  return date === todayDateStr() ? TIME.format(new Date(iso)) : `${formatChipDatePtBR(date)} ${TIME.format(new Date(iso))}`;
+}
+
+/** Totais por forma; com `entries`, cada linha abre os lançamentos que formam o valor. */
+function MethodRows({ totals, entries }: { totals: MethodTotal[]; entries?: DrawerEntry[] }) {
   const fin = useFinanceOptions();
+  const [openMethod, setOpenMethod] = useState<string | null>(null);
+
   return (
     <>
-      {totals.map((t) => (
-        <div key={t.method} className="flex justify-between gap-3">
-          <dt className="text-brand-graphite/70">{fin.methodLabel(t.method)}</dt>
-          <dd className="valor-sensivel tabular-nums">
+      {totals.map((t) => {
+        const amounts = (
+          <span className="valor-sensivel tabular-nums">
             {t.inCents ? <span className="text-brand-moss">+ {formatBRL(t.inCents)}</span> : null}
             {t.inCents && t.outCents ? " · " : null}
             {t.outCents ? <span>− {formatBRL(t.outCents)}</span> : null}
-          </dd>
-        </div>
-      ))}
+          </span>
+        );
+        if (!entries) {
+          return (
+            <div key={t.method} className="flex justify-between gap-3">
+              <span className="text-brand-graphite/70">{fin.methodLabel(t.method)}</span>
+              {amounts}
+            </div>
+          );
+        }
+
+        const expanded = openMethod === t.method;
+        const list = expanded ? entries.filter((e) => e.paymentMethod === t.method) : [];
+        return (
+          <div key={t.method}>
+            <button
+              type="button"
+              onClick={() => setOpenMethod(expanded ? null : t.method)}
+              aria-expanded={expanded}
+              title="Ver de onde vem esse valor"
+              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-3 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-brand-cream/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-forest"
+            >
+              <span className="flex items-center gap-1 text-brand-graphite/70">
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={cn("shrink-0 transition-transform", expanded ? "rotate-0" : "-rotate-90")}
+                />
+                {fin.methodLabel(t.method)}
+              </span>
+              <span className="underline decoration-dotted underline-offset-4">{amounts}</span>
+            </button>
+            {expanded ? (
+              <ul className="mb-1 ml-5 mt-1 divide-y divide-brand-beige border-l-2 border-brand-beige pl-3">
+                {list.map((e) => (
+                  <li key={e.id} className="flex items-start justify-between gap-3 py-1.5">
+                    <div className="min-w-0">
+                      <p className="text-brand-graphite">{e.description}</p>
+                      <p className="text-[11px] text-brand-graphite/60">
+                        {entryTime(e.createdAt)} · {CASH_CATEGORY_LABELS[e.category] ?? e.category}
+                        {e.customerName && !e.description.includes(e.customerName) ? ` · ${e.customerName}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={cn("valor-sensivel shrink-0 tabular-nums", e.direction === "in" ? "text-brand-moss" : "text-brand-graphite")}
+                    >
+                      {e.direction === "in" ? "+" : "−"} {formatBRL(e.amountCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -204,13 +269,13 @@ function CurrentSummary({ preview, current }: { preview: CashDrawerPreview; curr
       {current.totals.length === 0 ? (
         <p className="text-sm text-brand-graphite/60">Nada lançado ainda.</p>
       ) : (
-        <dl className="space-y-2 text-sm">
-          <MethodRows totals={current.totals} />
+        <div className="space-y-2 text-sm">
+          <MethodRows totals={current.totals} entries={current.entries} />
           <div className="flex items-baseline justify-between gap-3 border-t border-brand-beige pt-2">
-            <dt className="font-medium text-brand-graphite">Total recebido</dt>
-            <dd className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(received)}</dd>
+            <span className="font-medium text-brand-graphite">Total recebido</span>
+            <span className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(received)}</span>
           </div>
-        </dl>
+        </div>
       )}
 
       <div className="mt-5 rounded-xl bg-brand-cream/50 p-4 text-sm">
@@ -268,7 +333,7 @@ function History({ past }: { past: PastCashSession[] }) {
         <EmptyState compact title="Nenhum caixa fechado ainda" hint="Cada fechamento fica aqui, com o que entrou em cada forma de pagamento." />
       ) : (
         <ul className="divide-y divide-brand-beige">
-          {past.map(({ closing, opening, totals }) => {
+          {past.map(({ closing, opening, totals, entries }) => {
             const received = totals.reduce((s, t) => s + t.inCents, 0);
             const diff = closing.differenceCents;
             return (
@@ -284,9 +349,9 @@ function History({ past }: { past: PastCashSession[] }) {
                   <span className="valor-sensivel font-serif text-lg tabular-nums text-brand-forest">{formatBRL(received)}</span>
                 </div>
                 {totals.length ? (
-                  <dl className="mt-1.5 space-y-1 text-xs">
-                    <MethodRows totals={totals} />
-                  </dl>
+                  <div className="mt-1.5 space-y-1 text-xs">
+                    <MethodRows totals={totals} entries={entries} />
+                  </div>
                 ) : null}
                 <p className="valor-sensivel mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-graphite/60">
                   <span>Gaveta: {formatBRL(closing.countedCents)}</span>
@@ -372,17 +437,21 @@ function CloseModal({
     <Modal open={open} onClose={onClose} title="Fechar o caixa">
       <p className="mb-4 text-sm text-brand-graphite/60">Confira o resumo. Depois de fechado, o que for lançado entra no próximo caixa.</p>
 
-      <dl className="space-y-2 rounded-xl bg-brand-cream/50 p-4 text-sm">
-        {current.totals.length ? <MethodRows totals={current.totals} /> : <p className="text-brand-graphite/60">Nada lançado.</p>}
+      <div className="space-y-2 rounded-xl bg-brand-cream/50 p-4 text-sm">
+        {current.totals.length ? (
+          <MethodRows totals={current.totals} entries={current.entries} />
+        ) : (
+          <p className="text-brand-graphite/60">Nada lançado.</p>
+        )}
         <div className="flex justify-between gap-3 border-t border-brand-beige pt-2">
-          <dt className="font-medium text-brand-graphite">Total recebido</dt>
-          <dd className="valor-sensivel tabular-nums">{formatBRL(received)}</dd>
+          <span className="font-medium text-brand-graphite">Total recebido</span>
+          <span className="valor-sensivel tabular-nums">{formatBRL(received)}</span>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="font-medium text-brand-graphite">Deve ter na gaveta</dt>
-          <dd className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(expected)}</dd>
+          <span className="font-medium text-brand-graphite">Deve ter na gaveta</span>
+          <span className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(expected)}</span>
         </div>
-      </dl>
+      </div>
 
       <label className="mt-4 flex items-start gap-2 text-sm text-brand-graphite">
         <input
