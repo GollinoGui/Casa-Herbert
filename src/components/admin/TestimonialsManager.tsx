@@ -44,9 +44,9 @@ export function TestimonialsManager({ testimonials }: { testimonials: Testimonia
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {testimonials.length === 0 ? (
-          <p className="text-sm text-brand-graphite/60">Nenhum depoimento cadastrado.</p>
+          <p className="text-sm text-brand-graphite/70">Nenhum depoimento cadastrado.</p>
         ) : (
           testimonials.map((t) => (
             <Card key={t.id} className={cn("p-4", !t.isPublished && "opacity-60")}>

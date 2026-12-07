@@ -233,7 +233,7 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
         </div>
       ) : null}
       {dragError ? <p className="mb-3 text-sm text-red-600">{dragError}</p> : null}
-      <p className="mb-2 text-xs text-brand-graphite/50 sm:hidden">Arraste para o lado para ver o dia anterior ou o próximo.</p>
+      <p className="mb-2 text-xs text-brand-graphite/70 sm:hidden">Arraste para o lado para ver o dia anterior ou o próximo.</p>
       <FullCalendar
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -323,7 +323,7 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
               </p>
               {viewingBlock.notes ? <p className="mt-2 whitespace-pre-line">{viewingBlock.notes}</p> : null}
             </div>
-            <p className="text-brand-graphite/60">Ninguém consegue agendar nesse horário, nem pelo site.</p>
+            <p className="text-brand-graphite/70">Ninguém consegue agendar nesse horário, nem pelo site.</p>
             <div className="flex justify-end gap-3">
               <Button variant="ghost" onClick={() => setViewingBlock(null)}>
                 Fechar

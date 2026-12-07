@@ -148,11 +148,11 @@ export function PackageSessionsForm({
         {pkg.expiresOn ? ` · vale até ${formatShortDatePtBR(pkg.expiresOn)}` : ""}
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor="ps-first">Primeira sessão</FieldLabel>
           <Input id="ps-first" type="date" min={todayDateStr()} value={firstDate} onChange={(e) => setFirstDate(e.target.value)} />
-          {firstDate ? <p className="mt-1 text-xs capitalize text-brand-graphite/60">{formatWeekdayPtBR(firstDate)}</p> : null}
+          {firstDate ? <p className="mt-1 text-xs capitalize text-brand-graphite/70">{formatWeekdayPtBR(firstDate)}</p> : null}
         </div>
         <div>
           <FieldLabel htmlFor="ps-time">Horário</FieldLabel>
@@ -189,7 +189,7 @@ export function PackageSessionsForm({
                   )}
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-6 text-center text-xs font-semibold tabular-nums text-brand-graphite/60">{i + 1}</span>
+                    <span className="w-6 text-center text-xs font-semibold tabular-nums text-brand-graphite/70">{i + 1}</span>
                     <Input
                       type="date"
                       aria-label={`Data da sessão ${i + 1}`}
@@ -207,14 +207,14 @@ export function PackageSessionsForm({
                     <button
                       type="button"
                       onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
-                      className="rounded-lg p-2 text-brand-graphite/50 hover:bg-brand-cream hover:text-brand-graphite"
+                      className="rounded-lg p-2 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-graphite"
                       aria-label={`Tirar a sessão ${i + 1}`}
                     >
                       <Trash2 size={16} />
                     </button>
                   </div>
                   <p className="mt-1 pl-8 text-xs">
-                    <span className="capitalize text-brand-graphite/60">{row.date ? formatWeekdayPtBR(row.date) : ""}</span>
+                    <span className="capitalize text-brand-graphite/70">{row.date ? formatWeekdayPtBR(row.date) : ""}</span>
                     {problem ? (
                       <span className="ml-2 inline-flex items-center gap-1 font-medium text-red-700">
                         <AlertCircle size={12} aria-hidden="true" /> {PROBLEM_LABEL[problem]}: troque a data ou o horário
@@ -251,7 +251,7 @@ export function PackageSessionsForm({
         </div>
       ) : null}
 
-      <p className="text-xs text-brand-graphite/60">
+      <p className="text-xs text-brand-graphite/70">
         As sessões entram confirmadas na agenda e no lembrete de véspera. Cada uma só é descontada do pacote quando acontece
         (ou se você decidir que conta, quando a cliente desmarcar ou faltar).
       </p>
@@ -355,11 +355,11 @@ function PastPackageSessionForm({ pkg, onClose, onDone }: { pkg: CustomerPackage
         uma sessão que já aconteceu e não foi lançada no dia: ela entra como concluída e conta no pacote.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor="pps-date">Data da sessão</FieldLabel>
           <Input id="pps-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
-          {date ? <p className="mt-1 text-xs capitalize text-brand-graphite/60">{formatWeekdayPtBR(date)}</p> : null}
+          {date ? <p className="mt-1 text-xs capitalize text-brand-graphite/70">{formatWeekdayPtBR(date)}</p> : null}
         </div>
         <div>
           <FieldLabel htmlFor="pps-time">Horário</FieldLabel>
@@ -392,7 +392,7 @@ function PastPackageSessionForm({ pkg, onClose, onDone }: { pkg: CustomerPackage
         />
         <span>
           Baixar do estoque os produtos usados no serviço
-          <span className="block text-xs text-brand-graphite/50">
+          <span className="block text-xs text-brand-graphite/70">
             Deixe desmarcado se o estoque foi contado depois dessa sessão: ele já está sem o que foi usado.
           </span>
         </span>

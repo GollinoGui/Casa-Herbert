@@ -117,7 +117,7 @@ export function ShortcutBar() {
                     <span className="relative flex h-8 items-center justify-center">
                       <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
                     </span>
-                    <span className="relative w-full truncate px-0.5 text-center text-[11px] font-medium leading-tight">{label}</span>
+                    <span className="relative w-full truncate px-0.5 text-center text-xs font-medium leading-tight">{label}</span>
                   </>
                 );
                 const cls = cn(

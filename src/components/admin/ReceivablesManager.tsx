@@ -96,13 +96,13 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     {group.customerId ? (
-                      <Link href={`/admin/clientes?cliente=${group.customerId}`} className="font-medium text-brand-graphite hover:underline">
+                      <Link href={`/admin/clientes?cliente=${group.customerId}`} className="alvo-toque font-medium text-brand-graphite hover:underline">
                         {group.name}
                       </Link>
                     ) : (
                       <p className="font-medium text-brand-graphite">{group.name}</p>
                     )}
-                    {group.phone ? <p className="text-xs text-brand-graphite/60">{formatPhoneDisplay(group.phone)}</p> : null}
+                    {group.phone ? <p className="text-xs text-brand-graphite/70">{formatPhoneDisplay(group.phone)}</p> : null}
                   </div>
                   <div className="flex items-center gap-3">
                     <p className="text-lg font-semibold tabular-nums text-amber-800">{formatBRL(groupTotal)}</p>
@@ -127,7 +127,7 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
                           <p className="text-brand-graphite">
                             {sale.items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}
                           </p>
-                          <p className="text-xs text-brand-graphite/60">
+                          <p className="text-xs text-brand-graphite/70">
                             {formatShortDatePtBR(sale.saleDate)}
                             {sale.dueDate ? (
                               <span className={cn(late && "font-medium text-red-700")}>

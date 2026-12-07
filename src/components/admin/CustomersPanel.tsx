@@ -128,11 +128,11 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
       <Card className="flex max-h-96 flex-col p-3 lg:max-h-[75vh]">
         <div className="mb-2 flex gap-2">
           <div className="relative flex-1">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -166,7 +166,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                 aria-selected={showArchived === tab.archived}
                 onClick={() => switchList(tab.archived)}
                 className={cn(
-                  "rounded-full px-3 py-1.5 font-medium transition",
+                  "alvo-cheio rounded-full px-3 py-1.5 font-medium transition",
                   showArchived === tab.archived ? "bg-brand-forest text-brand-ink" : "text-brand-graphite/70 hover:text-brand-graphite"
                 )}
               >
@@ -177,7 +177,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {filtered.length === 0 ? (
-            <p className="p-3 text-sm text-brand-graphite/60">
+            <p className="p-3 text-sm text-brand-graphite/70">
               {listed.length === 0
                 ? showArchived
                   ? "Nenhum cliente arquivado."
@@ -209,7 +209,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                     )}
                   >
                     <p className="font-medium">{c.fullName}</p>
-                    <p className={cn("text-xs", selectedId === c.id ? "text-brand-cream/70" : "text-brand-graphite/50")}>
+                    <p className={cn("text-xs", selectedId === c.id ? "text-brand-ink/80" : "text-brand-graphite/70")}>
                       {formatPhoneDisplay(c.phone)}
                     </p>
                   </button>
@@ -284,7 +284,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
 
             <div className="mt-5">
               <FieldLabel htmlFor="customer-notes">Observações internas</FieldLabel>
-              <p className="mb-2 text-xs text-brand-graphite/50">
+              <p className="mb-2 text-xs text-brand-graphite/70">
                 Uso interno da equipe (ex.: preferências de horário). Nunca registre dados de saúde aqui.
               </p>
               <Textarea
@@ -333,7 +333,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                   ) : null;
                 })()}
                 {customerSales.length === 0 ? (
-                  <p className="text-sm text-brand-graphite/60">Nenhuma compra registrada.</p>
+                  <p className="text-sm text-brand-graphite/70">Nenhuma compra registrada.</p>
                 ) : (
                   <ul className="space-y-2">
                     {customerSales.slice(0, 15).map((sale) => (
@@ -341,7 +341,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-brand-graphite">{sale.items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</p>
-                            <p className="text-xs text-brand-graphite/60">{formatShortDatePtBR(sale.saleDate)}</p>
+                            <p className="text-xs text-brand-graphite/70">{formatShortDatePtBR(sale.saleDate)}</p>
                           </div>
                           <div className="flex items-center gap-2">
                             <SaleStatusBadge status={sale.status} partial={sale.paidCents > 0} />
@@ -371,9 +371,9 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                   </Button>
                 </div>
                 {packages.length === 0 ? (
-                  <p className="text-sm text-brand-graphite/60">Nenhum pacote vendido para esta cliente.</p>
+                  <p className="text-sm text-brand-graphite/70">Nenhum pacote vendido para esta cliente.</p>
                 ) : (
-                  <ul className="grid gap-2 sm:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {packages.map((p) => (
                       <li key={p.id}>
                         <CustomerPackageCard
@@ -593,7 +593,7 @@ function RemoveCustomerModal({
         </p>
 
         {history === null ? (
-          <p className="text-brand-graphite/60">Conferindo o histórico...</p>
+          <p className="text-brand-graphite/70">Conferindo o histórico...</p>
         ) : (
           <>
             {history.upcoming > 0 && !customer.archivedAt ? (
@@ -745,7 +745,7 @@ function CustomerFormModal({
         <div>
           <FieldLabel htmlFor="c-phone">WhatsApp com DDD</FieldLabel>
           <PhoneInput id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          <p className="mt-1.5 text-xs text-brand-graphite/50">
+          <p className="mt-1.5 text-xs text-brand-graphite/70">
             É pelo telefone que os pedidos de agendamento do site são ligados a esta ficha.
           </p>
         </div>
@@ -781,7 +781,7 @@ function CustomerFormModal({
               onChange={(e) => setBirth((b) => ({ ...b, year: e.target.value.replace(/\D/g, "") }))}
             />
           </div>
-          <p className="mt-1.5 text-xs text-brand-graphite/50">Aparece no Início na semana do aniversário. Só peça se a cliente quiser contar.</p>
+          <p className="mt-1.5 text-xs text-brand-graphite/70">Aparece no Início na semana do aniversário. Só peça se a cliente quiser contar.</p>
         </fieldset>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex justify-end gap-3 pt-2">

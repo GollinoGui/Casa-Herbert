@@ -161,18 +161,18 @@ export function NotificationsBell({ className }: { className?: string }) {
           >
             <div className="flex items-center justify-between border-b border-brand-beige px-4 py-3">
               <p className="font-serif text-lg text-brand-forest">Avisos</p>
-              {total ? <span className="text-xs text-brand-graphite/60">{total === 1 ? "1 item" : `${total} itens`}</span> : null}
+              {total ? <span className="text-xs text-brand-graphite/70">{total === 1 ? "1 item" : `${total} itens`}</span> : null}
             </div>
 
             {items === null ? (
-              <p className="px-4 py-6 text-sm text-brand-graphite/60">Carregando…</p>
+              <p className="px-4 py-6 text-sm text-brand-graphite/70">Carregando…</p>
             ) : total === 0 ? (
               <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-sage/20 text-brand-moss">
                   <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <p className="text-sm font-medium">Tudo em dia</p>
-                <p className="text-xs text-brand-graphite/60">Nenhum pedido, conta ou estoque pedindo atenção.</p>
+                <p className="text-xs text-brand-graphite/70">Nenhum pedido, conta ou estoque pedindo atenção.</p>
               </div>
             ) : (
               <ul className="max-h-[min(26rem,calc(100dvh-8rem))] overflow-y-auto p-1.5">
@@ -200,11 +200,11 @@ export function NotificationsBell({ className }: { className?: string }) {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-medium">{n.title}</span>
-                          <span className="block truncate text-xs text-brand-graphite/60">{n.detail}</span>
+                          <span className="block truncate text-xs text-brand-graphite/70">{n.detail}</span>
                         </span>
                         <ChevronRight
                           size={16}
-                          className="shrink-0 text-brand-graphite/40 transition-transform group-hover:translate-x-0.5"
+                          className="shrink-0 text-brand-graphite/70 transition-transform group-hover:translate-x-0.5"
                           aria-hidden="true"
                         />
                       </Link>

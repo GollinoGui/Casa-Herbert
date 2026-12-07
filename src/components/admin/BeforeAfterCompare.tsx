@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MoveHorizontal, X } from "lucide-react";
+import { Select } from "@/components/ui/Field";
 import { formatShortDatePtBR } from "@/lib/utils/date-format";
 import type { CustomerRecord } from "@/types";
 
@@ -46,18 +47,19 @@ export function BeforeAfterCompare({ records, onClose }: { records: CustomerReco
   const select = (id: string, value: string, onChange: (v: string) => void, label: string) => (
     <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-snow/80">
       {label}
-      <select
+      <Select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 rounded-xl border border-snow/20 bg-brand-ink px-3 text-sm text-snow"
+        className="min-h-11 !border-snow/20 !bg-brand-ink !px-3 !py-2 text-sm !text-snow [&>svg]:!text-snow/70 [&>span]:!text-snow"
         id={id}
+        title={label}
       >
         {photos.map((p) => (
           <option key={p.id} value={p.id}>
             {p.label}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 
@@ -98,10 +100,10 @@ export function BeforeAfterCompare({ records, onClose }: { records: CustomerReco
             <MoveHorizontal size={16} />
           </span>
         </span>
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-brand-ink/70 px-2 py-0.5 text-[11px] text-snow">
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-brand-ink/70 px-2 py-0.5 text-xs text-snow">
           Antes · {formatShortDatePtBR(before.date)}
         </span>
-        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-brand-ink/70 px-2 py-0.5 text-[11px] text-snow">
+        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-brand-ink/70 px-2 py-0.5 text-xs text-snow">
           Depois · {formatShortDatePtBR(after.date)}
         </span>
         <input

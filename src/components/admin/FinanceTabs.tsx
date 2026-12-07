@@ -15,7 +15,7 @@ export function FinanceTabs({ current }: { current: (typeof TABS)[number]["value
           href={t.href}
           aria-current={current === t.value ? "page" : undefined}
           className={cn(
-            "rounded-lg px-3 py-2 text-sm font-medium transition",
+            "alvo-cheio rounded-lg px-3 py-2 text-sm font-medium transition",
             current === t.value ? "bg-white text-brand-forest shadow-softer" : "text-brand-graphite/70 hover:text-brand-graphite"
           )}
         >

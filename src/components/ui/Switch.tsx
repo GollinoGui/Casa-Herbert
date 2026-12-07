@@ -22,8 +22,8 @@ export function Switch({ checked, onChange, label, description, disabled }: Swit
       className="flex min-h-12 w-full items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-brand-cream disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className="min-w-0">
-        <span className={cn("block text-sm font-medium", checked ? "text-brand-graphite" : "text-brand-graphite/60")}>{label}</span>
-        {description ? <span className="block text-xs text-brand-graphite/50">{description}</span> : null}
+        <span className={cn("block text-sm font-medium", checked ? "text-brand-graphite" : "text-brand-graphite/70")}>{label}</span>
+        {description ? <span className="block text-xs text-brand-graphite/70">{description}</span> : null}
       </span>
       <span
         aria-hidden="true"

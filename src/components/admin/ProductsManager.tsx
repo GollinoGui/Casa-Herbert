@@ -131,7 +131,7 @@ export function ProductsManager({
           <EmptyState title="Nenhum produto encontrado" hint="Mude a busca ou cadastre um produto." />
         </div>
       ) : (
-        <ul data-filtro={list.group} className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+        <ul data-filtro={list.group} className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
           {list.entries.map(({ item: p, key, state }) => {
             const isLow = p.isActive && p.stockQuantity <= lowLimit(p);
             return (
@@ -143,11 +143,11 @@ export function ProductsManager({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-brand-graphite">{p.name}</p>
-                    <p className="mt-0.5 text-xs text-brand-graphite/60">
+                    <p className="mt-0.5 text-xs text-brand-graphite/70">
                       Venda {formatBRL(p.priceCents)}
                       {p.costCents != null ? ` · custo ${formatBRL(p.costCents)}` : ""}
                     </p>
-                    {p.barcode ? <p className="text-xs tabular-nums text-brand-graphite/50">Código {p.barcode}</p> : null}
+                    {p.barcode ? <p className="text-xs tabular-nums text-brand-graphite/70">Código {p.barcode}</p> : null}
                     {p.showOnSite ? (
                       <span className="mt-1 flex w-fit items-center gap-1 text-xs text-brand-moss">
                         <Globe size={12} aria-hidden="true" /> No site
@@ -158,14 +158,14 @@ export function ProductsManager({
                     <p className={cn("text-2xl font-semibold tabular-nums", isLow ? "text-red-700" : "text-brand-graphite")}>
                       {p.stockQuantity}
                     </p>
-                    <p className={cn("text-xs", isLow ? "font-medium text-red-700" : "text-brand-graphite/50")}>
+                    <p className={cn("text-xs", isLow ? "font-medium text-red-700" : "text-brand-graphite/70")}>
                       {p.stockQuantity === 0 ? "sem estoque" : isLow ? "estoque baixo" : "em estoque"}
                     </p>
                     {p.isActive && forecastLabel(forecast[p.id], p.stockQuantity) ? (
                       <p
                         className={cn(
                           "mt-0.5 text-xs",
-                          (forecast[p.id].daysLeft ?? Infinity) <= FORECAST_ALERT_DAYS ? "font-medium text-amber-800" : "text-brand-graphite/50"
+                          (forecast[p.id].daysLeft ?? Infinity) <= FORECAST_ALERT_DAYS ? "font-medium text-amber-800" : "text-brand-graphite/70"
                         )}
                         title={`Uso médio: ${forecast[p.id].dailyUse.toFixed(2).replace(".", ",")} por dia nos últimos 30 dias`}
                       >
@@ -332,7 +332,7 @@ function ProductFormModal({
                 ))}
             </Select>
             {brands.find((b) => b.id === brandId)?.isConsigned ? (
-              <p className="mt-1 text-xs text-brand-graphite/50">
+              <p className="mt-1 text-xs text-brand-graphite/70">
                 Produto consignado: a venda gera repasse para a marca em Comissões. Não lance em Compras.
               </p>
             ) : null}
@@ -362,10 +362,10 @@ function ProductFormModal({
               onChange={(e) => setMinStock(e.target.value)}
               placeholder="Sem aviso"
             />
-            <p className="mt-1 text-xs text-brand-graphite/50">Com essa quantidade ou menos, o produto aparece em “Estoque baixo” no Início.</p>
+            <p className="mt-1 text-xs text-brand-graphite/70">Com essa quantidade ou menos, o produto aparece em “Estoque baixo” no Início.</p>
           </div>
         </div>
-        <p className="-mt-2 text-xs text-brand-graphite/50">
+        <p className="-mt-2 text-xs text-brand-graphite/70">
           Para entrada de mercadoria use a tela Compras (soma no estoque e registra o gasto). Aqui é para corrigir a contagem.
         </p>
         <label className="flex items-center gap-2 text-sm text-brand-graphite">

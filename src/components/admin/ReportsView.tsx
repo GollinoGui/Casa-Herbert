@@ -61,10 +61,10 @@ function ChartCard({ title, subtitle, children, table }: { title: string; subtit
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg text-brand-forest">{title}</h2>
-          {subtitle ? <p className="text-xs text-brand-graphite/60">{subtitle}</p> : null}
+          {subtitle ? <p className="text-xs text-brand-graphite/70">{subtitle}</p> : null}
         </div>
         {table ? (
-          <button type="button" onClick={() => setShowTable((v) => !v)} className="text-xs font-medium text-brand-moss hover:underline">
+          <button type="button" onClick={() => setShowTable((v) => !v)} className="alvo-toque text-xs font-medium text-brand-moss hover:underline">
             {showTable ? "Ver gráfico" : "Ver tabela"}
           </button>
         ) : null}
@@ -90,7 +90,7 @@ function TooltipBox({ title, rows }: { title: string; rows: { label: string; val
 
 function RankingChart({ rows, unit, valueOf, format, limit }: { rows: CountRow[] | { name: string; value: number }[]; unit: string; valueOf: (r: any) => number; format: (v: number) => string; limit: number }) {
   const data = rows.slice(0, limit).map((r: any) => ({ name: r.name ?? r.method, value: valueOf(r), raw: r }));
-  if (data.length === 0) return <p className="py-10 text-center text-sm text-brand-graphite/50">Nada neste período.</p>;
+  if (data.length === 0) return <p className="py-10 text-center text-sm text-brand-graphite/70">Nada neste período.</p>;
   return (
     <ResponsiveContainer width="100%" height={Math.max(160, data.length * 40 + 20)}>
       <BarChart data={data} layout="vertical" margin={{ top: 0, right: 56, bottom: 0, left: 0 }} barCategoryGap={8}>
@@ -152,7 +152,7 @@ function countLabel(n: number) {
 function HeatmapChart({ heatmap }: { heatmap: number[][] }) {
   const { days, hours, max } = heatmapShape(heatmap);
   const [focus, setFocus] = useState<{ day: number; hour: number } | null>(null);
-  if (!max) return <p className="py-10 text-center text-sm text-brand-graphite/50">Nada neste período.</p>;
+  if (!max) return <p className="py-10 text-center text-sm text-brand-graphite/70">Nada neste período.</p>;
   const busiest = days
     .flatMap((d) => hours.map((h) => ({ day: d, hour: h, value: heatmap[d][h] })))
     .sort((a, b) => b.value - a.value)[0];
@@ -160,7 +160,7 @@ function HeatmapChart({ heatmap }: { heatmap: number[][] }) {
   return (
     <div>
       <p className="mb-3 min-h-[1.25rem] text-sm text-brand-graphite/80" aria-live="polite">
-        {focus ? null : <span className="text-brand-graphite/60">Mais cheio: </span>}
+        {focus ? null : <span className="text-brand-graphite/70">Mais cheio: </span>}
         <span className="font-medium text-brand-graphite">
           {WEEKDAYS[readout.day]}, {readout.hour}h
         </span>{" "}
@@ -172,7 +172,7 @@ function HeatmapChart({ heatmap }: { heatmap: number[][] }) {
             <tr>
               <th className="w-10" />
               {hours.map((h) => (
-                <th key={h} scope="col" className="min-w-[26px] pb-1 text-center text-[10px] font-normal tabular-nums text-brand-graphite/55">
+                <th key={h} scope="col" className="min-w-[26px] pb-1 text-center text-xs font-normal tabular-nums text-brand-graphite/70">
                   {h}h
                 </th>
               ))}
@@ -211,7 +211,7 @@ function HeatmapChart({ heatmap }: { heatmap: number[][] }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 flex items-center gap-2 text-[11px] text-brand-graphite/60">
+      <div className="mt-3 flex items-center gap-2 text-xs text-brand-graphite/70">
         <span>Menos</span>
         <span className="h-3 w-4 rounded-[3px] bg-brand-beige/45" />
         {HEAT_STEPS.map((o) => (
@@ -227,7 +227,7 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | number)[]
   return (
     <div className="max-h-80 overflow-auto">
       <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-brand-graphite/60">
+        <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-brand-graphite/70">
           <tr>
             {head.map((h, i) => (
               <th key={h} className={cn("py-2", i > 0 && "text-right")}>
@@ -418,7 +418,7 @@ export function ReportsView({
       ) : null}
 
       {nothingVisible ? (
-        <p className="rounded-2xl border border-dashed border-brand-beige bg-white px-4 py-10 text-center text-sm text-brand-graphite/60">
+        <p className="rounded-2xl border border-dashed border-brand-beige bg-white px-4 py-10 text-center text-sm text-brand-graphite/70">
           Todos os gráficos estão escondidos. Escolha quais mostrar em{" "}
           <a href="/admin/configuracoes?aba=painel" className="font-medium text-brand-moss underline">
             Configurações › Painel e gráficos

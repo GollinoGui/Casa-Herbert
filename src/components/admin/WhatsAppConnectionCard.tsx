@@ -85,7 +85,7 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="mb-1 font-serif text-xl text-brand-forest">WhatsApp do salão</h2>
-          <p className="text-sm text-brand-graphite/60">
+          <p className="text-sm text-brand-graphite/70">
             {configured
               ? "Com o WhatsApp conectado, o “Enviar” das mensagens do Início manda direto, sem abrir o aplicativo."
               : "O envio direto ainda não foi configurado: o “Enviar” abre o WhatsApp com a mensagem pronta."}
@@ -102,7 +102,7 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
       {configured ? (
         <div className="mt-5 space-y-4" aria-live="polite">
           {!view && loading ? (
-            <p className="flex items-center gap-2 text-sm text-brand-graphite/60">
+            <p className="flex items-center gap-2 text-sm text-brand-graphite/70">
               <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Consultando…
             </p>
           ) : status ? (
@@ -147,7 +147,7 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
                   className="h-[220px] w-[220px] rounded-xl border border-brand-beige bg-snow p-2"
                 />
               ) : (
-                <p className="text-sm text-brand-graphite/60">Gerando o QR…</p>
+                <p className="text-sm text-brand-graphite/70">Gerando o QR…</p>
               )}
               <ol className="list-decimal space-y-1 pl-5 text-sm text-brand-graphite/70">
                 <li>No celular do salão, abra o WhatsApp.</li>
@@ -174,12 +174,12 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
                 {loggingOut ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <LogOut size={15} aria-hidden="true" />}
                 Desconectar este número
               </Button>
-              <p className="text-sm text-brand-graphite/60">Para trocar de número: desconecte e leia o QR novo com o outro celular.</p>
+              <p className="text-sm text-brand-graphite/70">Para trocar de número: desconecte e leia o QR novo com o outro celular.</p>
             </div>
           ) : null}
 
           {view?.status === "UNREACHABLE" ? (
-            <p className="text-sm text-brand-graphite/60">
+            <p className="text-sm text-brand-graphite/70">
               Confira se o servidor do WAHA está ligado e se o endereço e a chave estão certos. Enquanto isso, o “Enviar” mostra a
               opção de abrir o WhatsApp.
             </p>

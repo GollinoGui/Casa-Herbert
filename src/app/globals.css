@@ -800,6 +800,32 @@ html:not([data-barra="sim"]) .barra-atalhos { display: none; }
   }
 }
 
+/* Dedo (celular/tablet): botões com pelo menos 44px de altura, mesmo os compactos
+   (`!py-1.5`). Link de texto ganha área de toque invisível em volta, sem mudar o
+   layout. No mouse o painel continua denso. */
+@media (pointer: coarse) {
+  .painel .btn-primary,
+  .painel .btn-secondary,
+  .painel .btn-gold,
+  .painel .btn-ghost,
+  .painel .alvo-cheio {
+    min-height: 2.75rem;
+  }
+  .painel .alvo-cheio {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .painel .alvo-toque {
+    position: relative;
+  }
+  .painel .alvo-toque::after {
+    content: "";
+    position: absolute;
+    inset: -12px -8px;
+  }
+}
+
 /* "Me leve lá" (GuideSpotlight): o botão que a pessoa deve clicar pisca com um anel no acento. */
 .guia-destaque {
   outline: 3px solid rgb(var(--c-forest));

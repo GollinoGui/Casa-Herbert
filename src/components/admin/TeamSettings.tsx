@@ -43,7 +43,7 @@ function RolePicker({ value, onChange, disabled }: { value: PanelRole; onChange:
           <input type="radio" name="panel-role" className="mt-1 h-4 w-4" checked={value === role} onChange={() => onChange(role)} />
           <span>
             <span className="block text-sm font-medium text-brand-graphite">{ROLE_LABELS[role]}</span>
-            <span className="block text-xs text-brand-graphite/60">{ROLE_HINTS[role]}</span>
+            <span className="block text-xs text-brand-graphite/70">{ROLE_HINTS[role]}</span>
           </span>
         </label>
       ))}
@@ -80,7 +80,7 @@ export function PanelAccessManager({ users, currentUserId }: { users: PanelUser[
           <Plus size={14} /> Novo acesso
         </Button>
       </div>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Cada pessoa entra com o próprio e-mail e senha. A secretária marca e organiza a agenda, mas não vê a situação financeira.
         Mudar o nível ou remover vale na hora, mesmo com o painel aberto.
       </p>
@@ -101,9 +101,9 @@ export function PanelAccessManager({ users, currentUserId }: { users: PanelUser[
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-brand-graphite">
                   {u.name}
-                  {isMe ? <span className="ml-1.5 text-xs font-normal text-brand-graphite/50">(você)</span> : null}
+                  {isMe ? <span className="ml-1.5 text-xs font-normal text-brand-graphite/70">(você)</span> : null}
                 </p>
-                <p className="truncate text-xs text-brand-graphite/60">
+                <p className="truncate text-xs text-brand-graphite/70">
                   {u.email || "sem e-mail"} · {ROLE_LABELS[u.role]}
                 </p>
               </div>
@@ -222,7 +222,7 @@ function NewAccessModal({ open, onClose, onSaved }: { open: boolean; onClose: ()
             minLength={8}
             required
           />
-          <p className="mt-1 text-xs text-brand-graphite/50">Pelo menos 8 caracteres. Passe para a pessoa e troque aqui quando ela pedir.</p>
+          <p className="mt-1 text-xs text-brand-graphite/70">Pelo menos 8 caracteres. Passe para a pessoa e troque aqui quando ela pedir.</p>
         </div>
         <RolePicker value={role} onChange={setRole} />
         <FieldError>{action.error}</FieldError>
@@ -279,13 +279,13 @@ function EditAccessModal({
               if (await action.run(() => updatePanelUserAction(user.id, { name, role }))) onSaved();
             }}
           >
-            <p className="text-sm text-brand-graphite/60">{user.email}</p>
+            <p className="text-sm text-brand-graphite/70">{user.email}</p>
             <div>
               <FieldLabel htmlFor="edit-access-name">Nome</FieldLabel>
               <Input id="edit-access-name" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <RolePicker value={role} onChange={setRole} disabled={isMe} />
-            {isMe ? <p className="text-xs text-brand-graphite/50">O seu próprio nível não muda por aqui.</p> : null}
+            {isMe ? <p className="text-xs text-brand-graphite/70">O seu próprio nível não muda por aqui.</p> : null}
             <FieldError>{action.error}</FieldError>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={onClose} disabled={action.busy}>
@@ -347,7 +347,7 @@ export function ProfessionalsForm({ professionals }: { professionals: Profession
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Profissionais</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Quem atende e vende. Aparecem ao marcar um horário, na venda e nas comissões. Quem saiu é desativado, não apagado: o
         histórico continua com o nome.
       </p>
@@ -391,7 +391,7 @@ function ProfessionalRow({ professional, onSaved }: { professional: Professional
 
   return (
     <li className={cn("rounded-xl border border-brand-beige p-2", !active && "bg-brand-cream/60")}>
-      <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto_auto]">
+      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_auto]">
         <Input aria-label={`Nome (${professional.name})`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         <div className="sm:w-36">
           <Switch label={active ? "Ativo" : "Desativado"} checked={active} onChange={setActive} />

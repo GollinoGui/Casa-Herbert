@@ -10,7 +10,7 @@ const META_COLORS: Record<PanelTheme, string> = { verde: "#1D3A2A", laranja: "#7
  * não abrir verde e piscar para outro na hidratação. Sem escolha salva, segue o
  * sistema (escuro ou verde); o antigo "claro" vira verde.
  */
-export const PANEL_THEME_SCRIPT = `(function(){var d=document.documentElement;try{var t=localStorage.getItem("${STORAGE_KEY}");if(t!=="verde"&&t!=="laranja"&&t!=="escuro"){t=t==="claro"?"verde":window.matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"verde"}d.dataset.tema=t}catch(e){d.dataset.tema="verde"}})();`;
+export const PANEL_THEME_SCRIPT = `(function(){var d=document.documentElement;try{var t=localStorage.getItem("${STORAGE_KEY}");if(t!=="verde"&&t!=="laranja"&&t!=="escuro"){t=t==="claro"?"verde":window.matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"verde"}d.dataset.tema=t}catch(e){d.dataset.tema="verde"}var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",${JSON.stringify(META_COLORS)}[d.dataset.tema])})();`;
 
 function current(): PanelTheme {
   const theme = document.documentElement.dataset.tema as PanelTheme;

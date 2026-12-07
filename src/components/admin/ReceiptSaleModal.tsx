@@ -221,19 +221,19 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
       ) : (
         <div className="space-y-5">
           <div className="rounded-xl border border-brand-beige bg-brand-cream/40 p-4 text-sm">
-            <p className="text-xs uppercase tracking-wide text-brand-graphite/50">Lido do comprovante</p>
+            <p className="text-xs uppercase tracking-wide text-brand-graphite/70">Lido do comprovante</p>
             <p className="mt-1 text-brand-graphite">
               {read.data.payerName ? <strong>{read.data.payerName}</strong> : "Pagador não identificado"}
-              {read.data.bank ? <span className="text-brand-graphite/60"> · {read.data.bank}</span> : null}
-              {read.data.date ? <span className="text-brand-graphite/60"> · {formatShortDatePtBR(read.data.date)}</span> : null}
-              {read.data.time ? <span className="text-brand-graphite/60"> {read.data.time}</span> : null}
+              {read.data.bank ? <span className="text-brand-graphite/70"> · {read.data.bank}</span> : null}
+              {read.data.date ? <span className="text-brand-graphite/70"> · {formatShortDatePtBR(read.data.date)}</span> : null}
+              {read.data.time ? <span className="text-brand-graphite/70"> {read.data.time}</span> : null}
             </p>
             {read.data.transactionId ? (
-              <p className="mt-0.5 truncate text-xs text-brand-graphite/50">ID: {read.data.transactionId}</p>
+              <p className="mt-0.5 truncate text-xs text-brand-graphite/70">ID: {read.data.transactionId}</p>
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <FieldLabel htmlFor="r-amount">Valor</FieldLabel>
               <MoneyInput id="r-amount" value={amountCents} allowEmpty onChange={setAmountCents} />
@@ -274,7 +274,7 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
             ) : null}
             <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} />
             {read.data.payerName && s?.customers.length === 0 ? (
-              <p className="mt-1.5 text-xs text-brand-graphite/60">
+              <p className="mt-1.5 text-xs text-brand-graphite/70">
                 Nenhum cliente cadastrado com o nome “{read.data.payerName}”.
               </p>
             ) : null}
@@ -397,7 +397,7 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
             )}
 
             {target && target.kind === "appointment" ? (
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-brand-graphite/60">
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-brand-graphite/70">
                 <CalendarCheck size={13} /> O atendimento será marcado como concluído.
               </p>
             ) : null}

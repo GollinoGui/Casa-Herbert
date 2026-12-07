@@ -80,7 +80,7 @@ export function HelpCenter() {
               <selected.icon size={26} strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/50">{TASK_MOMENTS[selected.moment]}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">{TASK_MOMENTS[selected.moment]}</p>
               <h2 className="mt-1 font-serif text-2xl leading-tight text-brand-forest sm:text-3xl">{selected.title}</h2>
             </div>
           </div>
@@ -111,24 +111,24 @@ export function HelpCenter() {
           <p className="text-base text-brand-graphite/70">Escolha o que você quer fazer. Mostramos o passo a passo e levamos você até lá.</p>
 
           <label className="flex min-h-12 items-center gap-3 rounded-2xl border border-brand-beige bg-white px-4 focus-within:border-brand-sage">
-            <Search size={18} className="shrink-0 text-brand-graphite/40" aria-hidden="true" />
+            <Search size={18} className="shrink-0 text-brand-graphite/70" aria-hidden="true" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Ex.: agendar, pagar conta, caixa"
               aria-label="Procurar tarefa"
-              className="h-12 min-w-0 flex-1 bg-transparent text-base text-brand-graphite outline-none placeholder:text-brand-graphite/40"
+              className="h-12 min-w-0 flex-1 bg-transparent text-base text-brand-graphite outline-none placeholder:text-brand-graphite/65"
             />
           </label>
 
           {groups.length === 0 ? (
-            <p className="rounded-2xl bg-brand-cream/70 px-4 py-6 text-center text-base text-brand-graphite/60">
+            <p className="rounded-2xl bg-brand-cream/70 px-4 py-6 text-center text-base text-brand-graphite/70">
               Nada com esse nome. Tente outra palavra, como “agenda” ou “venda”.
             </p>
           ) : (
             groups.map(({ moment, items }) => (
               <section key={moment} className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/50">{TASK_MOMENTS[moment]}</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">{TASK_MOMENTS[moment]}</h3>
                 <ul className="space-y-2">
                   {items.map((task) => (
                     <li key={task.id}>
@@ -144,7 +144,7 @@ export function HelpCenter() {
                           <task.icon size={20} strokeWidth={1.75} aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1 text-base font-medium text-brand-graphite">{task.title}</span>
-                        <ChevronRight size={18} className="shrink-0 text-brand-graphite/40 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                        <ChevronRight size={18} className="shrink-0 text-brand-graphite/70 transition group-hover:translate-x-0.5" aria-hidden="true" />
                       </button>
                     </li>
                   ))}

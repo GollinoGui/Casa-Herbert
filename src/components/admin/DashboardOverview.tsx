@@ -173,7 +173,7 @@ export function DashboardOverview({
             {i === 0 ? (
               <BotanicalBranch className="pointer-events-none absolute -right-4 -top-3 h-28 w-24 rotate-12 text-brand-onPine/10" />
             ) : null}
-            <p className={cn("relative flex items-center gap-1.5 text-xs font-medium", i === 0 ? "text-brand-onPine/70" : "text-brand-graphite/60")}>
+            <p className={cn("relative flex items-center gap-1.5 text-xs font-medium", i === 0 ? "text-brand-onPine/70" : "text-brand-graphite/70")}>
               {c.alert ? <AlertCircle size={13} className="text-red-700" /> : null}
               {c.label}
             </p>
@@ -189,7 +189,7 @@ export function DashboardOverview({
               className={cn(
                 "relative mt-1 flex items-center gap-1 text-xs",
                 c.hint.includes("R$") && "valor-sensivel",
-                c.alert ? "font-medium text-red-700" : i === 0 ? "text-brand-onPine/60" : "text-brand-graphite/50"
+                c.alert ? "font-medium text-red-700" : i === 0 ? "text-brand-onPine/75" : "text-brand-graphite/70"
               )}
             >
               {c.hint}
@@ -285,7 +285,7 @@ export function DashboardOverview({
             {greeting}
             <span className="text-brand-moss">.</span>
           </h1>
-          <p className="mt-1 text-sm text-brand-graphite/60">
+          <p className="mt-1 text-sm text-brand-graphite/70">
             {stats.todayCount === 0
               ? "Nenhum atendimento marcado para hoje."
               : `${stats.todayCount} atendimento(s) hoje${stats.pendingCount ? ` · ${stats.pendingCount} aguardando confirmação` : ""}.`}
@@ -294,7 +294,7 @@ export function DashboardOverview({
         {isAdmin ? (
           <Link
             href="/admin/configuracoes?aba=painel"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-brand-moss transition hover:bg-brand-sage/15"
+            className="alvo-cheio inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-brand-moss transition hover:bg-brand-sage/15"
           >
             <Settings2 size={15} aria-hidden="true" /> Escolher o que aparece aqui
           </Link>
@@ -445,11 +445,11 @@ function RemindersCard({ items, direct }: { items: ReminderQueueItem[]; direct: 
       title="Mensagens para enviar"
       count={pending}
       footer={
-        <p className="text-xs text-brand-graphite/60">
+        <p className="text-xs text-brand-graphite/70">
           {direct
             ? "Enviar manda direto pelo WhatsApp do salão. "
             : "Abrir o WhatsApp marca como aberto. Confira se a mensagem foi enviada. "}
-          <Link href="/admin/configuracoes?aba=site" className="font-medium text-brand-moss underline-offset-2 hover:underline">
+          <Link href="/admin/configuracoes?aba=site" className="alvo-toque font-medium text-brand-moss underline-offset-2 hover:underline">
             Quando cada uma aparece
           </Link>
         </p>
@@ -469,7 +469,7 @@ function RemindersCard({ items, direct }: { items: ReminderQueueItem[]; direct: 
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-brand-graphite">{a.customer.fullName}</p>
-                    <p className="truncate text-xs text-brand-graphite/60">
+                    <p className="truncate text-xs text-brand-graphite/70">
                       <span className="font-medium text-brand-moss">{shortTimingLabel(item.rule.timing)}</span> ·{" "}
                       {formatChipDatePtBR(a.date)} {a.startTime} · {serviceWithSession(a)}
                     </p>
@@ -553,7 +553,7 @@ function BirthdaysCard({ birthdays, template, today }: { birthdays: UpcomingBirt
             <li key={customer.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-beige bg-white px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-brand-graphite">{customer.fullName}</p>
-                <p className={cn("text-xs", daysAway === 0 ? "font-semibold text-brand-forest" : "text-brand-graphite/60")}>
+                <p className={cn("text-xs", daysAway === 0 ? "font-semibold text-brand-forest" : "text-brand-graphite/70")}>
                   {date === today ? "Hoje" : daysAway === 1 ? "Amanhã" : formatChipDatePtBR(date)}
                 </p>
               </div>
@@ -582,7 +582,7 @@ function LapsedCard({
       count={lapsed.total}
       footer={
         lapsed.total > lapsed.list.length ? (
-          <p className="text-xs text-brand-graphite/60">
+          <p className="text-xs text-brand-graphite/70">
             Mostrando {lapsed.list.length} de {lapsed.total}, os que vieram por último primeiro.
           </p>
         ) : null
@@ -596,7 +596,7 @@ function LapsedCard({
             <li key={customer.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-beige bg-white px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-brand-graphite">{customer.fullName}</p>
-                <p className="text-xs text-brand-graphite/60">Última visita há {daysSince} dias</p>
+                <p className="text-xs text-brand-graphite/70">Última visita há {daysSince} dias</p>
               </div>
               <WhatsAppButton customer={customer} template={template} label="Convidar" />
             </li>
@@ -615,7 +615,7 @@ function ReturnsCard({ returns, template }: { returns: { total: number; list: Re
       count={returns.total}
       footer={
         returns.total > returns.list.length ? (
-          <p className="text-xs text-brand-graphite/60">
+          <p className="text-xs text-brand-graphite/70">
             Mostrando {returns.list.length} de {returns.total}, os mais atrasados primeiro.
           </p>
         ) : null
@@ -629,7 +629,7 @@ function ReturnsCard({ returns, template }: { returns: { total: number; list: Re
             <li key={customer.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-beige bg-white px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-brand-graphite">{customer.fullName}</p>
-                <p className={cn("truncate text-xs", daysUntil < 0 ? "font-medium text-amber-800" : "text-brand-graphite/60")}>
+                <p className={cn("truncate text-xs", daysUntil < 0 ? "font-medium text-amber-800" : "text-brand-graphite/70")}>
                   {serviceName} ·{" "}
                   {daysUntil === 0 ? "hoje" : daysUntil > 0 ? `em ${daysUntil} dia(s)` : `passou há ${-daysUntil} dia(s)`}
                 </p>
@@ -688,7 +688,7 @@ function GoalCard({ goal, monthInCents }: { goal: { goalCents: number; scheduled
         <div className="absolute inset-y-0 left-0 rounded-full bg-brand-sage/50" style={{ width: `${pct(forecast)}%` }} />
         <div className="absolute inset-y-0 left-0 rounded-full bg-brand-forest transition-[width] duration-700" style={{ width: `${pct(monthInCents)}%` }} />
       </div>
-      <p className="valor-sensivel mt-2 text-xs text-brand-graphite/60">
+      <p className="valor-sensivel mt-2 text-xs text-brand-graphite/70">
         {reached
           ? "Meta alcançada neste mês."
           : `Com o que está marcado até o fim do mês, a previsão é ${formatBRL(forecast)} (${pct(forecast)}%). Faltam ${formatBRL(goal.goalCents - monthInCents)}.`}
@@ -749,7 +749,7 @@ function AppointmentRow({
       >
         <div className="min-w-0">
           <p className="truncate font-medium text-brand-graphite">{appointment.customer.fullName}</p>
-          <p className="truncate text-xs text-brand-graphite/60">
+          <p className="truncate text-xs text-brand-graphite/70">
             {serviceWithSession(appointment)} · {showDate ? `${formatShortDatePtBR(appointment.date)} · ` : ""}
             {appointment.startTime}
           </p>

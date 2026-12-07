@@ -36,7 +36,7 @@ export function SpecialHoursManager({ items }: { items: SpecialHours[] }) {
 
       <div className="space-y-3">
         {items.length === 0 ? (
-          <p className="text-sm text-brand-graphite/60">Nenhum horário especial cadastrado.</p>
+          <p className="text-sm text-brand-graphite/70">Nenhum horário especial cadastrado.</p>
         ) : (
           items.map((item) => (
             <div key={item.id} className="flex items-start justify-between gap-4 rounded-2xl border border-brand-beige bg-white p-4">
@@ -44,10 +44,10 @@ export function SpecialHoursManager({ items }: { items: SpecialHours[] }) {
                 <p className="font-medium text-brand-graphite">
                   {formatShortDatePtBR(item.date)} · {formatWeekdayPtBR(item.date)}
                 </p>
-                <p className="text-sm text-brand-graphite/60">
+                <p className="text-sm text-brand-graphite/70">
                   {item.isClosed ? "Fechado" : item.ranges.map((r) => `${r.startTime}–${r.endTime}`).join(", ")}
                 </p>
-                {item.reason ? <p className="mt-1 text-xs text-brand-graphite/50">{item.reason}</p> : null}
+                {item.reason ? <p className="mt-1 text-xs text-brand-graphite/70">{item.reason}</p> : null}
               </div>
               <div className="-mr-1 -mt-1 flex shrink-0 gap-1">
                 <button
@@ -61,7 +61,7 @@ export function SpecialHoursManager({ items }: { items: SpecialHours[] }) {
                 </button>
                 <button
                   onClick={() => handleDelete(item.id)}
-                  className="rounded-lg p-2 text-brand-graphite/50 hover:bg-red-50 hover:text-red-600"
+                  className="rounded-lg p-2 text-brand-graphite/70 hover:bg-red-50 hover:text-red-600"
                   aria-label="Remover"
                 >
                   <Trash2 size={16} />
@@ -169,7 +169,7 @@ function SpecialHoursFormModal({
                   onChange={(e) => updateRange(index, "startTime", e.target.value)}
                   className="min-w-0 flex-1"
                 />
-                <span className="shrink-0 text-brand-graphite/50">até</span>
+                <span className="shrink-0 text-brand-graphite/70">até</span>
                 <Input
                   type="time"
                   value={range.endTime}
@@ -179,7 +179,7 @@ function SpecialHoursFormModal({
                 <button
                   type="button"
                   onClick={() => removeRange(index)}
-                  className="shrink-0 rounded-lg p-2.5 text-brand-graphite/40 hover:bg-red-50 hover:text-red-600"
+                  className="shrink-0 rounded-lg p-2.5 text-brand-graphite/70 hover:bg-red-50 hover:text-red-600"
                   aria-label="Remover intervalo"
                 >
                   <X size={16} />

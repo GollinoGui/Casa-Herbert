@@ -82,7 +82,7 @@ export function CustomerTimeline({
                   {a.service.name}
                   {a.customerPackageId ? <Layers size={13} className="shrink-0 text-brand-moss" aria-label="Sessão de pacote" /> : null}
                 </p>
-                <p className="truncate text-xs text-brand-graphite/60">
+                <p className="truncate text-xs text-brand-graphite/70">
                   {formatShortDatePtBR(a.date)} · {a.startTime}
                   {saleExtras(saleByAppointment.get(a.id), a.service.name)}
                 </p>
@@ -110,7 +110,7 @@ export function CustomerTimeline({
                 <p className="truncate text-brand-graphite">
                   {s.items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}
                 </p>
-                <p className="text-xs text-brand-graphite/60">{formatShortDatePtBR(s.saleDate)}</p>
+                <p className="text-xs text-brand-graphite/70">{formatShortDatePtBR(s.saleDate)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <SaleStatusBadge status={s.status} partial={s.paidCents > 0} />
@@ -165,7 +165,7 @@ export function CustomerTimeline({
               }}
               aria-pressed={filter === f.value}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                "alvo-cheio rounded-full border px-2.5 py-1 text-xs font-medium transition",
                 filter === f.value ? "border-brand-forest bg-brand-forest text-brand-ink" : "border-brand-beige text-brand-graphite/70 hover:border-brand-sage"
               )}
             >
@@ -176,12 +176,12 @@ export function CustomerTimeline({
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-sm text-brand-graphite/60">Nada registrado ainda.</p>
+        <p className="text-sm text-brand-graphite/70">Nada registrado ainda.</p>
       ) : (
         <div className="space-y-5">
           {groups.map(([month, list]) => (
             <section key={month}>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/50">{monthLabel(`${month}-01`)}</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">{monthLabel(`${month}-01`)}</p>
               <ol className="relative space-y-2 border-l border-brand-beige pl-5">
                 {list.map((item) => {
                   const Icon = ICON[item.kind];
@@ -211,7 +211,7 @@ export function CustomerTimeline({
             </section>
           ))}
           {visible.length > limit ? (
-            <button type="button" onClick={() => setLimit((n) => n + PAGE)} className="text-sm font-medium text-brand-moss hover:underline">
+            <button type="button" onClick={() => setLimit((n) => n + PAGE)} className="alvo-toque text-sm font-medium text-brand-moss hover:underline">
               Mostrar mais ({visible.length - limit})
             </button>
           ) : null}

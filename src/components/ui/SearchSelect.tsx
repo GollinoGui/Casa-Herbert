@@ -110,7 +110,7 @@ export function SearchSelect({
 
   return (
     <div ref={rootRef} className={cn("relative", className)}>
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
       <input
         ref={inputRef}
         id={id}
@@ -136,12 +136,12 @@ export function SearchSelect({
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="w-full cursor-pointer rounded-xl border border-brand-beige bg-white py-3 pl-9 pr-9 text-base text-brand-graphite outline-none transition placeholder:text-brand-graphite/40 focus:cursor-text focus:border-brand-moss focus:ring-2 focus:ring-brand-sage/30 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+        className="w-full cursor-pointer rounded-xl border border-brand-graphite/55 bg-white py-3 pl-9 pr-9 text-base text-brand-graphite outline-none transition placeholder:text-brand-graphite/65 focus:cursor-text focus:border-brand-moss focus:ring-2 focus:ring-brand-sage/30 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
       />
       <ChevronDown
         size={16}
         className={cn(
-          "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-graphite/40 transition-transform",
+          "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-graphite/70 transition-transform",
           open && "rotate-180"
         )}
       />
@@ -152,7 +152,7 @@ export function SearchSelect({
           className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto overscroll-contain rounded-xl border border-brand-beige bg-white py-1 shadow-lg"
         >
           {matches.length === 0 ? (
-            <li className="px-4 py-2.5 text-sm text-brand-graphite/50">{emptyText}</li>
+            <li className="px-4 py-2.5 text-sm text-brand-graphite/70">{emptyText}</li>
           ) : (
             matches.map((o, i) => (
               <li
@@ -172,7 +172,7 @@ export function SearchSelect({
                 )}
               >
                 <span className="min-w-0 truncate text-brand-graphite">{o.label}</span>
-                {o.hint ? <span className="shrink-0 text-xs tabular-nums text-brand-graphite/60">{o.hint}</span> : null}
+                {o.hint ? <span className="shrink-0 text-xs tabular-nums text-brand-graphite/70">{o.hint}</span> : null}
               </li>
             ))
           )}

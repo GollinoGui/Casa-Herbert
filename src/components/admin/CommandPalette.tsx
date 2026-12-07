@@ -192,7 +192,7 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="flex items-center gap-3 border-b border-brand-beige px-4">
-              <Search size={18} className="shrink-0 text-brand-graphite/40" aria-hidden="true" />
+              <Search size={18} className="shrink-0 text-brand-graphite/70" aria-hidden="true" />
               <input
                 ref={inputRef}
                 value={query}
@@ -204,13 +204,13 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
                 aria-expanded="true"
                 aria-controls="busca-resultados"
                 aria-activedescendant={rows[active] ? `busca-${rows[active].key}` : undefined}
-                className="h-14 min-w-0 flex-1 bg-transparent text-base text-brand-graphite outline-none placeholder:text-brand-graphite/40"
+                className="h-14 min-w-0 flex-1 bg-transparent text-base text-brand-graphite outline-none placeholder:text-brand-graphite/65"
               />
-              <kbd className="hidden rounded-md border border-brand-beige px-1.5 py-0.5 text-[11px] text-brand-graphite/50 sm:block">Esc</kbd>
+              <kbd className="hidden rounded-md border border-brand-beige px-1.5 py-0.5 text-xs text-brand-graphite/70 sm:block">Esc</kbd>
             </div>
             <ul id="busca-resultados" ref={listRef} role="listbox" className="max-h-[55vh] overflow-y-auto overscroll-contain p-2">
               {rows.length === 0 ? (
-                <li className="px-3 py-6 text-center text-sm text-brand-graphite/50">{loading ? "Buscando..." : "Nada encontrado."}</li>
+                <li className="px-3 py-6 text-center text-sm text-brand-graphite/70">{loading ? "Buscando..." : "Nada encontrado."}</li>
               ) : (
                 rows.map((row, i) => {
                   const header = row.group !== lastGroup ? row.group : null;
@@ -219,7 +219,7 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
                   return (
                     <li key={row.key}>
                       {header ? (
-                        <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/50">{header}</p>
+                        <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">{header}</p>
                       ) : null}
                       <button
                         type="button"
@@ -236,15 +236,15 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
                       >
                         <Icon size={16} strokeWidth={1.75} className="shrink-0 text-brand-moss" aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate font-medium">{row.title}</span>
-                        {row.detail ? <span className="hidden shrink-0 truncate text-xs text-brand-graphite/50 sm:block">{row.detail}</span> : null}
-                        {i === active ? <CornerDownLeft size={14} className="shrink-0 text-brand-graphite/40" aria-hidden="true" /> : null}
+                        {row.detail ? <span className="hidden shrink-0 truncate text-xs text-brand-graphite/70 sm:block">{row.detail}</span> : null}
+                        {i === active ? <CornerDownLeft size={14} className="shrink-0 text-brand-graphite/70" aria-hidden="true" /> : null}
                       </button>
                     </li>
                   );
                 })
               )}
             </ul>
-            <p className="hidden border-t border-brand-beige px-4 py-2 text-[11px] text-brand-graphite/50 sm:block">
+            <p className="hidden border-t border-brand-beige px-4 py-2 text-xs text-brand-graphite/70 sm:block">
               ↑ ↓ para escolher · Enter para abrir · Ctrl+K abre de qualquer tela
             </p>
           </motion.div>

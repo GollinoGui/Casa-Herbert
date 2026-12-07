@@ -76,7 +76,7 @@ export function CashClosingPanel({
         </p>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <CurrentSummary preview={preview} current={current} />
           <Movements current={current} />
@@ -144,7 +144,7 @@ function StatusBar({
           </span>
           <div>
             <p className="font-serif text-xl text-brand-forest">{preview.isOpen ? "Caixa aberto" : "Caixa fechado"}</p>
-            <p className="text-sm text-brand-graphite/60">
+            <p className="text-sm text-brand-graphite/70">
               {preview.isOpen
                 ? `Aberto ${when(preview.openedAt!)}${automatic ? ", sozinho, na primeira venda" : ""}`
                 : preview.previousAt
@@ -238,7 +238,7 @@ function MethodRows({ totals, entries }: { totals: MethodTotal[]; entries?: Draw
                   <li key={e.id} className="flex items-start justify-between gap-3 py-1.5">
                     <div className="min-w-0">
                       <p className="text-brand-graphite">{e.description}</p>
-                      <p className="text-[11px] text-brand-graphite/60">
+                      <p className="text-xs text-brand-graphite/70">
                         {entryTime(e.createdAt)} · {CASH_CATEGORY_LABELS[e.category] ?? e.category}
                         {e.customerName && !e.description.includes(e.customerName) ? ` · ${e.customerName}` : ""}
                       </p>
@@ -267,7 +267,7 @@ function CurrentSummary({ preview, current }: { preview: CashDrawerPreview; curr
     <Card className="p-5 sm:p-6">
       <h2 className="mb-4 font-serif text-xl text-brand-forest">{title}</h2>
       {current.totals.length === 0 ? (
-        <p className="text-sm text-brand-graphite/60">Nada lançado ainda.</p>
+        <p className="text-sm text-brand-graphite/70">Nada lançado ainda.</p>
       ) : (
         <div className="space-y-2 text-sm">
           <MethodRows totals={current.totals} entries={current.entries} />
@@ -283,7 +283,7 @@ function CurrentSummary({ preview, current }: { preview: CashDrawerPreview; curr
           <span className="font-medium text-brand-graphite">Dinheiro que deve ter na gaveta</span>
           <span className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(preview.expectedCents)}</span>
         </div>
-        <p className="valor-sensivel mt-1 text-xs text-brand-graphite/60">
+        <p className="valor-sensivel mt-1 text-xs text-brand-graphite/70">
           {preview.openingCents ? `${formatBRL(preview.openingCents)} que já tinha + ` : ""}
           {formatBRL(preview.cashInCents)} que entrou − {formatBRL(preview.cashOutCents)}{" "}
           que saiu em dinheiro. Pix e cartão não passam pela gaveta.
@@ -306,7 +306,7 @@ function Movements({ current }: { current: CurrentCashSession }) {
             <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="truncate text-brand-graphite">{e.description}</p>
-                <p className="text-xs text-brand-graphite/60">
+                <p className="text-xs text-brand-graphite/70">
                   {TIME.format(new Date(e.createdAt))} · {CASH_CATEGORY_LABELS[e.category] ?? e.category}
                   {e.paymentMethod ? ` · ${fin.methodLabel(e.paymentMethod)}` : ""}
                 </p>
@@ -341,7 +341,7 @@ function History({ past }: { past: PastCashSession[] }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-medium text-brand-graphite">
                     {formatChipDatePtBR(closing.closingDate)}
-                    <span className="font-normal text-brand-graphite/60">
+                    <span className="font-normal text-brand-graphite/70">
                       {" "}
                       · {opening ? `aberto ${when(opening.createdAt)}${opening.automatic ? " (na primeira venda)" : ""}, ` : ""}fechado às {TIME.format(new Date(closing.createdAt))}
                     </span>
@@ -353,7 +353,7 @@ function History({ past }: { past: PastCashSession[] }) {
                     <MethodRows totals={totals} entries={entries} />
                   </div>
                 ) : null}
-                <p className="valor-sensivel mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-graphite/60">
+                <p className="valor-sensivel mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-graphite/70">
                   <span>Gaveta: {formatBRL(closing.countedCents)}</span>
                   {closing.withdrawnCents ? <span>· {formatBRL(closing.withdrawnCents)} para o banco</span> : null}
                   {diff ? (
@@ -363,13 +363,13 @@ function History({ past }: { past: PastCashSession[] }) {
                     </span>
                   ) : null}
                 </p>
-                {closing.notes ? <p className="mt-1 text-xs italic text-brand-graphite/60">{closing.notes}</p> : null}
+                {closing.notes ? <p className="mt-1 text-xs italic text-brand-graphite/70">{closing.notes}</p> : null}
               </li>
             );
           })}
         </ul>
       )}
-      {unposted ? <p className="mt-3 text-xs text-brand-graphite/50">* diferença que não foi lançada no saldo.</p> : null}
+      {unposted ? <p className="mt-3 text-xs text-brand-graphite/70">* diferença que não foi lançada no saldo.</p> : null}
     </Card>
   );
 }
@@ -435,13 +435,13 @@ function CloseModal({
 
   return (
     <Modal open={open} onClose={onClose} title="Fechar o caixa">
-      <p className="mb-4 text-sm text-brand-graphite/60">Confira o resumo. Depois de fechado, o que for lançado entra no próximo caixa.</p>
+      <p className="mb-4 text-sm text-brand-graphite/70">Confira o resumo. Depois de fechado, o que for lançado entra no próximo caixa.</p>
 
       <div className="space-y-2 rounded-xl bg-brand-cream/50 p-4 text-sm">
         {current.totals.length ? (
           <MethodRows totals={current.totals} entries={current.entries} />
         ) : (
-          <p className="text-brand-graphite/60">Nada lançado.</p>
+          <p className="text-brand-graphite/70">Nada lançado.</p>
         )}
         <div className="flex justify-between gap-3 border-t border-brand-beige pt-2">
           <span className="font-medium text-brand-graphite">Total recebido</span>
@@ -462,7 +462,7 @@ function CloseModal({
         />
         <span>
           Contei a gaveta e não bateu
-          <span className="block text-xs text-brand-graphite/50">Só marque se conferiu e o valor é outro.</span>
+          <span className="block text-xs text-brand-graphite/70">Só marque se conferiu e o valor é outro.</span>
         </span>
       </label>
 
@@ -486,7 +486,7 @@ function CloseModal({
                 />
                 <span>
                   Corrigir o saldo com essa diferença
-                  <span className="block text-xs text-brand-graphite/50">
+                  <span className="block text-xs text-brand-graphite/70">
                     Desmarque se ainda vai procurar o motivo (um recebimento esquecido, por exemplo).
                   </span>
                 </span>
@@ -499,7 +499,7 @@ function CloseModal({
       <div className="mt-4">
         <FieldLabel htmlFor="cc-withdrawn">Tirou dinheiro da gaveta para o banco? (opcional)</FieldLabel>
         <MoneyInput id="cc-withdrawn" value={withdrawnCents} allowEmpty onChange={setWithdrawnCents} />
-        <p className="mt-1 text-xs text-brand-graphite/50">Não muda o saldo, só o troco que fica para amanhã.</p>
+        <p className="mt-1 text-xs text-brand-graphite/70">Não muda o saldo, só o troco que fica para amanhã.</p>
       </div>
 
       <div className="mt-4">

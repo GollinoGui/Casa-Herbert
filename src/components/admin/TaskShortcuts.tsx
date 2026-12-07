@@ -65,7 +65,7 @@ export function TaskShortcuts({ cashOpen }: { cashOpen: boolean | null }) {
             </span>
             <span className="text-base font-semibold leading-tight">
               Como faço?
-              <span className="mt-0.5 block text-xs font-normal text-brand-graphite/60">Passo a passo de tudo</span>
+              <span className="mt-0.5 block text-xs font-normal text-brand-graphite/70">Passo a passo de tudo</span>
             </span>
           </button>
         </li>

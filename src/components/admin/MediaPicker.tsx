@@ -125,7 +125,7 @@ export function MediaPickerModal({ open, onClose, onSelect, selectedId, title = 
     <Modal open={open} onClose={onClose} title={title} widthClassName="max-w-3xl">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-brand-graphite/60">Toque numa foto da biblioteca ou envie uma nova.</p>
+          <p className="text-sm text-brand-graphite/70">Toque numa foto da biblioteca ou envie uma nova.</p>
           <UploadButton
             label="Enviar nova foto"
             onUploaded={(created) => {
@@ -135,9 +135,9 @@ export function MediaPickerModal({ open, onClose, onSelect, selectedId, title = 
         </div>
 
         {media === null ? (
-          <p className="py-10 text-center text-sm text-brand-graphite/50">Carregando fotos…</p>
+          <p className="py-10 text-center text-sm text-brand-graphite/70">Carregando fotos…</p>
         ) : media.length === 0 ? (
-          <p className="py-10 text-center text-sm text-brand-graphite/50">Nenhuma foto na biblioteca ainda.</p>
+          <p className="py-10 text-center text-sm text-brand-graphite/70">Nenhuma foto na biblioteca ainda.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {media.map((m) => (
@@ -243,7 +243,7 @@ export function ImageField({
         {imageUrl && onPositionChange ? (
           <Select
             aria-label="Recorte da foto"
-            className="!w-auto !py-1.5 text-xs sm:!text-xs"
+            className="!w-auto gap-1.5 !px-3 !py-1.5 text-xs sm:!text-xs"
             value={position ?? "center"}
             onChange={(e) => onPositionChange(e.target.value as ImagePosition)}
             disabled={disabled}

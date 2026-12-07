@@ -89,7 +89,7 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
           />
           {note ? <p className="text-sm text-brand-moss">{note}</p> : null}
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <FieldLabel htmlFor="rp-amount">Valor</FieldLabel>
               <MoneyInput id="rp-amount" value={amount} allowEmpty onChange={setAmount} />
@@ -112,7 +112,7 @@ export function ReceivePaymentModal({ sale, onClose, onCompleted }: ReceivePayme
           <InstallmentsSelect id="rp-installments" method={method} installments={installments} onChange={setInstallments} />
           {amount ? <CardFeeNotice method={method} installments={installments} amountCents={amount} /> : null}
           {amount != null && amount < remaining && amount > 0 ? (
-            <p className="text-xs text-brand-graphite/60">Pagamento parcial: continuam em aberto {formatBRL(remaining - amount)}.</p>
+            <p className="text-xs text-brand-graphite/70">Pagamento parcial: continuam em aberto {formatBRL(remaining - amount)}.</p>
           ) : null}
 
           {error ? <p className="text-sm text-red-600">{error}</p> : null}

@@ -84,18 +84,18 @@ export function PurchasesManager({ purchases, products, defaults }: PurchasesMan
                       <PayableStatusBadge status={p.payable.status} overdue={p.payable.status === "open" && p.payable.dueDate < today} />
                     ) : null}
                   </div>
-                  <p className="text-xs text-brand-graphite/60">
+                  <p className="text-xs text-brand-graphite/70">
                     {formatShortDatePtBR(p.purchaseDate)}
                     {p.payable?.status === "open" ? ` · vence ${formatShortDatePtBR(p.payable.dueDate)}` : ""}
                   </p>
                   <ul className="mt-1.5 space-y-0.5 text-brand-graphite/80">
                     {p.items.map((i, idx) => (
                       <li key={idx}>
-                        {i.quantity}× {i.description} <span className="text-brand-graphite/50">({formatBRL(i.unitCostCents)} cada)</span>
+                        {i.quantity}× {i.description} <span className="text-brand-graphite/70">({formatBRL(i.unitCostCents)} cada)</span>
                       </li>
                     ))}
                   </ul>
-                  {p.notes ? <p className="mt-1 text-xs text-brand-graphite/50">{p.notes}</p> : null}
+                  {p.notes ? <p className="mt-1 text-xs text-brand-graphite/70">{p.notes}</p> : null}
                 </div>
                 <p className="text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(p.totalCents)}</p>
               </div>
@@ -209,7 +209,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
   return (
     <Modal open={open} onClose={onClose} title="Nova compra" widthClassName="max-w-2xl">
       <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="pu-supplier">Fornecedor</FieldLabel>
             <Input id="pu-supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Ex.: Distribuidora" />
@@ -243,7 +243,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
                     <button
                       type="button"
                       onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                      className="-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/50 hover:text-red-600"
+                      className="-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/70 hover:text-red-600"
                       aria-label="Remover item"
                     >
                       <Trash2 size={16} />
@@ -273,7 +273,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
                     <div className="w-36">
                       <MoneyInput className="!py-2" aria-label="Custo unitário" value={line.unitCostCents} onChange={(v) => updateLine(line.key, { unitCostCents: v ?? 0 })} />
                     </div>
-                    <span className="text-xs text-brand-graphite/50">custo cada</span>
+                    <span className="text-xs text-brand-graphite/70">custo cada</span>
                     <span className="ml-auto text-sm font-semibold tabular-nums">{formatBRL(line.quantity * line.unitCostCents)}</span>
                   </div>
                 </li>
@@ -311,7 +311,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
               </Button>
             </div>
           )}
-          <p className="mt-2 text-xs text-brand-graphite/50">Produtos cadastrados entram no estoque na hora. Itens sem cadastro só viram despesa.</p>
+          <p className="mt-2 text-xs text-brand-graphite/70">Produtos cadastrados entram no estoque na hora. Itens sem cadastro só viram despesa.</p>
         </div>
 
         <div className="flex items-baseline justify-between rounded-xl bg-brand-cream/60 p-4">
@@ -351,7 +351,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
             <div>
               <FieldLabel htmlFor="pu-due">Vencimento</FieldLabel>
               <Input id="pu-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-              <p className="mt-1 text-xs text-brand-graphite/50">A compra vai para Contas a pagar.</p>
+              <p className="mt-1 text-xs text-brand-graphite/70">A compra vai para Contas a pagar.</p>
             </div>
           )}
         </fieldset>
@@ -411,7 +411,7 @@ function QuickProductForm({
       <p className="text-sm text-brand-graphite">
         O código <strong>{barcode}</strong> não está cadastrado. Cadastre o produto agora:
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do produto" autoFocus />
         <MoneyInput value={price} allowEmpty onChange={setPrice} placeholder="Preço de venda" />
       </div>

@@ -87,7 +87,7 @@ export function PackagesManager({
               aria-selected={tab === value}
               onClick={() => setTab(value)}
               className={cn(
-                "rounded-lg px-3 py-2 text-sm font-medium transition",
+                "alvo-cheio rounded-lg px-3 py-2 text-sm font-medium transition",
                 tab === value ? "bg-white text-brand-forest shadow-softer" : "text-brand-graphite/70 hover:text-brand-graphite"
               )}
             >
@@ -115,16 +115,16 @@ export function PackagesManager({
 
       {tab === "clientes" ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Card className="p-5">
-              <p className="text-xs font-medium text-brand-graphite/60">Sessões a cumprir</p>
+              <p className="text-xs font-medium text-brand-graphite/70">Sessões a cumprir</p>
               <p className="mt-2 text-2xl font-semibold tabular-nums text-brand-forest">{pendingSessions}</p>
-              <p className="text-xs text-brand-graphite/50">nos pacotes em andamento</p>
+              <p className="text-xs text-brand-graphite/70">nos pacotes em andamento</p>
             </Card>
             <Card className="p-5">
-              <p className="text-xs font-medium text-brand-graphite/60">Valor já recebido por sessões a fazer</p>
+              <p className="text-xs font-medium text-brand-graphite/70">Valor já recebido por sessões a fazer</p>
               <p className="valor-sensivel mt-2 text-2xl font-semibold tabular-nums text-brand-graphite">{formatBRL(pendingValue)}</p>
-              <p className="text-xs text-brand-graphite/50">pelo valor de cada sessão fixado na venda</p>
+              <p className="text-xs text-brand-graphite/70">pelo valor de cada sessão fixado na venda</p>
             </Card>
           </div>
 
@@ -136,7 +136,7 @@ export function PackagesManager({
                 onClick={() => setStatus(s)}
                 aria-pressed={status === s}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  "alvo-cheio rounded-full border px-3 py-1.5 text-xs font-medium transition",
                   status === s ? "border-brand-forest bg-brand-forest text-brand-ink" : "border-brand-beige text-brand-graphite/70 hover:border-brand-sage"
                 )}
               >
@@ -154,7 +154,7 @@ export function PackagesManager({
               />
             </Card>
           ) : (
-            <ul data-cascata className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <ul data-cascata className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {visible.map((p) => (
                 <li key={p.id}>
                   <CustomerPackageCard
@@ -181,7 +181,7 @@ export function PackagesManager({
                     <p className={cn("font-medium text-brand-graphite", !p.isActive && "opacity-60")}>
                       {p.name} {!p.isActive ? <span className="text-xs font-normal">(desativado)</span> : null}
                     </p>
-                    <p className="text-xs text-brand-graphite/60">
+                    <p className="text-xs text-brand-graphite/70">
                       {p.serviceName} · {p.sessions} sessões · {formatBRL(p.priceCents)} ({formatBRL(Math.round(p.priceCents / p.sessions))} por sessão)
                       {p.validDays ? ` · vale ${p.validDays} dias` : ""}
                     </p>
@@ -286,16 +286,16 @@ export function CustomerPackageCard({
               {pkg.customerName}
             </Link>
           ) : null}
-          <p className={cn("truncate", compact ? "text-sm font-medium text-brand-graphite" : "text-xs text-brand-graphite/60")}>{pkg.name}</p>
+          <p className={cn("truncate", compact ? "text-sm font-medium text-brand-graphite" : "text-xs text-brand-graphite/70")}>{pkg.name}</p>
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+            "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
             pkg.status === "active"
               ? expired || expiringSoon
                 ? "bg-amber-100 text-amber-900"
                 : "bg-brand-sage/20 text-brand-moss"
-              : "bg-brand-cream text-brand-graphite/60"
+              : "bg-brand-cream text-brand-graphite/70"
           )}
         >
           {expired
@@ -373,7 +373,7 @@ const TONE_CLASS: Record<SessionTone, string> = {
   late: "bg-amber-100 text-amber-900",
   planned: "bg-brand-sage/20 text-brand-moss",
   missed: "bg-brand-cream text-brand-graphite/70",
-  returned: "bg-brand-cream text-brand-graphite/50",
+  returned: "bg-brand-cream text-brand-graphite/70",
 };
 
 /**
@@ -423,14 +423,14 @@ function PackageSessionList({ pkg, free, onChanged }: { pkg: CustomerPackage; fr
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1 text-xs font-medium text-brand-moss hover:underline"
+        className="alvo-toque inline-flex items-center gap-1 text-xs font-medium text-brand-moss hover:underline"
       >
         <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} aria-hidden="true" />
         {open ? "Esconder sessões" : "Ver sessões"}
       </button>
       {open ? (
         sessions === null ? (
-          <p className="mt-2 text-xs text-brand-graphite/50">Carregando...</p>
+          <p className="mt-2 text-xs text-brand-graphite/70">Carregando...</p>
         ) : (
           <ol className="mt-2 space-y-1">
             {sessions.map((session) => {
@@ -454,7 +454,7 @@ function PackageSessionList({ pkg, free, onChanged }: { pkg: CustomerPackage; fr
                       <span className="capitalize">{formatWeekdayPtBR(session.date).slice(0, 3)}</span>,{" "}
                       {formatShortDatePtBR(session.date)} · {session.startTime}
                     </span>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[state.tone])}>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", TONE_CLASS[state.tone])}>
                       {state.label}
                     </span>
                   </button>
@@ -472,19 +472,19 @@ function PackageSessionList({ pkg, free, onChanged }: { pkg: CustomerPackage; fr
               );
             })}
             {free > 0 ? (
-              <li className="rounded-lg border border-dashed border-brand-beige px-2 py-1.5 text-xs text-brand-graphite/60">
+              <li className="rounded-lg border border-dashed border-brand-beige px-2 py-1.5 text-xs text-brand-graphite/70">
                 {free === 1 ? "1 sessão ainda sem data" : `${free} sessões ainda sem data`}
               </li>
             ) : null}
             {sessions.length === 0 && free === 0 ? (
-              <li className="text-xs text-brand-graphite/50">Nenhuma sessão registrada.</li>
+              <li className="text-xs text-brand-graphite/70">Nenhuma sessão registrada.</li>
             ) : null}
           </ol>
         )
       ) : null}
       {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
       {open ? (
-        <p className="mt-1.5 text-[11px] text-brand-graphite/50">Toque numa sessão para remarcar ou registrar que desmarcou/faltou.</p>
+        <p className="mt-1.5 text-xs text-brand-graphite/70">Toque numa sessão para remarcar ou registrar que desmarcou/faltou.</p>
       ) : null}
       {open ? (
         <AppointmentDetailModal appointmentId={selected} open={!!selected} onClose={() => setSelected(null)} onMutated={reload} />
@@ -565,7 +565,7 @@ function PackageFormModal({
             emptyText="Nenhum serviço encontrado."
             options={services.map((s) => ({ value: s.id, label: s.name }))}
           />
-          {pkg ? <p className="mt-1 text-xs text-brand-graphite/50">O serviço não muda depois de criado: crie outro pacote.</p> : null}
+          {pkg ? <p className="mt-1 text-xs text-brand-graphite/70">O serviço não muda depois de criado: crie outro pacote.</p> : null}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -719,7 +719,7 @@ export function SellPackageModal({
         <div>
           <FieldLabel htmlFor="sp-package">Pacote</FieldLabel>
           {catalog.length === 0 ? (
-            <p className="text-sm text-brand-graphite/60">
+            <p className="text-sm text-brand-graphite/70">
               Nenhum pacote disponível. Cadastre em <Link href="/admin/pacotes" className="font-medium text-brand-moss underline">Pacotes</Link>.
             </p>
           ) : (
@@ -736,7 +736,7 @@ export function SellPackageModal({
             />
           )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="sp-date">Data da venda</FieldLabel>
             <Input id="sp-date" type="date" max={todayDateStr()} value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
@@ -749,7 +749,7 @@ export function SellPackageModal({
             <p className="flex justify-between">
               <span>Total</span> <strong className="tabular-nums">{formatBRL(total)}</strong>
             </p>
-            {pkg ? <p className="text-xs text-brand-graphite/60">{formatBRL(perSession)} por sessão</p> : null}
+            {pkg ? <p className="text-xs text-brand-graphite/70">{formatBRL(perSession)} por sessão</p> : null}
           </div>
         </div>
 
@@ -778,7 +778,7 @@ export function SellPackageModal({
             ))}
           </div>
           {paymentMode !== "open" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sp-method">Forma de pagamento</FieldLabel>
                 <Select id="sp-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
@@ -802,7 +802,7 @@ export function SellPackageModal({
             <CardFeeNotice method={method} installments={installments} amountCents={paidNow} />
           ) : null}
           {paymentMode !== "full" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sp-due">Cobrar até</FieldLabel>
                 <Input id="sp-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
@@ -819,7 +819,7 @@ export function SellPackageModal({
           <Textarea id="sp-notes" rows={2} className="!min-h-0" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
 
-        <p className="text-xs text-brand-graphite/60">
+        <p className="text-xs text-brand-graphite/70">
           O dinheiro entra no caixa na data da venda (ou fica em Contas a receber). Em seguida você marca os dias das sessões; cada uma é
           descontada quando acontece, sem novo lançamento.
         </p>

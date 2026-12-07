@@ -130,7 +130,7 @@ export function BusinessHoursEditor({ businessHours }: { businessHours: Business
                       onChange={(e) => setDay(weekday, ranges.map((r, i) => (i === index ? { ...r, startTime: e.target.value } : r)))}
                       className="min-w-0 flex-1"
                     />
-                    <span className="shrink-0 text-brand-graphite/50">até</span>
+                    <span className="shrink-0 text-brand-graphite/70">até</span>
                     <Input
                       type="time"
                       aria-label={`${label}: fim`}
@@ -141,7 +141,7 @@ export function BusinessHoursEditor({ businessHours }: { businessHours: Business
                     {ranges.length > 1 ? (
                       <button
                         onClick={() => setDay(weekday, ranges.filter((_, i) => i !== index))}
-                        className="shrink-0 rounded-lg p-2.5 text-brand-graphite/40 hover:bg-red-50 hover:text-red-600"
+                        className="shrink-0 rounded-lg p-2.5 text-brand-graphite/70 hover:bg-red-50 hover:text-red-600"
                         aria-label="Remover intervalo"
                       >
                         <Trash2 size={16} />
@@ -161,7 +161,7 @@ export function BusinessHoursEditor({ businessHours }: { businessHours: Business
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setDay(weekday, saved[weekday])}
-                        className="rounded-lg px-3 py-2 text-xs text-brand-graphite/60 hover:text-brand-graphite"
+                        className="rounded-lg px-3 py-2 text-xs text-brand-graphite/70 hover:text-brand-graphite"
                       >
                         Desfazer
                       </button>

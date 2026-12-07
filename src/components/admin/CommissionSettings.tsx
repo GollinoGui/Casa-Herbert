@@ -40,7 +40,7 @@ export function CommissionSettings({
   return (
     <div className="space-y-6">
       <RulesSection professionals={professionals} brands={brands} rules={rules} services={services} products={products} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ProfessionalsSection professionals={professionals} />
         <BrandsSection brands={brands} />
       </div>
@@ -120,7 +120,7 @@ function RulesSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-serif text-lg text-brand-forest">Percentuais de comissão</h2>
-          <p className="text-sm text-brand-graphite/60">Deixe vazio para usar a regra de cima. Salva ao sair do campo.</p>
+          <p className="text-sm text-brand-graphite/70">Deixe vazio para usar a regra de cima. Salva ao sair do campo.</p>
         </div>
         <div className="sm:w-64">
           <FieldLabel htmlFor="rules-who">Vale para</FieldLabel>
@@ -144,7 +144,7 @@ function RulesSection({
       </div>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-graphite/40" aria-hidden />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-graphite/70" aria-hidden />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -187,7 +187,7 @@ function PercentRow({
     <label className="flex items-center justify-between gap-3 px-3 py-2">
       <span className="min-w-0">
         <span className="block truncate text-sm text-brand-graphite">{label}</span>
-        {hint ? <span className="block text-xs text-brand-graphite/50">{hint}</span> : null}
+        {hint ? <span className="block text-xs text-brand-graphite/70">{hint}</span> : null}
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
         <Input
@@ -199,7 +199,7 @@ function PercentRow({
           aria-invalid={invalid || undefined}
           className="w-28 text-right tabular-nums"
         />
-        <span className="text-sm text-brand-graphite/60">%</span>
+        <span className="text-sm text-brand-graphite/70">%</span>
       </span>
     </label>
   );
@@ -262,7 +262,7 @@ function BrandsSection({ brands }: { brands: Brand[] }) {
     <Card className="space-y-4 p-4 sm:p-5">
       <div>
         <h2 className="font-serif text-lg text-brand-forest">Marcas</h2>
-        <p className="text-sm text-brand-graphite/60">
+        <p className="text-sm text-brand-graphite/70">
           Consignada: o produto é da marca. <strong>Fica no salão</strong> é a comissão do Herbert; o resto é repassado.
         </p>
       </div>

@@ -24,7 +24,7 @@ export default function AdminLoginPage({
             <Leaf size={22} strokeWidth={1.8} aria-hidden="true" />
           </span>
           <p className="font-serif text-3xl text-brand-onPine">Casa Herbert</p>
-          <p className="mt-1 text-xs font-medium uppercase tracking-[0.25em] text-brand-onPine/65">Painel Administrativo</p>
+          <p className="mt-1 text-xs font-medium uppercase tracking-[0.25em] text-brand-onPine/75">Painel Administrativo</p>
         </div>
         {/* Sem backdrop-blur: ele achata o preserve-3d do cartão. */}
         <TiltCard className="rounded-2xl bg-white/95 p-6 shadow-lift sm:p-8">

@@ -85,7 +85,7 @@ export function GuideSpotlight() {
             type="button"
             onClick={() => setRequest(null)}
             aria-label="Fechar aviso"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-graphite/60 transition hover:bg-brand-cream hover:text-brand-graphite"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-graphite/70 transition hover:bg-brand-cream hover:text-brand-graphite"
           >
             <X size={18} />
           </button>

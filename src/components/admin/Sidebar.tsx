@@ -142,7 +142,7 @@ export function Sidebar({ siteEnabled }: { siteEnabled: boolean }) {
           </span>
           <div className="leading-tight">
             <p className="font-serif text-xl">Casa Herbert</p>
-            <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-brand-onPine/60">Painel</p>
+            <p className="text-xs font-medium uppercase tracking-[0.22em] text-brand-onPine/75">Painel</p>
           </div>
         </div>
 
@@ -150,7 +150,7 @@ export function Sidebar({ siteEnabled }: { siteEnabled: boolean }) {
           {groups.map((group) => (
             <div key={group.title ?? "inicio"} className="space-y-0.5">
               {group.title ? (
-                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-onPine/50">{group.title}</p>
+                <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-onPine/75">{group.title}</p>
               ) : null}
               {group.items.map((item) => {
                 const active = isActive(item.href, pathname);
@@ -188,7 +188,7 @@ export function Sidebar({ siteEnabled }: { siteEnabled: boolean }) {
 
         <div className="relative space-y-0.5 border-t border-brand-onPine/10 px-3 py-4">
           {user.name ? (
-            <p className="truncate px-3 pb-2 text-xs text-brand-onPine/60">
+            <p className="truncate px-3 pb-2 text-xs text-brand-onPine/75">
               <span className="font-medium text-brand-onPine/85">{user.name}</span> · {ROLE_LABELS[user.role]}
             </p>
           ) : null}
@@ -314,7 +314,7 @@ function MobileNav({ pathname, groups }: { pathname: string | null; groups: NavG
               {groups.map((group) => (
                 <div key={group.title ?? "inicio"} className="mb-2">
                   {group.title ? (
-                    <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-graphite/50">{group.title}</p>
+                    <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-graphite/70">{group.title}</p>
                   ) : null}
                   <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                     {group.items.map((item) => {

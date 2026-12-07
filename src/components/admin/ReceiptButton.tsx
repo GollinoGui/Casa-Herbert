@@ -69,7 +69,7 @@ export function ReceiptButton({ onRead, label = "Ler comprovante", className, va
         }}
       />
       {busy ? (
-        <p className="text-xs text-brand-graphite/60">A primeira leitura demora um pouco mais (baixa o leitor uma vez só).</p>
+        <p className="text-xs text-brand-graphite/70">A primeira leitura demora um pouco mais (baixa o leitor uma vez só).</p>
       ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
     </div>

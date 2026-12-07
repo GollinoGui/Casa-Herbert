@@ -339,14 +339,14 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   return (
     <Modal open={open} onClose={onClose} title="Detalhes do agendamento" widthClassName="max-w-xl">
       {loading || !appointment ? (
-        <p className="py-8 text-center text-sm text-brand-graphite/50">Carregando...</p>
+        <p className="py-8 text-center text-sm text-brand-graphite/70">Carregando...</p>
       ) : (
         <div className="space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h4 className="break-words font-serif text-lg text-brand-forest">{appointment.customer.fullName}</h4>
               <p className="text-sm text-brand-graphite/70">{formatPhoneDisplay(appointment.customer.phone)}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-brand-graphite/60">
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-brand-graphite/70">
                 {otherVisits === null ? null : otherVisits === 0 ? (
                   <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 font-medium text-brand-graphite/80">Primeiro agendamento</span>
                 ) : (
@@ -396,13 +396,13 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
             </div>
           ) : null}
 
-          <div className="grid gap-3 rounded-xl border border-brand-beige bg-brand-cream/40 p-4 text-sm sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-brand-beige bg-brand-cream/40 p-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-xs uppercase tracking-wide text-brand-graphite/50">Serviço</p>
+              <p className="text-xs uppercase tracking-wide text-brand-graphite/70">Serviço</p>
               <p className="font-medium text-brand-graphite">{appointment.service.name}</p>
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wide text-brand-graphite/50">Data e horário</p>
+              <p className="text-xs uppercase tracking-wide text-brand-graphite/70">Data e horário</p>
               <p className="font-medium text-brand-graphite">
                 {formatWeekdayPtBR(appointment.date)}, {formatShortDatePtBR(appointment.date)} · {appointment.startTime}–{appointment.endTime}
               </p>
@@ -423,7 +423,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   <Input type="date" aria-label="Nova data" className="!w-auto flex-1" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                   <Input type="time" aria-label="Novo horário" className="!w-28" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
                 </div>
-                {newDate ? <p className="text-xs capitalize text-brand-graphite/60">{formatWeekdayPtBR(newDate)}</p> : null}
+                {newDate ? <p className="text-xs capitalize text-brand-graphite/70">{formatWeekdayPtBR(newDate)}</p> : null}
                 {rescheduleError ? <p className="text-sm text-red-600">{rescheduleError}</p> : null}
                 <div className="flex gap-2">
                   <Button variant="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setRescheduling(false)} disabled={isPending}>
@@ -433,7 +433,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                     Salvar novo horário
                   </Button>
                 </div>
-                {isPackageSession ? <p className="text-xs text-brand-graphite/60">Continua sendo a mesma sessão do pacote.</p> : null}
+                {isPackageSession ? <p className="text-xs text-brand-graphite/70">Continua sendo a mesma sessão do pacote.</p> : null}
               </div>
             ) : null}
             {editable && /pacote/i.test(appointment.service.name) ? (
@@ -450,9 +450,9 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
               </p>
             ) : null}
             {editable ? (
-              <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <div>
-                  <FieldLabel htmlFor="appt-price" className="!text-xs !font-normal uppercase tracking-wide text-brand-graphite/50">
+                  <FieldLabel htmlFor="appt-price" className="!text-xs !font-normal uppercase tracking-wide text-brand-graphite/70">
                     Valor do serviço
                   </FieldLabel>
                   <MoneyInput
@@ -468,7 +468,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   />
                 </div>
                 <div>
-                  <FieldLabel htmlFor="appt-discount" className="!text-xs !font-normal uppercase tracking-wide text-brand-graphite/50">
+                  <FieldLabel htmlFor="appt-discount" className="!text-xs !font-normal uppercase tracking-wide text-brand-graphite/70">
                     Desconto
                   </FieldLabel>
                   <MoneyInput
@@ -487,12 +487,12 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
               </div>
             ) : isPackageSession ? (
               <div className="sm:col-span-2">
-                <p className="text-xs uppercase tracking-wide text-brand-graphite/50">Valor</p>
+                <p className="text-xs uppercase tracking-wide text-brand-graphite/70">Valor</p>
                 <p className="font-medium text-brand-graphite">Pago no pacote{linkedPackage ? ` “${linkedPackage.name}”` : ""}</p>
               </div>
             ) : (
               <div className="sm:col-span-2">
-                <p className="text-xs uppercase tracking-wide text-brand-graphite/50">Valor</p>
+                <p className="text-xs uppercase tracking-wide text-brand-graphite/70">Valor</p>
                 <p className="font-medium text-brand-graphite">
                   {formatServicePrice(appointment.priceCents)}
                   {appointment.discountCents > 0 ? ` (desconto ${formatBRL(appointment.discountCents)})` : ""}
@@ -516,7 +516,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                         <button
                           type="button"
                           aria-label={`Remover ${p.name}`}
-                          className="p-1 text-brand-graphite/50 hover:text-red-600"
+                          className="p-1 text-brand-graphite/70 hover:text-red-600"
                           onClick={() => saveProducts(apptProducts.filter((x) => x.productId !== p.productId))}
                         >
                           <Trash2 size={15} />
@@ -578,7 +578,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
 
           {appointment.customerNotes ? (
             <div>
-              <p className="mb-1 text-xs uppercase tracking-wide text-brand-graphite/50">Observações do cliente</p>
+              <p className="mb-1 text-xs uppercase tracking-wide text-brand-graphite/70">Observações do cliente</p>
               <p className="rounded-xl bg-brand-cream/60 p-3 text-sm italic text-brand-graphite/80">{appointment.customerNotes}</p>
             </div>
           ) : null}
@@ -712,7 +712,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                           />
                           <span>
                             <span className="block text-sm font-medium text-brand-graphite">{label}</span>
-                            <span className="block text-xs text-brand-graphite/60">{hint}</span>
+                            <span className="block text-xs text-brand-graphite/70">{hint}</span>
                           </span>
                         </label>
                       ))}
@@ -732,13 +732,13 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   </div>
                 )}
                 {!isAdmin ? (
-                  <p className="text-xs text-brand-graphite/60">
+                  <p className="text-xs text-brand-graphite/70">
                     Sessão de pacote: para concluir, desmarcar ou registrar falta, fale com o administrador. Para mudar o dia, use
                     Remarcar, lá em cima.
                   </p>
                 ) : null}
                 {isAdmin && appointment.status === "CONFIRMED" && appointment.date > today && !unbooking ? (
-                  <p className="text-xs text-brand-graphite/60">
+                  <p className="text-xs text-brand-graphite/70">
                     A sessão fica reservada no pacote e só é concluída no dia. Se a cliente não puder vir, use Remarcar (lá em cima) ou
                     “Desmarcou ou faltou”.
                   </p>
@@ -754,7 +754,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   <strong className="font-medium">
                     {appointment.packageOutcome === "counted" ? "a sessão contou no pacote" : "a sessão voltou para o pacote"}
                   </strong>
-                  {linkedPackage ? <span className="text-brand-graphite/60"> ({linkedPackage.name})</span> : null}
+                  {linkedPackage ? <span className="text-brand-graphite/70"> ({linkedPackage.name})</span> : null}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {appointment.packageOutcome === "returned" && linkedPackage?.status === "active" && freeSessions(linkedPackage) > 0 ? (
@@ -821,7 +821,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                         </Button>
                       </div>
                     ))}
-                    <p className="text-xs text-brand-graphite/60">
+                    <p className="text-xs text-brand-graphite/70">
                       {appointment.date > today
                         ? "Dá para usar o pacote no dia do atendimento. Para reservar sessões com antecedência, agende pelo pacote."
                         : "Conclui o atendimento sem cobrar: o pacote já foi pago na venda."}
@@ -856,7 +856,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   ) : null}
                 </div>
                 {isAdmin && isFutureVisit ? (
-                  <p className="text-xs text-brand-graphite/60">Finalizar e receber fica disponível no dia do atendimento.</p>
+                  <p className="text-xs text-brand-graphite/70">Finalizar e receber fica disponível no dia do atendimento.</p>
                 ) : null}
                 {valuesDirty ? <p className="text-xs text-amber-800">Salve o valor/desconto antes de finalizar.</p> : null}
                 {showCancelForm ? (
@@ -890,7 +890,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
 
             {appointment.status === "COMPLETED" ? (
               <div className="space-y-2">
-                <p className="text-sm text-brand-graphite/60">
+                <p className="text-sm text-brand-graphite/70">
                   {appointment.customerPackageId
                     ? `Atendimento concluído com uma sessão do pacote${linkedPackage ? ` “${linkedPackage.name}” (${linkedPackage.sessionsUsed} de ${linkedPackage.sessionsTotal} usadas)` : ""}.`
                     : "Atendimento concluído."}
@@ -909,7 +909,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                     <Button variant="secondary" onClick={() => setPendingOpen(true)}>
                       <Plus size={16} /> Lançar algo que ficou sem pagar
                     </Button>
-                    <p className="text-xs text-brand-graphite/50">
+                    <p className="text-xs text-brand-graphite/70">
                       Ex.: o cliente levou um produto e não foi cobrado. Fica em Contas a receber e dá para cobrar pelo WhatsApp.
                     </p>
                   </>

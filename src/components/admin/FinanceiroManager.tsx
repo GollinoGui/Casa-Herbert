@@ -119,7 +119,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
       <div className="rounded-2xl border border-brand-beige bg-white">
         <div className="flex items-center justify-between border-b border-brand-beige px-4 py-3">
           <h2 className="font-serif text-lg text-brand-forest">Extrato</h2>
-          <span className="text-xs text-brand-graphite/50">{entries.length} lançamento(s)</span>
+          <span className="text-xs text-brand-graphite/70">{entries.length} lançamento(s)</span>
         </div>
         {list.entries.length === 0 ? (
           <EmptyState title="Nenhum lançamento neste filtro" hint="Mude o período ou o tipo de lançamento." />
@@ -138,7 +138,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-brand-graphite", e.reversed && "line-through")}>{e.description}</p>
-                  <p className="text-xs text-brand-graphite/60">
+                  <p className="text-xs text-brand-graphite/70">
                     {formatShortDatePtBR(e.entryDate)} · {CASH_CATEGORY_LABELS[e.category] ?? e.category}
                     {e.customerName ? ` · ${e.customerName}` : ""}
                     {e.paymentMethod ? ` · ${fin.methodLabel(e.paymentMethod)}` : ""}
@@ -156,7 +156,7 @@ export function FinanceiroManager({ balanceCents, statement, defaults }: Finance
                   <p className={cn("font-semibold tabular-nums", e.direction === "in" ? "text-emerald-800" : "text-red-700")}>
                     {e.direction === "in" ? "+" : "−"} {formatBRL(e.amountCents)}
                   </p>
-                  <p className="valor-sensivel text-xs tabular-nums text-brand-graphite/50">saldo {formatBRL(e.balanceCents)}</p>
+                  <p className="valor-sensivel text-xs tabular-nums text-brand-graphite/70">saldo {formatBRL(e.balanceCents)}</p>
                 </div>
               </li>
             ))}
@@ -261,7 +261,7 @@ function AdjustmentModal({
               ? "Dinheiro que entrou fora das vendas (ex.: você colocou dinheiro no caixa)."
               : "Dinheiro que saiu fora das contas (ex.: retirada para uso pessoal)."}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="adj-amount">{mode === "set" ? "Saldo correto" : "Valor"}</FieldLabel>
             <MoneyInput id="adj-amount" value={amount} allowEmpty onChange={setAmount} />

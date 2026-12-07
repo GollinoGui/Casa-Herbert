@@ -48,7 +48,7 @@ const SITUATION_STYLE: Record<Situation, { bar: string; chip: string; label: str
   soon: { bar: "bg-amber-300", chip: "bg-amber-50 text-amber-800", label: "Vence logo" },
   open: { bar: "bg-brand-beige", chip: "bg-brand-cream text-brand-graphite/80", label: "A pagar" },
   paid: { bar: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-800", label: "Paga" },
-  cancelled: { bar: "bg-brand-graphite/20", chip: "bg-brand-graphite/10 text-brand-graphite/60", label: "Cancelada" },
+  cancelled: { bar: "bg-brand-graphite/20", chip: "bg-brand-graphite/10 text-brand-graphite/70", label: "Cancelada" },
 };
 
 function dueText(p: Payable, today: string): string {
@@ -146,13 +146,13 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                     </span>
                   ) : null}
                   <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", style.chip)}>{style.label}</span>
-                  {showKind ? <span className="text-xs text-brand-graphite/60">{kindInfo(p.kind).short}</span> : null}
+                  {showKind ? <span className="text-xs text-brand-graphite/70">{kindInfo(p.kind).short}</span> : null}
                   {p.recurringBillId ? <Repeat size={13} className="text-brand-moss" aria-label="Conta fixa" /> : null}
                 </div>
-                <p className={cn("mt-0.5 text-xs", situation === "overdue" ? "font-medium text-red-700" : "text-brand-graphite/60")}>
+                <p className={cn("mt-0.5 text-xs", situation === "overdue" ? "font-medium text-red-700" : "text-brand-graphite/70")}>
                   {dueText(p, today)}
                 </p>
-                <p className="mt-0.5 text-xs text-brand-graphite/60">
+                <p className="mt-0.5 text-xs text-brand-graphite/70">
                   {fin.categoryLabel(p.category)}
                   {p.supplier ? ` · ${p.supplier}` : ""}
                   {p.paymentMethod ? ` · ${paidWith(p.paymentMethod, fin.methodLabel)}` : ""}
@@ -163,9 +163,9 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                   </p>
                 ) : null}
                 {p.status === "paid" && p.originalAmountCents != null && p.originalAmountCents !== p.amountCents ? (
-                  <p className="mt-0.5 text-xs text-brand-graphite/60">Valor previsto {formatBRL(p.originalAmountCents)}</p>
+                  <p className="mt-0.5 text-xs text-brand-graphite/70">Valor previsto {formatBRL(p.originalAmountCents)}</p>
                 ) : null}
-                {p.notes ? <p className="mt-1 text-xs text-brand-graphite/50">{p.notes}</p> : null}
+                {p.notes ? <p className="mt-1 text-xs text-brand-graphite/70">{p.notes}</p> : null}
               </div>
               <p className="valor-sensivel text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(p.amountCents)}</p>
             </div>
@@ -242,7 +242,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
             onClick={() => setTab(value)}
             aria-pressed={tab === value}
             className={cn(
-              "rounded-lg px-3 py-2 text-sm font-medium transition",
+              "alvo-cheio rounded-lg px-3 py-2 text-sm font-medium transition",
               tab === value ? "bg-brand-forest text-brand-ink" : "text-brand-graphite/70 hover:bg-brand-cream"
             )}
           >
@@ -258,7 +258,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
               <button
                 type="button"
                 onClick={() => goTo(shiftMonth(month, -1))}
-                className="rounded-xl p-2 text-brand-graphite/70 hover:bg-brand-cream"
+                className="alvo-toque rounded-xl p-2 text-brand-graphite/70 hover:bg-brand-cream"
                 aria-label="Mês anterior"
               >
                 <ChevronLeft size={18} />
@@ -269,7 +269,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
               <button
                 type="button"
                 onClick={() => goTo(shiftMonth(month, 1))}
-                className="rounded-xl p-2 text-brand-graphite/70 hover:bg-brand-cream"
+                className="alvo-toque rounded-xl p-2 text-brand-graphite/70 hover:bg-brand-cream"
                 aria-label="Próximo mês"
               >
                 <ChevronRight size={18} />
@@ -312,7 +312,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                 onClick={() => setKindFilter(value)}
                 aria-pressed={kindFilter === value}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  "alvo-cheio rounded-full border px-3 py-1.5 text-xs font-medium transition",
                   kindFilter === value ? "border-brand-forest bg-brand-forest text-brand-ink" : "border-brand-beige bg-white text-brand-graphite/70 hover:border-brand-moss"
                 )}
               >
@@ -321,7 +321,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
             ))}
             <label className="relative ml-auto w-full sm:w-64">
               <span className="sr-only">Buscar conta</span>
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" aria-hidden="true" />
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" aria-hidden="true" />
               <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar descrição ou empresa" className="!pl-9" />
             </label>
           </div>
@@ -349,7 +349,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                 <div className="flex flex-wrap items-end justify-between gap-2 border-b border-brand-beige pb-2">
                   <div>
                     <h3 className="font-serif text-lg text-brand-forest">{k.title}</h3>
-                    <p className="text-xs text-brand-graphite/60">{k.hint}</p>
+                    <p className="text-xs text-brand-graphite/70">{k.hint}</p>
                   </div>
                   {live.length ? (
                     <p className="valor-sensivel text-xs text-brand-graphite/70">
@@ -359,7 +359,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                   ) : null}
                 </div>
                 {items.length === 0 ? (
-                  <p className="px-1 py-2 text-sm text-brand-graphite/50">
+                  <p className="px-1 py-2 text-sm text-brand-graphite/70">
                     {urgent.some((p) => p.kind === k.value) ? "As deste tipo estão lá em cima, nas atrasadas." : "Nenhuma conta deste tipo no mês."}
                   </p>
                 ) : (
@@ -399,7 +399,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                     <p className="font-medium text-brand-graphite">
                       {b.description} {!b.isActive ? <span className="text-xs font-normal">(pausada)</span> : null}
                     </p>
-                    <p className="text-xs text-brand-graphite/60">
+                    <p className="text-xs text-brand-graphite/70">
                       {fin.categoryLabel(b.category)}
                       {b.supplier ? ` · ${b.supplier}` : ""} · vence todo dia {b.dueDay}
                     </p>
@@ -479,7 +479,7 @@ function SourcePicker({
   return (
     <fieldset className="space-y-2">
       <legend className="mb-1.5 text-sm font-medium text-brand-graphite">De onde saiu o dinheiro?</legend>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {PAYMENT_SOURCES.map((s) => (
           <button
             key={s.value}
@@ -492,7 +492,7 @@ function SourcePicker({
             )}
           >
             <span className="block font-medium text-brand-graphite">{s.label}</span>
-            <span className="mt-0.5 block text-xs text-brand-graphite/60">{s.hint}</span>
+            <span className="mt-0.5 block text-xs text-brand-graphite/70">{s.hint}</span>
           </button>
         ))}
       </div>
@@ -508,9 +508,9 @@ function SourcePicker({
           </Select>
         </div>
       ) : source === "caixa" ? (
-        <p className="text-xs text-brand-graphite/60">Sai como dinheiro e entra no fechamento do caixa do dia.</p>
+        <p className="text-xs text-brand-graphite/70">Sai como dinheiro e entra no fechamento do caixa do dia.</p>
       ) : (
-        <p className="text-xs text-brand-graphite/60">
+        <p className="text-xs text-brand-graphite/70">
           Desconta do saldo do mês agora, sem mexer no caixa do dia. Quando a fatura do cartão chegar, não lance de novo.
         </p>
       )}
@@ -524,7 +524,7 @@ function ReserveCheckbox({ id, checked, onChange }: { id: string; checked: boole
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-brand-beige" />
       <span>
         Paguei com o <strong>saldo do mês anterior</strong> (dinheiro guardado no banco)
-        <span className="block text-xs text-brand-graphite/60">
+        <span className="block text-xs text-brand-graphite/70">
           O saldo total desconta do mesmo jeito. No extrato, ela não pesa no resultado do mês (atendimentos − despesas).
         </span>
       </span>
@@ -579,7 +579,7 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
               </>
             ) : null}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="pay-amount">Valor pago</FieldLabel>
               <MoneyInput id="pay-amount" value={amount} allowEmpty onChange={setAmount} />
@@ -591,7 +591,7 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
           </div>
           <SourcePicker id="pay-method" source={source} bankMethod={bankMethod} onSource={setSource} onBankMethod={setBankMethod} />
           {source !== "cartao_proprio" ? <ReserveCheckbox id="pay-reserve" checked={fromReserve} onChange={setFromReserve} /> : null}
-          <p className="text-xs text-brand-graphite/60">
+          <p className="text-xs text-brand-graphite/70">
             Já pagou antes e só está lançando agora? Coloque a data em que pagou. <strong>Pagamento parcial</strong>: a conta
             continua em aberto com o que faltar. <strong>Dar baixa</strong>: encerra a conta, e o total pago vira o valor final
             (com juros ou desconto).
@@ -618,7 +618,7 @@ function KindPicker({ value, onChange }: { value: PayableKind; onChange: (k: Pay
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium text-brand-graphite">Tipo</legend>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {KINDS.map((k) => (
           <button
             key={k.value}
@@ -631,7 +631,7 @@ function KindPicker({ value, onChange }: { value: PayableKind; onChange: (k: Pay
             )}
           >
             <span className="block font-medium text-brand-graphite">{k.single}</span>
-            <span className="mt-0.5 block text-xs text-brand-graphite/60">{k.hint}</span>
+            <span className="mt-0.5 block text-xs text-brand-graphite/70">{k.hint}</span>
           </button>
         ))}
       </div>
@@ -718,7 +718,7 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
             required
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="np-cat">Categoria</FieldLabel>
             <Select id="np-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -786,7 +786,7 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
               {source !== "cartao_proprio" ? <ReserveCheckbox id="np-reserve" checked={fromReserve} onChange={setFromReserve} /> : null}
             </>
           ) : (
-            <p className="text-xs text-brand-graphite/60">Fica como “a pagar”. Quando pagar, clique em Dar baixa.</p>
+            <p className="text-xs text-brand-graphite/70">Fica como “a pagar”. Quando pagar, clique em Dar baixa.</p>
           )}
         </div>
 
@@ -855,7 +855,7 @@ function EditPayableModal({ payable, onClose, onDone }: { payable: Payable | nul
           <FieldLabel htmlFor="pf-desc">Descrição</FieldLabel>
           <Input id="pf-desc" value={description} onChange={(e) => setDescription(e.target.value)} required />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="pf-cat">Categoria</FieldLabel>
             <Select id="pf-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -884,7 +884,7 @@ function EditPayableModal({ payable, onClose, onDone }: { payable: Payable | nul
           <Textarea id="pf-notes" rows={2} className="!min-h-0" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {payable?.installmentTotal ? (
-          <p className="text-xs text-brand-graphite/60">Só esta parcela muda. As outras continuam como estão.</p>
+          <p className="text-xs text-brand-graphite/70">Só esta parcela muda. As outras continuam como estão.</p>
         ) : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex justify-end gap-3">
@@ -946,7 +946,7 @@ function RecurringBillModal({ bill, onClose, onDone }: { bill: RecurringBill | "
           <FieldLabel htmlFor="rb-desc">Descrição</FieldLabel>
           <Input id="rb-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Luz" required />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="rb-cat">Categoria</FieldLabel>
             <Select id="rb-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -974,7 +974,7 @@ function RecurringBillModal({ bill, onClose, onDone }: { bill: RecurringBill | "
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4 rounded border-brand-beige" />
           Ativa (gera a conta todo mês)
         </label>
-        <p className="text-xs text-brand-graphite/60">
+        <p className="text-xs text-brand-graphite/70">
           Mudar aqui vale para os próximos meses. A conta que já está na lista do mês não muda: ajuste o valor ao dar baixa.
         </p>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}

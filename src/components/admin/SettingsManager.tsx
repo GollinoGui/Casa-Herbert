@@ -26,7 +26,7 @@ export function SalonSettings({ settings, businessHours }: { settings: Settings;
 
       <Card className="p-5 sm:p-6">
         <h2 className="mb-1 font-serif text-xl text-brand-forest">Dias e horários de atendimento</h2>
-        <p className="mb-5 text-sm text-brand-graphite/60">
+        <p className="mb-5 text-sm text-brand-graphite/70">
           Desligue os dias em que o salão não atende: eles ficam sem horários livres para marcar. Ligar ou desligar vale na
           hora. Se algum agendamento futuro ficar fora do horário, ele aparece num aviso, e nada é cancelado sozinho.
         </p>
@@ -91,7 +91,7 @@ function GeneralSettingsForm({ settings }: { settings: Settings }) {
     <Card className="p-5 sm:p-6">
       <h2 className="mb-5 font-serif text-xl text-brand-forest">Dados de contato e regras de agendamento</h2>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="whatsappNumber">WhatsApp (com DDI e DDD)</FieldLabel>
             <Input id="whatsappNumber" {...register("whatsappNumber")} />
@@ -104,7 +104,7 @@ function GeneralSettingsForm({ settings }: { settings: Settings }) {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="instagramUrl">Instagram</FieldLabel>
             <Input
@@ -129,16 +129,16 @@ function GeneralSettingsForm({ settings }: { settings: Settings }) {
             />
             <FieldError>{errors.facebookUrl?.message}</FieldError>
           </div>
-          <p className="text-xs text-brand-graphite/60 sm:col-span-2">
+          <p className="text-xs text-brand-graphite/70 sm:col-span-2">
             Deixe em branco para esconder a rede no site.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <FieldLabel htmlFor="minAdvanceDays">Antecedência mínima (dias)</FieldLabel>
             <Input id="minAdvanceDays" type="number" {...register("minAdvanceDays")} />
-            <p className="mt-1 text-xs text-brand-graphite/50">
+            <p className="mt-1 text-xs text-brand-graphite/70">
               Quantos dias de antecedência mínima são exigidos para agendar (0 = permite mesmo dia).
             </p>
             <FieldError>{errors.minAdvanceDays?.message}</FieldError>
@@ -209,7 +209,7 @@ function AnnouncementForm({ settings }: { settings: Settings }) {
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Aviso no topo do site</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Uma faixa fina acima do menu, em todas as páginas — para recados como “Agenda de dezembro aberta” ou
         “Fechado no feriado de 15/11”. Sem texto, a faixa não aparece.
       </p>
@@ -223,9 +223,9 @@ function AnnouncementForm({ settings }: { settings: Settings }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <p className="mt-1 text-xs text-brand-graphite/50">{text.length}/140</p>
+          <p className="mt-1 text-xs text-brand-graphite/70">{text.length}/140</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="announcementLink">Link (opcional)</FieldLabel>
             <Input
@@ -235,14 +235,14 @@ function AnnouncementForm({ settings }: { settings: Settings }) {
               value={link}
               onChange={(e) => setLink(e.target.value)}
             />
-            <p className="mt-1 text-xs text-brand-graphite/50">
+            <p className="mt-1 text-xs text-brand-graphite/70">
               Uma página do site (ex.: /agendar, /produtos) ou um endereço começando com https://
             </p>
           </div>
           <div>
             <FieldLabel htmlFor="announcementUntil">Mostrar até (opcional)</FieldLabel>
             <Input id="announcementUntil" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-            <p className="mt-1 text-xs text-brand-graphite/50">Depois desse dia, o aviso sai sozinho.</p>
+            <p className="mt-1 text-xs text-brand-graphite/70">Depois desse dia, o aviso sai sozinho.</p>
           </div>
         </div>
       </div>
@@ -288,7 +288,7 @@ function MessageTemplatesForm({ settings }: { settings: Settings }) {
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Modelos de mensagem do WhatsApp</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Use os placeholders <code className="rounded bg-brand-cream px-1">{"{nome}"}</code>,{" "}
         <code className="rounded bg-brand-cream px-1">{"{servico}"}</code>,{" "}
         <code className="rounded bg-brand-cream px-1">{"{data}"}</code> e{" "}
@@ -298,7 +298,7 @@ function MessageTemplatesForm({ settings }: { settings: Settings }) {
       <div className="space-y-4">
         <div>
           <FieldLabel htmlFor="tpl-confirmed">Confirmação</FieldLabel>
-          <p className="mb-1.5 text-xs text-brand-graphite/50">Botão “Enviar confirmação” do detalhe do agendamento.</p>
+          <p className="mb-1.5 text-xs text-brand-graphite/70">Botão “Enviar confirmação” do detalhe do agendamento.</p>
           <Textarea id="tpl-confirmed" rows={5} value={confirmed} onChange={(e) => setConfirmed(e.target.value)} />
         </div>
         <div>
@@ -311,19 +311,19 @@ function MessageTemplatesForm({ settings }: { settings: Settings }) {
         </div>
         <div>
           <FieldLabel htmlFor="tpl-birthday">Aniversário</FieldLabel>
-          <p className="mb-1.5 text-xs text-brand-graphite/50">Botão “Dar parabéns” do Início. Só usa {"{nome}"}.</p>
+          <p className="mb-1.5 text-xs text-brand-graphite/70">Botão “Dar parabéns” do Início. Só usa {"{nome}"}.</p>
           <Textarea id="tpl-birthday" rows={4} value={birthday} onChange={(e) => setBirthday(e.target.value)} />
         </div>
         <div>
           <FieldLabel htmlFor="tpl-comeback">Convite para voltar</FieldLabel>
-          <p className="mb-1.5 text-xs text-brand-graphite/50">
+          <p className="mb-1.5 text-xs text-brand-graphite/70">
             Para quem não vem há um tempo (bloco do Início). Só usa {"{nome}"}.
           </p>
           <Textarea id="tpl-comeback" rows={4} value={comeback} onChange={(e) => setComeback(e.target.value)} />
         </div>
         <div>
           <FieldLabel htmlFor="tpl-return">Hora do retorno</FieldLabel>
-          <p className="mb-1.5 text-xs text-brand-graphite/50">
+          <p className="mb-1.5 text-xs text-brand-graphite/70">
             Bloco “Retornos para chamar” do Início, pelo prazo de retorno de cada serviço. Usa {"{nome}"} e {"{servico}"}.
           </p>
           <Textarea id="tpl-return" rows={4} value={returnDue} onChange={(e) => setReturnDue(e.target.value)} />

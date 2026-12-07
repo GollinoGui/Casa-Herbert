@@ -131,7 +131,7 @@ export function Modal({ open, onClose, title, children, widthClassName = "max-w-
               <button
                 onClick={onClose}
                 aria-label="Fechar"
-                className="-mr-1 shrink-0 rounded-full p-2 text-brand-graphite/50 transition hover:bg-brand-beige hover:text-brand-graphite"
+                className="-mr-1 shrink-0 rounded-full p-2 text-brand-graphite/70 transition hover:bg-brand-beige hover:text-brand-graphite"
               >
                 <X size={18} />
               </button>

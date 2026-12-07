@@ -57,10 +57,10 @@ export function DevicePrefsForm() {
         </span>
       </p>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="p-5 sm:p-6">
           <h2 className="mb-1 font-serif text-xl text-brand-forest">Barra de atalhos</h2>
-          <p className="mb-3 text-sm text-brand-graphite/60">Fica embaixo da tela no celular e no tablet, ao alcance do polegar.</p>
+          <p className="mb-3 text-sm text-brand-graphite/70">Fica embaixo da tela no celular e no tablet, ao alcance do polegar.</p>
           <Switch
             label="Mostrar a barra de atalhos"
             checked={prefs.shortcutBar}
@@ -69,11 +69,11 @@ export function DevicePrefsForm() {
 
           {prefs.shortcutBar ? (
             <>
-              <p className="mb-2 mt-4 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/60">
+              <p className="mb-2 mt-4 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">
                 Na barra, da esquerda para a direita ({prefs.shortcuts.length} de {MAX_SHORTCUTS})
               </p>
               {prefs.shortcuts.length === 0 ? (
-                <p className="px-3 text-sm text-brand-graphite/60">Nenhum atalho escolhido: a barra fica escondida.</p>
+                <p className="px-3 text-sm text-brand-graphite/70">Nenhum atalho escolhido: a barra fica escondida.</p>
               ) : (
                 <ol className="space-y-2">
                   {prefs.shortcuts.map((id, i) => {
@@ -106,7 +106,7 @@ export function DevicePrefsForm() {
                 </ol>
               )}
 
-              <p className="mb-2 mt-5 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/60">
+              <p className="mb-2 mt-5 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">
                 Toque para pôr ou tirar
               </p>
               <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -132,7 +132,7 @@ export function DevicePrefsForm() {
                   );
                 })}
               </ul>
-              {full ? <p className="mt-2 px-3 text-xs text-brand-graphite/50">Cabem {MAX_SHORTCUTS}. Tire um para pôr outro.</p> : null}
+              {full ? <p className="mt-2 px-3 text-xs text-brand-graphite/70">Cabem {MAX_SHORTCUTS}. Tire um para pôr outro.</p> : null}
             </>
           ) : null}
         </Card>
@@ -140,7 +140,7 @@ export function DevicePrefsForm() {
         <div className="space-y-6">
           <Card className="p-5 sm:p-6">
             <h2 className="mb-1 font-serif text-xl text-brand-forest">Tamanho do texto</h2>
-            <p className="mb-4 text-sm text-brand-graphite/60">Aumenta o texto, os botões e os espaços juntos.</p>
+            <p className="mb-4 text-sm text-brand-graphite/70">Aumenta o texto, os botões e os espaços juntos.</p>
             <div role="radiogroup" aria-label="Tamanho do texto" className="grid grid-cols-3 gap-2 rounded-2xl bg-brand-cream p-1.5">
               {(Object.keys(TEXT_SIZES) as TextSize[]).map((size, i) => {
                 const on = prefs.textSize === size;

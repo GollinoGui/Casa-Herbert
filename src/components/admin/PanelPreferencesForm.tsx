@@ -94,25 +94,25 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
           Preferências salvas.
         </span>
       ) : dirty ? (
-        <span className="text-sm text-brand-graphite/60">Há mudanças não salvas.</span>
+        <span className="text-sm text-brand-graphite/70">Há mudanças não salvas.</span>
       ) : null}
     </div>
   );
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-serif text-xl text-brand-forest">Página Início</h2>
-            <Link href="/admin" className="text-xs font-medium text-brand-moss hover:underline">
+            <Link href="/admin" className="alvo-toque text-xs font-medium text-brand-moss hover:underline">
               Ver o Início
             </Link>
           </div>
           <div className="space-y-5">
             {DASHBOARD_GROUPS.map((group) => (
               <fieldset key={group.title}>
-                <legend className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/60">
+                <legend className="mb-1 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">
                   {group.title}
                 </legend>
                 <div className="divide-y divide-brand-beige/60">
@@ -157,7 +157,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-brand-graphite/50">Conta desde o último atendimento concluído.</p>
+              <p className="mt-1 text-xs text-brand-graphite/70">Conta desde o último atendimento concluído.</p>
             </div>
             <div className="sm:col-span-2">
               <FieldLabel htmlFor="pref-goal">Meta de entradas do mês</FieldLabel>
@@ -168,7 +168,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
                 placeholder="Sem meta"
                 onChange={(v) => setPrefs((p) => ({ ...p, monthlyGoalCents: v ?? 0 }))}
               />
-              <p className="mt-1 text-xs text-brand-graphite/50">
+              <p className="mt-1 text-xs text-brand-graphite/70">
                 O bloco “Meta do mês” compara com o que entrou no caixa e com o que ainda está marcado até o fim do mês.
               </p>
             </div>
@@ -177,11 +177,11 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
 
         <Card className="p-5 sm:p-6">
           <h2 className="mb-1 font-serif text-xl text-brand-forest">Ordem do Início</h2>
-          <p className="mb-4 text-sm text-brand-graphite/60">Use as setas para subir ou descer cada parte da página.</p>
+          <p className="mb-4 text-sm text-brand-graphite/70">Use as setas para subir ou descer cada parte da página.</p>
           <ol className="space-y-2">
             {prefs.dashboardOrder.map((key, i) => (
               <li key={key} className="flex items-center gap-2 rounded-xl border border-brand-beige bg-white py-1.5 pl-3 pr-1.5">
-                <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-brand-graphite/40">{i + 1}</span>
+                <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-brand-graphite/70">{i + 1}</span>
                 <span className="min-w-0 flex-1 text-sm text-brand-graphite">{DASHBOARD_SECTIONS[key]}</span>
                 <button
                   type="button"
@@ -208,7 +208,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
 
         <Card className="p-5 sm:p-6">
           <h2 className="mb-4 font-serif text-xl text-brand-forest">Agenda e vendas</h2>
-          <div className="grid gap-4 px-0 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 px-0 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="pref-slot">Linhas da agenda a cada</FieldLabel>
               <Select
@@ -237,7 +237,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-brand-graphite/50">Em vendas, compras e pagamentos. Dá para trocar em cada um.</p>
+              <p className="mt-1 text-xs text-brand-graphite/70">Em vendas, compras e pagamentos. Dá para trocar em cada um.</p>
             </div>
             <div className="sm:col-span-2">
               <Switch
@@ -279,7 +279,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-serif text-xl text-brand-forest">Relatórios</h2>
-            <Link href="/admin/relatorios" className="text-xs font-medium text-brand-moss hover:underline">
+            <Link href="/admin/relatorios" className="alvo-toque text-xs font-medium text-brand-moss hover:underline">
               Ver os Relatórios
             </Link>
           </div>
@@ -298,7 +298,7 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-brand-graphite/50">Dá para trocar no filtro a qualquer momento.</p>
+              <p className="mt-1 text-xs text-brand-graphite/70">Dá para trocar no filtro a qualquer momento.</p>
             </div>
             <div>
               <FieldLabel htmlFor="pref-ranking">Itens nos rankings</FieldLabel>
@@ -313,14 +313,14 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-brand-graphite/50">Serviços, produtos e formas de pagamento.</p>
+              <p className="mt-1 text-xs text-brand-graphite/70">Serviços, produtos e formas de pagamento.</p>
             </div>
           </div>
 
           <div className="space-y-5">
             {REPORT_GROUPS.map((group) => (
               <fieldset key={group.title}>
-                <legend className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-graphite/60">
+                <legend className="mb-1 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-brand-graphite/70">
                   {group.title}
                 </legend>
                 <div className="divide-y divide-brand-beige/60">

@@ -100,7 +100,7 @@ export function FilterBar({
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
-          className="flex items-center gap-2 text-sm font-medium text-brand-graphite"
+          className="alvo-toque flex items-center gap-2 text-sm font-medium text-brand-graphite"
         >
           <Filter size={16} /> Filtros{activeCount ? ` (${activeCount})` : ""}
         </button>
@@ -112,7 +112,7 @@ export function FilterBar({
           <div className="flex flex-wrap items-end gap-2">
             <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
               <label className="min-w-0">
-                <span className="mb-1 block text-xs font-medium text-brand-graphite/60">{dateLabel}: de</span>
+                <span className="mb-1 block text-xs font-medium text-brand-graphite/70">{dateLabel}: de</span>
                 <Input
                   type="date"
                   className="!py-2"
@@ -121,7 +121,7 @@ export function FilterBar({
                 />
               </label>
               <label className="min-w-0">
-                <span className="mb-1 block text-xs font-medium text-brand-graphite/60">até</span>
+                <span className="mb-1 block text-xs font-medium text-brand-graphite/70">até</span>
                 <Input
                   type="date"
                   className="!py-2"
@@ -139,7 +139,7 @@ export function FilterBar({
                     type="button"
                     onClick={() => update({ de: p.from, ate: p.to })}
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                      "alvo-cheio rounded-full border px-3 py-1.5 text-xs font-medium transition",
                       active
                         ? "border-brand-forest bg-brand-forest text-brand-ink"
                         : "border-brand-beige text-brand-graphite/70 hover:border-brand-moss"
@@ -153,7 +153,7 @@ export function FilterBar({
                 type="button"
                 onClick={() => update({ de: "todos", ate: "" })}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  "alvo-cheio rounded-full border px-3 py-1.5 text-xs font-medium transition",
                   !current.dateFrom && !current.dateTo
                     ? "border-brand-forest bg-brand-forest text-brand-ink"
                     : "border-brand-beige text-brand-graphite/70 hover:border-brand-moss"
@@ -168,9 +168,9 @@ export function FilterBar({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {fields.includes("customer") ? (
             <label className="col-span-2 min-w-0 sm:col-span-1">
-              <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Cliente</span>
+              <span className="mb-1 block text-xs font-medium text-brand-graphite/70">Cliente</span>
               <div className="relative">
-                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
                 <Input
                   className="!py-2 pl-8"
                   value={customer}
@@ -182,7 +182,7 @@ export function FilterBar({
           ) : null}
           {fields.includes("product") ? (
             <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Produto</span>
+              <span className="mb-1 block text-xs font-medium text-brand-graphite/70">Produto</span>
               <FilterSelect
                 value={current.productId}
                 onChange={(v) => update({ produto: v })}
@@ -195,7 +195,7 @@ export function FilterBar({
           ) : null}
           {fields.includes("service") ? (
             <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Serviço</span>
+              <span className="mb-1 block text-xs font-medium text-brand-graphite/70">Serviço</span>
               <FilterSelect
                 value={current.serviceId}
                 onChange={(v) => update({ servico: v })}
@@ -208,7 +208,7 @@ export function FilterBar({
           ) : null}
           {fields.includes("status") ? (
             <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Situação</span>
+              <span className="mb-1 block text-xs font-medium text-brand-graphite/70">Situação</span>
               <FilterSelect
                 value={current.status}
                 onChange={(v) => update({ status: v })}
@@ -222,11 +222,11 @@ export function FilterBar({
           {fields.includes("value") ? (
             <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2 sm:col-span-1">
               <label className="min-w-0">
-                <span className="mb-1 block text-xs font-medium text-brand-graphite/60">Valor de R$</span>
+                <span className="mb-1 block text-xs font-medium text-brand-graphite/70">Valor de R$</span>
                 <Input className="!py-2" inputMode="decimal" value={min} placeholder="0" onChange={(e) => setMin(e.target.value)} />
               </label>
               <label className="min-w-0">
-                <span className="mb-1 block text-xs font-medium text-brand-graphite/60">até R$</span>
+                <span className="mb-1 block text-xs font-medium text-brand-graphite/70">até R$</span>
                 <Input className="!py-2" inputMode="decimal" value={max} placeholder="—" onChange={(e) => setMax(e.target.value)} />
               </label>
             </div>

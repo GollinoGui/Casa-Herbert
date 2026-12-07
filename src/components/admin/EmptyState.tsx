@@ -20,7 +20,7 @@ export function EmptyState({
     <div className={cn("flex flex-col items-center text-center", compact ? "px-4 py-6" : "px-4 py-10", className)}>
       <BotanicalBranch draw className={cn("text-brand-sage", compact ? "h-12 w-10" : "h-20 w-16")} strokeWidth={1.5} />
       <p className={cn("mt-3 font-serif text-brand-forest", compact ? "text-base" : "text-lg")}>{title}</p>
-      {hint ? <p className="mt-1 max-w-sm text-sm text-brand-graphite/60">{hint}</p> : null}
+      {hint ? <p className="mt-1 max-w-sm text-sm text-brand-graphite/70">{hint}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

@@ -365,7 +365,7 @@ export function NewAppointmentModal({
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-moss/40 bg-brand-cream/50 px-4 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-brand-graphite">{selectedCustomer.fullName}</p>
-                    <p className="text-xs text-brand-graphite/60">{formatPhoneDisplay(selectedCustomer.phone)}</p>
+                    <p className="text-xs text-brand-graphite/70">{formatPhoneDisplay(selectedCustomer.phone)}</p>
                   </div>
                   <button
                     type="button"
@@ -380,7 +380,7 @@ export function NewAppointmentModal({
                   <div className="relative">
                     <Search
                       size={15}
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70"
                     />
                     <Input
                       value={customerQuery}
@@ -397,7 +397,7 @@ export function NewAppointmentModal({
                       className="pl-9"
                     />
                   </div>
-                  <p id="customer-search-hint" className="mt-1.5 text-xs text-brand-graphite/60">
+                  <p id="customer-search-hint" className="mt-1.5 text-xs text-brand-graphite/70">
                     Basta o começo do nome (ex.: &quot;mari&quot;) ou parte do telefone. Depois clique no cliente.
                   </p>
                   <ul className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-brand-beige">
@@ -435,7 +435,7 @@ export function NewAppointmentModal({
                             className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-brand-cream"
                           >
                             <span className="truncate font-medium text-brand-graphite">{c.fullName}</span>
-                            <span className="shrink-0 text-xs text-brand-graphite/60">{formatPhoneDisplay(c.phone)}</span>
+                            <span className="shrink-0 text-xs text-brand-graphite/70">{formatPhoneDisplay(c.phone)}</span>
                           </button>
                         </li>
                       ))
@@ -633,7 +633,7 @@ export function NewAppointmentModal({
                     <button
                       type="button"
                       aria-label={`Remover ${line.product.name}`}
-                      className="p-1 text-brand-graphite/50 hover:text-red-600"
+                      className="p-1 text-brand-graphite/70 hover:text-red-600"
                       onClick={() => setProductLines((prev) => prev.filter((l) => l !== line))}
                     >
                       <Trash2 size={15} />
@@ -656,7 +656,7 @@ export function NewAppointmentModal({
                 <Plus size={14} /> Adicionar produto
               </Button>
             )}
-            <p className="mt-1.5 text-xs text-brand-graphite/50">O estoque só baixa quando você finalizar o atendimento.</p>
+            <p className="mt-1.5 text-xs text-brand-graphite/70">O estoque só baixa quando você finalizar o atendimento.</p>
           </div>
 
           {priceCents != null || productLines.length > 0 ? (
@@ -705,7 +705,7 @@ export function NewAppointmentModal({
           <p className="text-sm text-brand-graphite/70">
             Depois de salvar, abre o atendimento para você concluir: receber, concluir sem venda ou usar sessão de pacote.
           </p>
-          <p className="text-xs text-brand-graphite/60">Se a data foi digitada errada, volte e corrija.</p>
+          <p className="text-xs text-brand-graphite/70">Se a data foi digitada errada, volte e corrija.</p>
           <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="ghost" onClick={() => setConfirmPast(null)} disabled={savingPast}>
               Voltar e corrigir

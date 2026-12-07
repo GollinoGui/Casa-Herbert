@@ -39,9 +39,9 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.length === 0 ? (
-          <p className="text-sm text-brand-graphite/60">Nenhum item na galeria.</p>
+          <p className="text-sm text-brand-graphite/70">Nenhum item na galeria.</p>
         ) : (
           items.map((item) => (
             <Card key={item.id} className={cn("p-3", !item.isPublished && "opacity-60")}>
@@ -54,7 +54,7 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
               />
               <div className="mt-3">
                 <p className="text-sm font-medium text-brand-graphite">{item.caption || "Sem legenda"}</p>
-                <p className="text-xs text-brand-graphite/60">{item.category}</p>
+                <p className="text-xs text-brand-graphite/70">{item.category}</p>
                 <div className="mt-2 flex items-center justify-between">
                   <span
                     className={cn(
@@ -66,7 +66,7 @@ export function GalleryManager({ items }: { items: GalleryItem[] }) {
                   </span>
                   <button
                     onClick={() => handleDelete(item.id)}
-                    className="-mr-1.5 rounded-lg p-2 text-brand-graphite/50 hover:bg-red-50 hover:text-red-600"
+                    className="-mr-1.5 rounded-lg p-2 text-brand-graphite/70 hover:bg-red-50 hover:text-red-600"
                     aria-label="Remover"
                   >
                     <Trash2 size={16} />
@@ -137,7 +137,7 @@ function GalleryFormModal({ open, onClose, onSaved }: { open: boolean; onClose: 
             placeholder="Ex.: resultados"
             required
           />
-          <p className="mt-1.5 text-xs text-brand-graphite/50">
+          <p className="mt-1.5 text-xs text-brand-graphite/70">
             A seção &quot;Resultados&quot; da página inicial mostra os itens da categoria &quot;resultados&quot;.
           </p>
         </div>

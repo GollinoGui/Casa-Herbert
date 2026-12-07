@@ -62,7 +62,7 @@ export function BlockedSlotsManager({ blockedSlots }: { blockedSlots: BlockedSlo
 
       <div className="space-y-3">
         {blockedSlots.length === 0 ? (
-          <p className="text-sm text-brand-graphite/60">Nenhum bloqueio cadastrado.</p>
+          <p className="text-sm text-brand-graphite/70">Nenhum bloqueio cadastrado.</p>
         ) : (
           blockedSlots.map((b) => (
             <div key={b.id} className="flex items-start justify-between gap-4 rounded-2xl border border-brand-beige bg-white p-4">
@@ -73,12 +73,12 @@ export function BlockedSlotsManager({ blockedSlots }: { blockedSlots: BlockedSlo
                     : `${formatShortDatePtBR(b.startDate)} — ${formatShortDatePtBR(b.endDate)}`}
                   {b.isFullDay ? " · Dia inteiro" : ` · ${b.startTime}–${b.endTime}`}
                 </p>
-                <p className="text-sm text-brand-graphite/60">{BLOCK_REASON_LABELS[b.reason] ?? b.reason}</p>
-                {b.notes ? <p className="mt-1 text-xs text-brand-graphite/50">{b.notes}</p> : null}
+                <p className="text-sm text-brand-graphite/70">{BLOCK_REASON_LABELS[b.reason] ?? b.reason}</p>
+                {b.notes ? <p className="mt-1 text-xs text-brand-graphite/70">{b.notes}</p> : null}
               </div>
               <button
                 onClick={() => handleDelete(b.id)}
-                className="-mr-1 -mt-1 shrink-0 rounded-lg p-2 text-brand-graphite/50 hover:bg-red-50 hover:text-red-600"
+                className="-mr-1 -mt-1 shrink-0 rounded-lg p-2 text-brand-graphite/70 hover:bg-red-50 hover:text-red-600"
                 aria-label="Remover"
               >
                 <Trash2 size={16} />

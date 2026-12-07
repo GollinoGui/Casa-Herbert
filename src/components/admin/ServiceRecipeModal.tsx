@@ -78,7 +78,7 @@ export function ServiceRecipeModal({
       </p>
 
       {lines.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-brand-beige px-4 py-6 text-center text-sm text-brand-graphite/60">
+        <p className="rounded-xl border border-dashed border-brand-beige px-4 py-6 text-center text-sm text-brand-graphite/70">
           Este serviço ainda não gasta nenhum produto do estoque.
         </p>
       ) : (
@@ -119,7 +119,7 @@ export function ServiceRecipeModal({
                 <button
                   type="button"
                   onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-brand-graphite/60 hover:bg-brand-cream hover:text-red-700"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-brand-graphite/70 hover:bg-brand-cream hover:text-red-700"
                   aria-label={`Tirar ${current?.name ?? fallbackName ?? "produto"}`}
                 >
                   <Trash2 size={16} />
@@ -139,7 +139,7 @@ export function ServiceRecipeModal({
           <Plus size={16} /> Adicionar produto
         </Button>
       ) : products.length === 0 ? (
-        <p className="mt-3 text-xs text-brand-graphite/60">Cadastre os produtos em Estoque para montar o consumo.</p>
+        <p className="mt-3 text-xs text-brand-graphite/70">Cadastre os produtos em Estoque para montar o consumo.</p>
       ) : null}
 
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}

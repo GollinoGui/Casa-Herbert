@@ -90,7 +90,7 @@ export function PageHeader({ eyebrow, title, guide, guideKey, actions }: PageHea
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.06 + i * 0.05, duration: 0.3 }}
                     >
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-brand-moss">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold text-brand-moss">
                         {i + 1}
                       </span>
                       <span className="max-w-[70ch]">{step}</span>

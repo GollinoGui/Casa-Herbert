@@ -31,7 +31,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
         {problem?.action ?? "Aguarde..."}
       </Button>
       {problem?.kind === "server" && error.digest ? (
-        <p className="mt-4 text-xs text-brand-graphite/50">Código para o suporte: {error.digest}</p>
+        <p className="mt-4 text-xs text-brand-graphite/70">Código para o suporte: {error.digest}</p>
       ) : null}
     </div>
   );

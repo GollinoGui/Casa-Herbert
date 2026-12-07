@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils/cn";
 import { formatPhoneInput } from "@/lib/utils/phone";
@@ -15,7 +15,7 @@ export function FieldError({ children }: { children?: ReactNode }) {
 
 // 16px no mobile: abaixo disso o Safari do iOS dá zoom na página ao focar o campo.
 const baseInputClass =
-  "w-full rounded-xl border border-brand-beige bg-white px-4 py-3 text-base text-brand-graphite sm:text-sm placeholder:text-brand-graphite/40 outline-none transition focus:border-brand-moss focus:ring-2 focus:ring-brand-sage/30";
+  "w-full rounded-xl border border-brand-graphite/55 bg-white px-4 py-3 text-base text-brand-graphite sm:text-sm placeholder:text-brand-graphite/65 outline-none transition focus:border-brand-moss focus:ring-2 focus:ring-brand-sage/30";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
@@ -30,12 +30,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   }
 );
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, ...props },
-  ref
-) {
-  return <select ref={ref} className={cn(baseInputClass, "cursor-pointer bg-white", className)} {...props} />;
-});
+export { Select } from "@/components/ui/Select";
 
 type InputProps = InputHTMLAttributes<HTMLInputElement>;
 

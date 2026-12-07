@@ -34,7 +34,7 @@ export function CustomerPicker({ customers: listed, value, onChange, emptyLabel 
       <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-moss/40 bg-brand-cream/50 px-4 py-2.5">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-brand-graphite">{selected.fullName}</p>
-          <p className="text-xs text-brand-graphite/60">{formatPhoneDisplay(selected.phone)}</p>
+          <p className="text-xs text-brand-graphite/70">{formatPhoneDisplay(selected.phone)}</p>
         </div>
         <button type="button" onClick={() => onChange("")} className="shrink-0 text-xs font-medium text-brand-moss hover:underline">
           Trocar
@@ -61,7 +61,7 @@ export function CustomerPicker({ customers: listed, value, onChange, emptyLabel 
   return (
     <div>
       <div className="relative">
-        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
         <Input
           value={query}
           onChange={(e) => {
@@ -110,7 +110,7 @@ export function CustomerPicker({ customers: listed, value, onChange, emptyLabel 
                   className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-brand-cream"
                 >
                   <span className="truncate font-medium text-brand-graphite">{c.fullName}</span>
-                  <span className="shrink-0 text-xs text-brand-graphite/60">{formatPhoneDisplay(c.phone)}</span>
+                  <span className="shrink-0 text-xs text-brand-graphite/70">{formatPhoneDisplay(c.phone)}</span>
                 </button>
               </li>
             ))
@@ -127,7 +127,7 @@ export function CustomerPicker({ customers: listed, value, onChange, emptyLabel 
           </li>
         </ul>
       ) : (
-        <p className="mt-1.5 text-xs text-brand-graphite/60">
+        <p className="mt-1.5 text-xs text-brand-graphite/70">
           Basta o começo do nome (ex.: &quot;mari&quot;) ou parte do telefone. {emptyLabel} se não escolher ninguém.
         </p>
       )}
@@ -190,7 +190,7 @@ function QuickCreate({
         aria-label="WhatsApp com DDD"
         autoFocus={typedPhone}
       />
-      <p className="text-xs text-brand-graphite/60">E-mail e aniversário dá para completar depois, em Clientes.</p>
+      <p className="text-xs text-brand-graphite/70">E-mail e aniversário dá para completar depois, em Clientes.</p>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" className="!px-3 !py-2" onClick={onCancel}>

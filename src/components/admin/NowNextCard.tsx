@@ -90,16 +90,16 @@ export function NowNextCard({
             <Timer size={20} strokeWidth={1.75} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-medium text-brand-graphite/60">
+            <span className="block text-xs font-medium text-brand-graphite/70">
               Próximo · {next.startTime} <span className="text-brand-moss">({untilLabel(timeToMinutes(next.startTime) - nowMin)})</span>
             </span>
             <span className="block truncate text-lg font-semibold text-brand-graphite">{next.customer.fullName}</span>
-            <span className="block truncate text-xs text-brand-graphite/60">
+            <span className="block truncate text-xs text-brand-graphite/70">
               {serviceWithSession(next)}
               {next.status === "PENDING" ? " · ainda não confirmado" : ""}
             </span>
           </span>
-          <ArrowRight size={16} className="shrink-0 text-brand-graphite/40 transition group-hover:translate-x-0.5" aria-hidden="true" />
+          <ArrowRight size={16} className="shrink-0 text-brand-graphite/70 transition group-hover:translate-x-0.5" aria-hidden="true" />
         </button>
       ) : null}
     </div>

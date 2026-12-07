@@ -60,7 +60,7 @@ function PercentInput({ label, bps, onChange }: { label: string; bps: number; on
 function InstallmentFees({ label, fees, onChange }: { label: string; fees: number[]; onChange: (fees: number[]) => void }) {
   return (
     <div className="sm:col-span-3">
-      <p className="mb-2 text-xs text-brand-graphite/60">
+      <p className="mb-2 text-xs text-brand-graphite/70">
         Parcelado: taxa por número de parcelas. Sem parcela cadastrada, o crédito só passa à vista.
       </p>
       {fees.length ? (
@@ -79,7 +79,7 @@ function InstallmentFees({ label, fees, onChange }: { label: string; fees: numbe
                   type="button"
                   onClick={() => onChange(fees.slice(0, -1))}
                   aria-label={`Tirar ${i + 2} parcelas`}
-                  className="rounded-lg p-1 text-brand-graphite/50 hover:bg-brand-cream hover:text-brand-graphite"
+                  className="rounded-lg p-1 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-graphite"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -116,11 +116,11 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Formas de pagamento</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Desligue as que o salão não aceita — elas somem das telas de venda, recebimento, compra e pagamento de conta. Vendas
         antigas continuam mostrando o nome. Dá para trocar o nome (ex.: “Cartão de crédito” → “Crédito”).
       </p>
-      <p className="mb-5 -mt-3 text-sm text-brand-graphite/60">
+      <p className="mb-5 -mt-3 text-sm text-brand-graphite/70">
         <strong>Taxa da maquininha</strong>: a cada venda recebida nessa forma, o sistema lança a taxa como saída no extrato
         (ex.: 3,49% de R$ 100,00 = R$ 3,49). No crédito, a taxa muda com o número de parcelas: cadastre a de cada uma
         abaixo do à vista. Mudar a taxa vale só para os próximos recebimentos.
@@ -141,7 +141,7 @@ export function PaymentMethodsForm({ methods }: { methods: PaymentMethodOption[]
               onChange={(e) => patch(i, { label: e.target.value })}
             />
             {m.value === "dinheiro" ? (
-              <span className="px-2 text-xs text-brand-graphite/50 sm:w-36">Sem taxa</span>
+              <span className="px-2 text-xs text-brand-graphite/70 sm:w-36">Sem taxa</span>
             ) : (
               <label className="flex items-center gap-2 text-xs text-brand-graphite/70 sm:w-36">
                 Taxa
@@ -244,7 +244,7 @@ export function PayableCategoriesForm({
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Categorias de contas a pagar</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         As opções de “Categoria” em Contas a pagar e Contas fixas. Use as setas para mudar a ordem. Categoria já usada em alguma
         conta não pode ser apagada — desative, e as contas antigas continuam com o nome.
       </p>
@@ -270,7 +270,7 @@ export function PayableCategoriesForm({
               </div>
               <div className="min-w-0">
                 <Input aria-label="Nome da categoria" value={c.label} maxLength={60} onChange={(e) => patch(c.key, { label: e.target.value })} />
-                <p className="mt-1 px-1 text-xs text-brand-graphite/50">
+                <p className="mt-1 px-1 text-xs text-brand-graphite/70">
                   {!c.slug ? "Nova — salve para usar" : used ? `Usada em ${used} conta(s)` : "Ainda não usada"}
                 </p>
               </div>
@@ -321,7 +321,7 @@ export function PayableCategoriesForm({
             Categorias salvas.
           </span>
         ) : dirty ? (
-          <span className="text-sm text-brand-graphite/60">Há mudanças não salvas.</span>
+          <span className="text-sm text-brand-graphite/70">Há mudanças não salvas.</span>
         ) : null}
       </div>
     </Card>

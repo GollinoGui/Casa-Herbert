@@ -58,7 +58,7 @@ export function CardFeeNotice({ method, installments, amountCents }: { method: P
       Taxa da maquininha ({fin.methodLabel(method)}
       {how} · {percent(bps)}): <strong className="tabular-nums">− {formatBRL(fee)}</strong>. Entra líquido{" "}
       <strong className="tabular-nums">{formatBRL(amountCents - fee)}</strong>
-      <span className="block text-xs text-brand-graphite/60">
+      <span className="block text-xs text-brand-graphite/70">
         A taxa é lançada sozinha no extrato como saída do banco, com o nome da venda.
       </span>
     </p>

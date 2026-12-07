@@ -153,7 +153,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
                     <p className="font-medium text-brand-graphite">{sale.customer?.fullName ?? "Venda avulsa"}</p>
                     <SaleStatusBadge status={sale.status} partial={sale.paidCents > 0} />
                   </div>
-                  <p className="mt-0.5 text-xs text-brand-graphite/60">
+                  <p className="mt-0.5 text-xs text-brand-graphite/70">
                     {formatShortDatePtBR(sale.saleDate)}
                     {sale.paymentMethod ? ` · ${fin.methodLabel(sale.paymentMethod)}` : ""}
                     {sale.creditCents > 0 ? ` · ${formatBRL(sale.creditCents)} pago com saldo` : ""}
@@ -161,19 +161,19 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
                   </p>
                   <p className="mt-1.5 text-brand-graphite/80">{describeItems(items)}</p>
                   {others.length > 0 ? (
-                    <p className="mt-0.5 text-xs text-brand-graphite/50">
+                    <p className="mt-0.5 text-xs text-brand-graphite/70">
                       Na mesma venda: {describeItems(others)} (em {isProducts ? "Serviços" : "Vendas"})
                     </p>
                   ) : null}
-                  {sale.notes ? <p className="mt-1 whitespace-pre-line text-xs text-brand-graphite/50">{sale.notes}</p> : null}
+                  {sale.notes ? <p className="mt-1 whitespace-pre-line text-xs text-brand-graphite/70">{sale.notes}</p> : null}
                 </div>
                 <div className="text-right">
                   <p className="text-base font-semibold tabular-nums text-brand-graphite">{formatBRL(totalCents)}</p>
                   {others.length > 0 ? (
-                    <p className="text-xs text-brand-graphite/50">venda toda {formatBRL(sale.totalCents)}</p>
+                    <p className="text-xs text-brand-graphite/70">venda toda {formatBRL(sale.totalCents)}</p>
                   ) : null}
                   {sale.discountCents > 0 ? (
-                    <p className="text-xs text-brand-graphite/50">desconto {formatBRL(sale.discountCents)}</p>
+                    <p className="text-xs text-brand-graphite/70">desconto {formatBRL(sale.discountCents)}</p>
                   ) : null}
                   {sale.status === "open" ? (
                     <p className="text-xs font-medium text-amber-800">
@@ -215,7 +215,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
         <section className="space-y-2">
           <div>
             <h2 className="font-serif text-lg text-brand-forest">Feitos sem venda no período</h2>
-            <p className="text-xs text-brand-graphite/60">
+            <p className="text-xs text-brand-graphite/70">
               Sessões de pacote (o valor entrou na venda do pacote) e atendimentos concluídos sem venda. Não somam no total acima.
             </p>
           </div>
@@ -231,7 +231,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
               >
                 <div className="min-w-0">
                   <p className="font-medium text-brand-graphite">{a.customer.fullName}</p>
-                  <p className="mt-0.5 text-xs text-brand-graphite/60">
+                  <p className="mt-0.5 text-xs text-brand-graphite/70">
                     {formatShortDatePtBR(a.date)} · {a.startTime}
                   </p>
                   <p className="mt-1.5 text-brand-graphite/80">{a.service.name}</p>

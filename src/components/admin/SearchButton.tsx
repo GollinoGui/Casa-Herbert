@@ -20,7 +20,7 @@ export function SearchButton({ className, withHint }: { className?: string; with
       {withHint ? (
         <>
           <span className="text-sm">Buscar</span>
-          <kbd className="rounded-md border border-brand-beige px-1.5 py-0.5 text-[10px] text-brand-graphite/50">Ctrl K</kbd>
+          <kbd className="rounded-md border border-brand-beige px-1.5 py-0.5 text-xs text-brand-graphite/70">Ctrl K</kbd>
         </>
       ) : null}
     </button>

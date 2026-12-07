@@ -92,19 +92,19 @@ export function CustomerRecordsCard({
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-beige bg-brand-cream/40 px-3 py-2.5 text-sm">
         <p className="flex items-center gap-2 text-brand-graphite/80">
-          <ShieldCheck size={16} className={consented ? "text-brand-moss" : "text-brand-graphite/40"} aria-hidden="true" />
+          <ShieldCheck size={16} className={consented ? "text-brand-moss" : "text-brand-graphite/70"} aria-hidden="true" />
           {consented
             ? `Fotos autorizadas pela cliente em ${formatShortDatePtBR(customer.photoConsentAt!.slice(0, 10))}.`
             : "Fotos só com a autorização da cliente."}
         </p>
-        <button type="button" onClick={toggleConsent} disabled={busy} className="text-xs font-medium text-brand-moss hover:underline">
+        <button type="button" onClick={toggleConsent} disabled={busy} className="alvo-toque text-xs font-medium text-brand-moss hover:underline">
           {consented ? "Retirar autorização" : "A cliente autorizou"}
         </button>
       </div>
 
       {adding ? (
         <form onSubmit={handleCreate} className="mb-4 space-y-3 rounded-xl border border-brand-beige p-3">
-          <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_1fr]">
             <div>
               <FieldLabel htmlFor="rec-date">Data</FieldLabel>
               <Input id="rec-date" type="date" value={date} max={todayDateStr()} onChange={(e) => setDate(e.target.value)} required />
@@ -120,7 +120,7 @@ export function CustomerRecordsCard({
               />
             </div>
           </div>
-          <p className="text-xs text-brand-graphite/50">Registre o cuidado e a evolução, sem diagnóstico. As fotos entram depois de salvar.</p>
+          <p className="text-xs text-brand-graphite/70">Registre o cuidado e a evolução, sem diagnóstico. As fotos entram depois de salvar.</p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
               Cancelar
@@ -263,10 +263,10 @@ function RecordItem({
               </label>
             </>
           ) : null}
-          <button type="button" onClick={() => setEditing((v) => !v)} className="min-h-9 rounded-full px-2.5 text-xs font-medium text-brand-moss hover:bg-brand-sage/10">
+          <button type="button" onClick={() => setEditing((v) => !v)} className="alvo-cheio min-h-9 rounded-full px-2.5 text-xs font-medium text-brand-moss hover:bg-brand-sage/10">
             Editar
           </button>
-          <button type="button" onClick={onDelete} aria-label="Apagar registro" className="rounded-full p-2 text-brand-graphite/50 hover:text-red-600">
+          <button type="button" onClick={onDelete} aria-label="Apagar registro" className="alvo-toque rounded-full p-2 text-brand-graphite/70 hover:text-red-600">
             <Trash2 size={14} />
           </button>
         </div>
@@ -296,7 +296,7 @@ function RecordItem({
                   <img src={photo.url} alt={`Foto de ${formatShortDatePtBR(record.date)}`} className="h-20 w-20 object-cover" loading="lazy" />
                 </button>
               ) : (
-                <span className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed border-brand-beige text-brand-graphite/40">
+                <span className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed border-brand-beige text-brand-graphite/70">
                   <ImageOff size={18} aria-label="Foto indisponível" />
                 </span>
               )}
@@ -304,7 +304,7 @@ function RecordItem({
                 type="button"
                 onClick={() => removePhoto(photo.id)}
                 aria-label="Apagar foto"
-                className="absolute -right-1.5 -top-1.5 rounded-full bg-snow p-1 text-brand-graphite/60 shadow-softer hover:text-red-600"
+                className="absolute -right-1.5 -top-1.5 rounded-full bg-snow p-1 text-brand-graphite/70 shadow-softer hover:text-red-600"
               >
                 <X size={12} />
               </button>

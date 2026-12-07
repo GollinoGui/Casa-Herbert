@@ -67,7 +67,7 @@ export function WaitlistManager({ entries, openings }: { entries: WaitlistEntry[
               <h2 className="mb-2 font-serif text-lg text-brand-forest">
                 {formatWeekdayPtBR(date)}, {formatShortDatePtBR(date)}
               </h2>
-              <ul data-cascata className="grid gap-3 md:grid-cols-2">
+              <ul data-cascata className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {list.map((entry) => {
                   const slot = openingById.get(entry.id);
                   const message = slot
@@ -79,17 +79,17 @@ export function WaitlistManager({ entries, openings }: { entries: WaitlistEntry[
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-medium text-brand-graphite">{entry.customer.fullName}</p>
-                            <p className="text-xs text-brand-graphite/60">
+                            <p className="text-xs text-brand-graphite/70">
                               {entry.serviceName ?? "Serviço a combinar"} · {PERIOD_LABEL[entry.period]}
                             </p>
                             {entry.notes ? <p className="mt-1 text-xs italic text-brand-graphite/70">{entry.notes}</p> : null}
                           </div>
                           {slot ? (
-                            <span className="shrink-0 rounded-full bg-brand-sage/20 px-2 py-0.5 text-[11px] font-semibold text-brand-moss">
+                            <span className="shrink-0 rounded-full bg-brand-sage/20 px-2 py-0.5 text-xs font-semibold text-brand-moss">
                               Vaga às {slot}
                             </span>
                           ) : (
-                            <span className="shrink-0 rounded-full bg-brand-cream px-2 py-0.5 text-[11px] font-medium text-brand-graphite/60">
+                            <span className="shrink-0 rounded-full bg-brand-cream px-2 py-0.5 text-xs font-medium text-brand-graphite/70">
                               Esperando
                             </span>
                           )}
@@ -205,7 +205,7 @@ export function WaitlistModal({
             <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} emptyLabel="Escolha a cliente" />
           </div>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="wl-date">Dia que ela queria</FieldLabel>
             <Input id="wl-date" type="date" min={todayDateStr()} value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -232,13 +232,13 @@ export function WaitlistModal({
             emptyText="Nenhum serviço encontrado."
             options={services.map((s) => ({ value: s.id, label: s.name }))}
           />
-          <p className="mt-1 text-xs text-brand-graphite/50">Com o serviço, o aviso de vaga considera a duração certa.</p>
+          <p className="mt-1 text-xs text-brand-graphite/70">Com o serviço, o aviso de vaga considera a duração certa.</p>
         </div>
         <div>
           <FieldLabel htmlFor="wl-notes">Observação (opcional)</FieldLabel>
           <Textarea id="wl-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: só depois das 16h" />
         </div>
-        <p className="flex items-start gap-2 text-xs text-brand-graphite/60">
+        <p className="flex items-start gap-2 text-xs text-brand-graphite/70">
           <CalendarCheck2 size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           Quando abrir um horário nesse dia (um cancelamento, por exemplo), o sino avisa.
         </p>

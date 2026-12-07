@@ -284,7 +284,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           {appointment ? (
             <p className="rounded-xl border border-brand-beige bg-brand-cream/40 px-4 py-2.5 text-sm font-medium text-brand-graphite">
               {appointment.customer.fullName}
-              <span className="font-normal text-brand-graphite/60"> · {appointment.service.name}</span>
+              <span className="font-normal text-brand-graphite/70"> · {appointment.service.name}</span>
             </p>
           ) : (
             <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} />
@@ -294,7 +294,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
         <div>
           <FieldLabel>Itens</FieldLabel>
           {lines.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-brand-beige px-4 py-4 text-center text-sm text-brand-graphite/50">
+            <p className="rounded-xl border border-dashed border-brand-beige px-4 py-4 text-center text-sm text-brand-graphite/70">
               Nenhum item. Adicione um produto, serviço ou item avulso.
             </p>
           ) : (
@@ -322,7 +322,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                     <button
                       type="button"
                       onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                      className="-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/50 hover:text-red-600"
+                      className="-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/70 hover:text-red-600"
                       aria-label={`Remover ${line.description}`}
                     >
                       <Trash2 size={16} />
@@ -419,11 +419,11 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                 </option>
               ))}
             </Select>
-            <p className="mt-1 text-xs text-brand-graphite/50">A comissão da venda vai para essa pessoa.</p>
+            <p className="mt-1 text-xs text-brand-graphite/70">A comissão da venda vai para essa pessoa.</p>
           </div>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="sale-discount">Desconto</FieldLabel>
             <MoneyInput id="sale-discount" value={discountCents} onChange={(v) => setDiscountCents(v ?? 0)} />
@@ -487,7 +487,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               <span>
                 Usar o saldo do cliente (<strong className="tabular-nums">{formatBRL(creditBalance)}</strong> guardado)
                 {creditUsed > 0 ? (
-                  <span className="block text-xs text-brand-graphite/60">
+                  <span className="block text-xs text-brand-graphite/70">
                     Pago com saldo: {formatBRL(creditUsed)}
                     {paymentMode === "full" ? ` · falta pagar ${formatBRL(total - creditUsed)}` : ""}
                   </span>
@@ -497,7 +497,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           ) : null}
 
           {paymentMode !== "open" && !(paymentMode === "full" && cashNow === 0 && creditUsed > 0) ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sale-method">Forma de pagamento</FieldLabel>
                 <Select id="sale-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
@@ -543,7 +543,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                 />
                 <span>
                   Sem troco agora: guardar {formatBRL(changeCents)} como saldo do cliente
-                  <span className="block text-xs text-brand-graphite/60">
+                  <span className="block text-xs text-brand-graphite/70">
                     {customerId
                       ? `Entram ${formatBRL(cashNow + changeCents)} no caixa, e o troco fica para a próxima vez.`
                       : "Escolha o cliente para guardar o troco no nome dele."}
@@ -554,7 +554,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           ) : null}
 
           {paymentMode !== "full" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sale-due">Cobrar até</FieldLabel>
                 <Input id="sale-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
@@ -634,7 +634,7 @@ export function ProductSearch({
     <div className="mt-3 rounded-xl border border-brand-beige p-2">
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
           <Input autoFocus className="!py-2 pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar produto" />
         </div>
         <Button type="button" variant="ghost" className="!px-3" onClick={onCancel}>
@@ -643,7 +643,7 @@ export function ProductSearch({
       </div>
       <ul className="mt-2 max-h-52 overflow-y-auto overscroll-contain">
         {matches.length === 0 ? (
-          <li className="px-3 py-2 text-sm text-brand-graphite/50">Nenhum produto encontrado.</li>
+          <li className="px-3 py-2 text-sm text-brand-graphite/70">Nenhum produto encontrado.</li>
         ) : (
           matches.map((p) => {
             const left = stockLeft(p.id);
@@ -656,7 +656,7 @@ export function ProductSearch({
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-brand-cream disabled:opacity-40"
                 >
                   <span className="min-w-0 truncate font-medium text-brand-graphite">{p.name}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-brand-graphite/60">
+                  <span className="shrink-0 text-xs tabular-nums text-brand-graphite/70">
                     {formatBRL(p.priceCents)} · {left > 0 ? `${left} em estoque` : "sem estoque"}
                   </span>
                 </button>

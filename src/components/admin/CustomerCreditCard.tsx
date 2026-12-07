@@ -56,7 +56,7 @@ export function CustomerCreditCard({ customerId, refreshKey }: { customerId: str
         {balance > 0 ? (
           <>
             Guardado: <strong className="font-serif text-xl tabular-nums text-brand-forest">{formatBRL(balance)}</strong>
-            <span className="block text-xs text-brand-graphite/50">Na próxima venda, marque “Usar o saldo do cliente”.</span>
+            <span className="block text-xs text-brand-graphite/70">Na próxima venda, marque “Usar o saldo do cliente”.</span>
           </>
         ) : (
           "Sem saldo guardado. O troco que ficar sem devolver na hora da venda aparece aqui."
@@ -69,7 +69,7 @@ export function CustomerCreditCard({ customerId, refreshKey }: { customerId: str
             <li key={e.id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-brand-graphite">{e.description}</p>
-                <p className="text-xs text-brand-graphite/50">{formatShortDatePtBR(salonDateOf(e.createdAt))}</p>
+                <p className="text-xs text-brand-graphite/70">{formatShortDatePtBR(salonDateOf(e.createdAt))}</p>
               </div>
               <span className={cn("shrink-0 font-medium tabular-nums", e.amountCents > 0 ? "text-brand-moss" : "text-brand-graphite/70")}>
                 {e.amountCents > 0 ? "+ " : "− "}
@@ -143,7 +143,7 @@ function AdjustCreditModal({
             ? "O valor sai do caixa e do saldo do cliente."
             : "Para dinheiro que o cliente deixou fora de uma venda. Entra no caixa e fica guardado no nome dele. Troco de venda se guarda na própria venda."}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="credit-amount">Valor</FieldLabel>
             <MoneyInput id="credit-amount" value={amount} allowEmpty onChange={setAmount} />

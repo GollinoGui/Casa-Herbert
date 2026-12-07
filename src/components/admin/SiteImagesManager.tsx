@@ -106,8 +106,8 @@ function PagePanel({ page, bySlot }: { page: SiteImagePage; bySlot: Map<string, 
 
       {page.sections.map((section) => (
         <section key={section.title} className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-brand-graphite/60">{section.title}</h3>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-brand-graphite/70">{section.title}</h3>
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {section.slots.map((slot) => (
               <SlotRow key={slot.key} slot={slot} current={bySlot.get(slot.key) ?? null} />
             ))}
@@ -117,10 +117,10 @@ function PagePanel({ page, bySlot }: { page: SiteImagePage; bySlot: Map<string, 
 
       {page.elsewhere?.length ? (
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-brand-graphite/60">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-brand-graphite/70">
             Outras fotos desta página
           </h3>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {page.elsewhere.map((item) => (
               <li
                 key={item.href}
@@ -186,9 +186,9 @@ function SlotRow({ slot, current }: { slot: SiteImageSlot; current: SiteImageSlo
             style={{ objectPosition: current.position ?? "center" }}
           />
         ) : (
-          <span className="flex h-full flex-col items-center justify-center gap-1 text-brand-graphite/40">
+          <span className="flex h-full flex-col items-center justify-center gap-1 text-brand-graphite/70">
             <Camera size={20} aria-hidden="true" />
-            <span className="text-[11px] font-medium">Sem foto</span>
+            <span className="text-xs font-medium">Sem foto</span>
           </span>
         )}
         {isPending ? (
@@ -200,13 +200,13 @@ function SlotRow({ slot, current }: { slot: SiteImageSlot; current: SiteImageSlo
 
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="truncate text-sm font-medium text-brand-graphite">{slot.label}</p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-brand-graphite/60">{slot.hint}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs text-brand-graphite/70">{slot.hint}</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-brand-beige/60 px-2 py-0.5 text-[11px] text-brand-graphite/70">
+          <span className="rounded-full bg-brand-beige/60 px-2 py-0.5 text-xs text-brand-graphite/70">
             {ASPECT_LABELS[slot.aspect]}
           </span>
           {current ? null : (
-            <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-[11px] text-brand-graphite/70">
+            <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-xs text-brand-graphite/70">
               Mostrando imagem ilustrativa
             </span>
           )}
@@ -226,7 +226,7 @@ function SlotRow({ slot, current }: { slot: SiteImageSlot; current: SiteImageSlo
             <>
               <Select
                 aria-label={`Recorte da foto: ${slot.label}`}
-                className="!w-auto !py-1.5 !pl-3 !pr-8 text-xs sm:!text-xs"
+                className="!w-auto gap-1.5 !px-3 !py-1.5 text-xs sm:!text-xs"
                 value={current.position ?? "center"}
                 onChange={(e) => handlePosition(e.target.value as ImagePosition)}
                 disabled={isPending}
@@ -240,7 +240,7 @@ function SlotRow({ slot, current }: { slot: SiteImageSlot; current: SiteImageSlo
               <Button
                 type="button"
                 variant="ghost"
-                className="!px-2.5 !py-1.5 text-xs text-brand-graphite/60 hover:text-red-600"
+                className="!px-2.5 !py-1.5 text-xs text-brand-graphite/70 hover:text-red-600"
                 onClick={() => {
                   if (confirm(`Tirar a foto de “${slot.label}”? O espaço volta para a imagem ilustrativa.`)) {
                     run(() => clearSlotImageAction(slot.key));
@@ -287,7 +287,7 @@ function LibraryPanel({ media, usage }: { media: Media[]; usage: Record<string, 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-beige pb-4">
         <div>
           <h2 className="font-serif text-xl text-brand-forest">Biblioteca</h2>
-          <p className="text-sm text-brand-graphite/60">
+          <p className="text-sm text-brand-graphite/70">
             Todas as fotos enviadas. Dá para enviar várias de uma vez e usar a mesma foto em mais de um lugar.
           </p>
         </div>
@@ -295,7 +295,7 @@ function LibraryPanel({ media, usage }: { media: Media[]; usage: Record<string, 
       </div>
 
       {media.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-brand-beige py-12 text-center text-sm text-brand-graphite/60">
+        <p className="rounded-2xl border border-dashed border-brand-beige py-12 text-center text-sm text-brand-graphite/70">
           Nenhuma foto enviada ainda.
         </p>
       ) : (
@@ -314,7 +314,7 @@ function LibraryPanel({ media, usage }: { media: Media[]; usage: Record<string, 
                 </div>
                 <div className="flex flex-1 items-start justify-between gap-2 p-2.5">
                   <p
-                    className={cn("line-clamp-2 min-w-0 text-xs", usedIn.length ? "text-brand-graphite/70" : "text-brand-graphite/40")}
+                    className={cn("line-clamp-2 min-w-0 text-xs", usedIn.length ? "text-brand-graphite/70" : "text-brand-graphite/70")}
                     title={usedIn.join("\n") || undefined}
                   >
                     {usedIn.length ? usedIn.join(", ") : "Não está em uso"}
@@ -324,7 +324,7 @@ function LibraryPanel({ media, usage }: { media: Media[]; usage: Record<string, 
                     onClick={() => handleDelete(item)}
                     disabled={deletingId === item.id}
                     className={cn(
-                      "-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/50 transition-colors hover:bg-red-50 hover:text-red-600",
+                      "-m-1 shrink-0 rounded-lg p-1.5 text-brand-graphite/70 transition-colors hover:bg-red-50 hover:text-red-600",
                       focusRing
                     )}
                     aria-label="Apagar foto"

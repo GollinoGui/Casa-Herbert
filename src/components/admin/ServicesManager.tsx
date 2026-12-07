@@ -126,7 +126,7 @@ export function ServicesManager({
         <button
           onClick={() => handleMove(service, "up")}
           disabled={index === 0 || isMoving}
-          className="rounded-lg p-1.5 text-brand-graphite/60 hover:bg-brand-cream hover:text-brand-forest disabled:opacity-30"
+          className="rounded-lg p-1.5 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-forest disabled:opacity-30"
           aria-label="Mover para cima"
         >
           <ArrowUp size={16} />
@@ -134,7 +134,7 @@ export function ServicesManager({
         <button
           onClick={() => handleMove(service, "down")}
           disabled={index === services.length - 1 || isMoving}
-          className="rounded-lg p-1.5 text-brand-graphite/60 hover:bg-brand-cream hover:text-brand-forest disabled:opacity-30"
+          className="rounded-lg p-1.5 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-forest disabled:opacity-30"
           aria-label="Mover para baixo"
         >
           <ArrowDown size={16} />
@@ -147,7 +147,7 @@ export function ServicesManager({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {siteEnabled ? (
-          <p className="max-w-xl text-sm text-brand-graphite/60">
+          <p className="max-w-xl text-sm text-brand-graphite/70">
             A ordem aqui é a do site e do carrossel &quot;Nossos cuidados&quot; da página inicial. Em cada serviço dá
             para escolher a foto do card e se ele aparece no carrossel.
           </p>
@@ -161,7 +161,7 @@ export function ServicesManager({
 
       <ul className="space-y-2 md:hidden">
         {services.length === 0 ? (
-          <li className="rounded-2xl border border-brand-beige bg-white px-4 py-8 text-center text-sm text-brand-graphite/50">
+          <li className="rounded-2xl border border-brand-beige bg-white px-4 py-8 text-center text-sm text-brand-graphite/70">
             Nenhum serviço cadastrado.
           </li>
         ) : (
@@ -175,10 +175,10 @@ export function ServicesManager({
                   {siteEnabled ? <ServiceThumb service={s} /> : null}
                   <div className="min-w-0">
                     <p className="font-medium text-brand-graphite">{s.name}</p>
-                    <p className="mt-0.5 text-xs text-brand-graphite/60">
+                    <p className="mt-0.5 text-xs text-brand-graphite/70">
                       {s.durationMinutes} min · {formatPrice(s.priceCents)}
                     </p>
-                    <p className="mt-0.5 text-xs text-brand-graphite/50">{recipeHint(recipes[s.id])}</p>
+                    <p className="mt-0.5 text-xs text-brand-graphite/70">{recipeHint(recipes[s.id])}</p>
                   </div>
                 </div>
                 {renderMoveButtons(s, index)}
@@ -205,7 +205,7 @@ export function ServicesManager({
 
       <div className="hidden overflow-x-auto rounded-2xl border border-brand-beige bg-white md:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-brand-beige bg-brand-cream/50 text-xs uppercase tracking-wide text-brand-graphite/60">
+          <thead className="border-b border-brand-beige bg-brand-cream/50 text-xs uppercase tracking-wide text-brand-graphite/70">
             <tr>
               <th className="px-4 py-3">Ordem</th>
               <th className="px-4 py-3">Nome</th>
@@ -218,7 +218,7 @@ export function ServicesManager({
           <tbody>
             {services.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-brand-graphite/50">
+                <td colSpan={6} className="px-4 py-8 text-center text-brand-graphite/70">
                   Nenhum serviço cadastrado.
                 </td>
               </tr>
@@ -231,7 +231,7 @@ export function ServicesManager({
                       {siteEnabled ? <ServiceThumb service={s} /> : null}
                       <div className="min-w-0">
                         <span className="font-medium text-brand-graphite">{s.name}</span>
-                        <p className="text-xs text-brand-graphite/50">{recipeHint(recipes[s.id])}</p>
+                        <p className="text-xs text-brand-graphite/70">{recipeHint(recipes[s.id])}</p>
                       </div>
                     </div>
                   </td>
@@ -247,14 +247,14 @@ export function ServicesManager({
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => openEdit(s)}
-                        className="rounded-lg p-1.5 text-brand-graphite/60 hover:bg-brand-cream hover:text-brand-forest"
+                        className="rounded-lg p-1.5 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-forest"
                         aria-label="Editar"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => setRecipeFor(s)}
-                        className="rounded-lg p-1.5 text-brand-graphite/60 hover:bg-brand-cream hover:text-brand-forest"
+                        className="rounded-lg p-1.5 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-forest"
                         aria-label={`Consumo de produtos: ${s.name}`}
                         title="Consumo de produtos"
                       >
@@ -401,7 +401,7 @@ function ServiceFormModal({
         <div>
           <FieldLabel htmlFor="returnDays">Retorno recomendado (dias, opcional)</FieldLabel>
           <Input id="returnDays" type="number" min={1} max={730} inputMode="numeric" placeholder="Ex.: 15" {...register("returnDays")} />
-          <p className="mt-1.5 text-xs text-brand-graphite/50">
+          <p className="mt-1.5 text-xs text-brand-graphite/70">
             Depois desse prazo sem nada marcado, a cliente aparece em “Retornos para chamar” no Início.
           </p>
           <FieldError>{errors.returnDays?.message}</FieldError>

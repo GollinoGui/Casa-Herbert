@@ -38,7 +38,7 @@ export function CommissionsOverview({
       <section className="space-y-3">
         <h2 className="font-serif text-lg text-brand-forest">Profissionais</h2>
         {professionals.length ? (
-          <div data-cascata className="grid gap-3 lg:grid-cols-2">
+          <div data-cascata className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {professionals.map((t) => (
               <TargetCard key={t.id} target={t} onPay={() => setPaying(t)} />
             ))}
@@ -51,7 +51,7 @@ export function CommissionsOverview({
       <section className="space-y-3">
         <h2 className="font-serif text-lg text-brand-forest">Marcas consignadas</h2>
         {brands.length ? (
-          <div data-cascata className="grid gap-3 lg:grid-cols-2">
+          <div data-cascata className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {brands.map((t) => (
               <TargetCard key={t.id} target={t} onPay={() => setPaying(t)} />
             ))}
@@ -98,9 +98,9 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
           <div className="min-w-0">
             <p className="truncate font-medium text-brand-graphite">
               {t.name}
-              {!t.isActive ? <span className="ml-2 text-xs font-normal text-brand-graphite/50">(inativo)</span> : null}
+              {!t.isActive ? <span className="ml-2 text-xs font-normal text-brand-graphite/70">(inativo)</span> : null}
             </p>
-            <p className="text-xs text-brand-graphite/60">
+            <p className="text-xs text-brand-graphite/70">
               {isBrand ? `Fica ${percent(t.brandCommissionBps ?? 0)} com o salão` : "Comissão sobre o que já entrou"}
             </p>
           </div>
@@ -112,17 +112,17 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
         <div className="rounded-xl bg-brand-cream/50 p-2.5">
-          <dt className="text-xs text-brand-graphite/60">{isBrand ? "Repasse no período" : "Ganho no período"}</dt>
+          <dt className="text-xs text-brand-graphite/70">{isBrand ? "Repasse no período" : "Ganho no período"}</dt>
           <dd className="tabular-nums font-medium text-brand-graphite">{formatBRL(t.earnedPeriodCents)}</dd>
         </div>
         <div className="rounded-xl bg-brand-cream/50 p-2.5">
-          <dt className="text-xs text-brand-graphite/60">{isBrand ? "Ficou no salão" : "Pago no período"}</dt>
+          <dt className="text-xs text-brand-graphite/70">{isBrand ? "Ficou no salão" : "Pago no período"}</dt>
           <dd className="tabular-nums font-medium text-brand-graphite">
             {formatBRL(isBrand ? t.earnedBasePeriodCents - t.earnedPeriodCents : t.paidPeriodCents)}
           </dd>
         </div>
         <div className={cn("rounded-xl p-2.5", t.owedCents > 0 ? "bg-brand-forest/15" : "bg-brand-cream/50")}>
-          <dt className="text-xs text-brand-graphite/60">Devido hoje</dt>
+          <dt className="text-xs text-brand-graphite/70">Devido hoje</dt>
           <dd className="tabular-nums font-semibold text-brand-graphite">{formatBRL(t.owedCents)}</dd>
         </div>
       </dl>
@@ -156,7 +156,7 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
                 <li key={l.key} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-brand-graphite">{l.description}</p>
-                    <p className="text-xs text-brand-graphite/60">
+                    <p className="text-xs text-brand-graphite/70">
                       {formatShortDatePtBR(l.date)} · vendido {formatBRL(l.baseCents)}
                       {l.pending ? ` · aguardando pagamento (total ${formatBRL(l.fullCents)})` : ""}
                     </p>
@@ -171,10 +171,10 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
               {t.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <p className={cn("truncate", p.reversed ? "text-brand-graphite/50 line-through" : "text-brand-graphite")}>
+                    <p className={cn("truncate", p.reversed ? "text-brand-graphite/70 line-through" : "text-brand-graphite")}>
                       {p.description}
                     </p>
-                    <p className="text-xs text-brand-graphite/60">
+                    <p className="text-xs text-brand-graphite/70">
                       {formatShortDatePtBR(p.date)}
                       {p.method ? ` · ${fin.methodLabel(p.method)}` : ""}
                     </p>
@@ -186,7 +186,7 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
                         type="button"
                         onClick={() => undo(p.id)}
                         disabled={pending}
-                        className="rounded-lg p-1.5 text-brand-graphite/60 hover:bg-brand-forest/10 hover:text-brand-graphite"
+                        className="rounded-lg p-1.5 text-brand-graphite/70 hover:bg-brand-forest/10 hover:text-brand-graphite"
                         aria-label="Desfazer pagamento"
                         title="Desfazer pagamento"
                       >
@@ -242,7 +242,7 @@ function PayModal({ target, onClose }: { target: CommissionTarget | null; onClos
           Devido hoje: <strong className="tabular-nums">{formatBRL(target?.owedCents ?? 0)}</strong>. O pagamento sai do saldo
           como {isBrand ? "repasse de marca" : "comissão"}.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="commission-amount">Valor</FieldLabel>
             <MoneyInput id="commission-amount" value={amount} onChange={setAmount} />

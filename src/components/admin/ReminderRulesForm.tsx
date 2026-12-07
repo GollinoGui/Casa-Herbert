@@ -88,7 +88,7 @@ export function ReminderRulesForm({ rules: initial }: { rules: ReminderRule[] })
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="mb-1 font-serif text-xl text-brand-forest">Confirmações e lembretes de horário</h2>
-      <p className="mb-5 text-sm text-brand-graphite/60">
+      <p className="mb-5 text-sm text-brand-graphite/70">
         Na hora de cada mensagem, ela aparece em <strong>Mensagens para enviar</strong>, no Início (e no sino). Um clique abre o
         WhatsApp da cliente com o texto pronto, e é só apertar enviar. Se uma mensagem passar sem envio e chegar a hora da
         seguinte, fica só a mais recente. Use{" "}
@@ -121,7 +121,7 @@ export function ReminderRulesForm({ rules: initial }: { rules: ReminderRule[] })
                   type="button"
                   onClick={() => setRules((prev) => prev.filter((r) => r.id !== rule.id))}
                   aria-label={`Apagar a mensagem “${describeTiming(t)}”`}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-graphite/60 transition hover:bg-brand-cream hover:text-brand-graphite"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-graphite/70 transition hover:bg-brand-cream hover:text-brand-graphite"
                 >
                   <Trash2 size={17} aria-hidden="true" />
                 </button>
@@ -183,7 +183,7 @@ export function ReminderRulesForm({ rules: initial }: { rules: ReminderRule[] })
                 ) : null}
               </div>
               {t.type === "on_booking" ? (
-                <p className="mt-2 text-xs text-brand-graphite/50">
+                <p className="mt-2 text-xs text-brand-graphite/70">
                   Vale para os horários confirmados depois que esta mensagem for ligada. Sessões de pacote ficam de fora (são
                   marcadas várias de uma vez). Mandar a confirmação pelo detalhe do agendamento também tira ela da fila.
                 </p>
@@ -210,7 +210,7 @@ export function ReminderRulesForm({ rules: initial }: { rules: ReminderRule[] })
       </ul>
 
       {rules.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-brand-beige p-4 text-sm text-brand-graphite/60">
+        <p className="rounded-2xl border border-dashed border-brand-beige p-4 text-sm text-brand-graphite/70">
           Nenhuma mensagem configurada: a fila do Início fica vazia.
         </p>
       ) : null}

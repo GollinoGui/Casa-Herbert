@@ -309,7 +309,7 @@ export function BarcodeScanner({ open, onClose, onDetected, title = "Ler código
           className="flex gap-2"
         >
           <div className="relative flex-1">
-            <ScanBarcode size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/40" />
+            <ScanBarcode size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-graphite/70" />
             <Input
               autoFocus={mode !== "camera"}
               inputMode="numeric"

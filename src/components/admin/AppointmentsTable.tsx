@@ -84,7 +84,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
               key={status}
               onClick={() => toggleStatus(status)}
               className={cn(
-                "rounded-full border px-3.5 py-2 text-xs font-medium transition",
+                "alvo-cheio rounded-full border px-3.5 py-2 text-xs font-medium transition",
                 statusFilter.includes(status)
                   ? "border-brand-forest bg-brand-forest text-brand-ink"
                   : "border-brand-beige text-brand-graphite/70 hover:border-brand-moss"
@@ -101,7 +101,8 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por cliente ou telefone..."
+            placeholder="Buscar por cliente ou telefone…"
+            aria-label="Buscar por cliente ou telefone"
             className="col-span-2 sm:col-span-1"
           />
           <FilterSelect
@@ -111,7 +112,8 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
             allLabel="Todos os serviços"
             title="Filtrar por serviço"
             aria-label="Serviço"
-            className="col-span-2 sm:col-span-1 [&>button]:py-3"
+            className="col-span-2 sm:col-span-1"
+            triggerClassName="py-3"
           />
           <Input inputMode="decimal" value={minValue} onChange={(e) => setMinValue(e.target.value)} placeholder="Valor de R$" aria-label="Valor mínimo" />
           <Input inputMode="decimal" value={maxValue} onChange={(e) => setMaxValue(e.target.value)} placeholder="até R$" aria-label="Valor máximo" />
@@ -119,7 +121,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
       </div>
 
       {!firstLoad && visible.length > 0 ? (
-        <p className="-mb-2 text-xs text-brand-graphite/50 md:hidden">
+        <p className="-mb-2 text-xs text-brand-graphite/70 md:hidden">
           Dica: arraste um agendamento para a direita para confirmar, ou para a esquerda para abrir o WhatsApp.
         </p>
       ) : null}
@@ -163,7 +165,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium text-brand-graphite">{a.customer.fullName}</p>
-                    <p className="truncate text-xs text-brand-graphite/60">{serviceWithSession(a)}</p>
+                    <p className="truncate text-xs text-brand-graphite/70">{serviceWithSession(a)}</p>
                     <p className="mt-1 text-xs font-medium tabular-nums text-brand-graphite/80">
                       {formatShortDatePtBR(a.date)} · {a.startTime}
                     </p>
@@ -178,7 +180,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
 
       <div className="hidden overflow-x-auto rounded-2xl border border-brand-beige bg-white md:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-brand-beige bg-brand-cream/50 text-xs uppercase tracking-wide text-brand-graphite/60">
+          <thead className="border-b border-brand-beige bg-brand-cream/50 text-xs uppercase tracking-wide text-brand-graphite/70">
             <tr>
               <th className="px-4 py-3">Data</th>
               <th className="px-4 py-3">Horário</th>
@@ -191,7 +193,7 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
           <tbody data-cascata data-filtro={group} className={cn("transition-opacity", loading && !firstLoad && "opacity-60")}>
             {firstLoad ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-brand-graphite/50">
+                <td colSpan={6} className="px-4 py-8 text-center text-brand-graphite/70">
                   Carregando...
                 </td>
               </tr>

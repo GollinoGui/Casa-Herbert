@@ -133,7 +133,7 @@ async function TabContent({ tab, siteEnabled, currentUserId }: { tab: string; si
   if (tab === "equipe") {
     const [users, professionals] = await Promise.all([listPanelUsers(), listAllProfessionals()]);
     return (
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <PanelAccessManager users={users} currentUserId={currentUserId} />
         <ProfessionalsForm professionals={professionals} />
       </div>
@@ -143,7 +143,7 @@ async function TabContent({ tab, siteEnabled, currentUserId }: { tab: string; si
     const options = await getFinanceOptions();
     const usage = await getPayableCategoryUsage(options.categories.map((c) => c.slug));
     return (
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <PaymentMethodsForm methods={options.paymentMethods} />
         <PayableCategoriesForm categories={options.categories} usage={usage} />
       </div>

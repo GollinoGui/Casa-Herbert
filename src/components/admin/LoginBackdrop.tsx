@@ -44,7 +44,7 @@ export function LoginBackdrop() {
 
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgb(var(--c-pine)/0.55)_100%)]" />
 
-      <p className="absolute inset-x-0 bottom-5 hidden sm:block text-center text-[0.68rem] font-medium uppercase tracking-[0.3em] text-brand-onPine/60">
+      <p className="absolute inset-x-0 bottom-5 hidden sm:block text-center text-xs font-medium uppercase tracking-[0.3em] text-brand-onPine/75">
         Embelezamento e Saúde Capilar · Orlândia/SP
       </p>
     </div>
