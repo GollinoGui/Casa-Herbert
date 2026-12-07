@@ -3,6 +3,7 @@ import { addDaysToDateStr, todayDateStr, weekdayOf } from "@/lib/utils/date-form
 import { PAYABLE_CATEGORIES } from "@/lib/finance/constants";
 import { DEMO_LOGIN, DEMO_STAFF_LOGIN } from "@/lib/demo/mode";
 import { DEFAULT_REMINDER_RULES } from "@/lib/reminders/rules";
+import { CATALOG_BRANDS, CATALOG_PACKAGES, CATALOG_PRODUCTS, CATALOG_SERVICES } from "@/lib/demo/catalog";
 
 /**
  * Dados de exemplo do modo demonstração, com datas relativas a hoje. Nomes e
@@ -85,34 +86,26 @@ export function buildSeed(): Tables {
     { id: id("bh"), weekday, start_time: "14:00:00", end_time: "19:00:00", is_active: true },
   ]);
 
-  // Retorno sugerido (dias) por serviço, na mesma ordem de serviceDefs.
-  const returnDays = [null, 90, 15, 7, 30, 45, 30];
-  const serviceDefs: [string, string, number, number, string][] = [
-    ["Avaliação Capilar", "avaliacao-capilar", 30, 12000, "Conversa e observação individual do couro cabeludo e dos fios para entender a necessidade de cada pessoa antes de qualquer protocolo."],
-    ["Tricoscopia", "tricoscopia", 30, 15000, "Exame de observação capilar com equipamento próprio, usado para acompanhar a saúde do couro cabeludo ao longo do cuidado."],
-    ["Terapia Capilar", "terapia-capilar", 60, 22000, "Protocolo personalizado de cuidado para o couro cabeludo, pensado a partir da avaliação individual de cada cliente."],
-    ["Fotobiomodulação", "fotobiomodulacao", 45, 18000, "Sessão de luz de baixa intensidade voltada ao acompanhamento da saúde capilar e do bem-estar do couro cabeludo."],
-    ["Velaterapia", "velaterapia", 60, 9000, "Técnica de cuidado e finalização dos fios, indicada dentro do protocolo individual de cada cliente."],
-    ["Corte Feminino", "corte-feminino", 60, 9000, "Corte personalizado, sempre alinhado ao momento de saúde capilar de cada cliente."],
-    ["Corte Masculino", "corte-masculino", 30, 6000, "Corte masculino com atenção aos cuidados do couro cabeludo."],
-  ];
-  const services: Row[] = serviceDefs.map(([name, slug, duration, price, description], i) => ({
+  const services: Row[] = CATALOG_SERVICES.map((sv, i) => ({
     id: id("svc"),
-    name,
-    slug,
-    description,
-    duration_minutes: duration,
-    price_cents: price,
-    is_active: true,
+    name: sv.name,
+    slug: sv.slug,
+    description: null,
+    duration_minutes: sv.minutes,
+    price_cents: sv.priceCents,
+    is_active: sv.active,
     display_order: i + 1,
     image_id: null,
     image_position: null,
     show_on_home: true,
     barcode: null,
-    return_days: returnDays[i],
+    return_days: sv.returnDays,
     created_at: now,
     updated_at: now,
   }));
+  const serviceBySlug = (slug: string) => services.find((sv) => sv.slug === slug)!;
+  // Sorteio dos atendimentos de exemplo: só o que cabe no intervalo de 1h entre os horários.
+  const quickServices = services.filter((sv) => sv.is_active && sv.price_cents && sv.duration_minutes <= 60);
 
   const customerDefs: [string, string][] = [
     ["Ana Paula Ribeiro", "(16) 99101-2201"],
@@ -155,31 +148,39 @@ export function buildSeed(): Tables {
     { id: "demo-staff", email: DEMO_STAFF_LOGIN.email, password: DEMO_STAFF_LOGIN.password },
   ];
 
-  const productDefs: [string, number, number, number][] = [
-    ["Shampoo Equilíbrio 300ml", 8900, 4200, 14],
-    ["Condicionador Nutrição 300ml", 9400, 4500, 9],
-    ["Tônico Fortalecedor 120ml", 12800, 6100, 6],
-    ["Máscara Reconstrução 250g", 11500, 5200, 4],
-    ["Óleo Finalizador 60ml", 7600, 3300, 11],
-    ["Esfoliante para Couro Cabeludo", 9900, 4700, 2],
-  ];
-  const minStocks = [5, 5, 4, 5, null, 3];
-  const products: Row[] = productDefs.map(([name, price, cost, stock], i) => ({
+  const brands: Row[] = CATALOG_BRANDS.map((b) => ({
+    id: id("brd"), key: b.key, name: b.name, is_consigned: false, commission_bps: 0, is_active: true, created_at: now,
+  }));
+  const products: Row[] = CATALOG_PRODUCTS.map((p) => ({
     id: id("prd"),
-    name,
-    price_cents: price,
-    cost_cents: cost,
-    stock_quantity: stock,
-    min_stock: minStocks[i],
-    is_active: true,
-    barcode: `78900000000${String(i + 1).padStart(2, "0")}`,
+    name: p.name,
+    price_cents: p.priceCents,
+    cost_cents: p.costCents,
+    stock_quantity: p.stock,
+    min_stock: p.minStock,
+    is_active: p.active,
+    brand_id: brands.find((b) => b.key === p.brand)?.id ?? null,
+    open_usage: 0,
+    barcode: null,
     description: null,
     image_id: null,
     image_position: null,
-    show_on_site: i < 3,
+    show_on_site: false,
     created_at: now,
     updated_at: now,
   }));
+  for (const b of brands) delete b.key;
+  const productByName = (name: string) => products.find((p) => p.name === name)!;
+  const sellableProducts = products.filter((p) => p.is_active && p.price_cents > 0);
+
+  const commission_rules: Row[] = [
+    ...CATALOG_SERVICES.filter((sv) => sv.active || sv.commissionPct).map((sv) => ({
+      id: id("com"), professional_id: null, scope: "service", ref_id: serviceBySlug(sv.slug).id, rate_bps: sv.commissionPct * 100, created_at: now,
+    })),
+    ...CATALOG_PRODUCTS.filter((p) => p.active || p.commissionPct).map((p) => ({
+      id: id("com"), professional_id: null, scope: "product", ref_id: productByName(p.name).id, rate_bps: p.commissionPct * 100, created_at: now,
+    })),
+  ];
 
   const appointments: Row[] = [];
   const sales: Row[] = [];
@@ -266,7 +267,7 @@ export function buildSeed(): Tables {
   const regulars = customers.slice(0, -2);
   customers.slice(-2).forEach((customer, i) => {
     const date = addDaysToDateStr(today, i === 0 ? -75 : -96);
-    const service = services[0];
+    const service = serviceBySlug("avaliacao-capilar");
     appointments.push({
       id: id("appt"),
       customer_id: customer.id,
@@ -292,7 +293,7 @@ export function buildSeed(): Tables {
     const perDay = offset < 0 ? 2 + Math.floor(rand() * 3) : offset === 0 ? 4 : Math.floor(rand() * 3);
     const daySlots = [...SLOTS].sort(() => rand() - 0.5).slice(0, perDay).sort();
     for (const start of daySlots) {
-      const service = pick(services);
+      const service = pick(quickServices);
       const customer = pick(regulars);
       const end = plusMinutes(start, service.duration_minutes);
       const status =
@@ -321,14 +322,14 @@ export function buildSeed(): Tables {
       });
       if (status === "COMPLETED") {
         const items: { type: "service" | "product"; ref: Row; qty: number }[] = [{ type: "service", ref: service, qty: 1 }];
-        if (rand() < 0.3) items.push({ type: "product", ref: pick(products), qty: 1 });
+        if (rand() < 0.3) items.push({ type: "product", ref: pick(sellableProducts), qty: 1 });
         addSale({ date, customer, appointmentId: apptId, items, open: offset > -12 && rand() < 0.12 });
       }
     }
   }
   for (let i = 0; i < 6; i++) {
     const date = addDaysToDateStr(today, -Math.floor(rand() * 50));
-    addSale({ date, customer: rand() < 0.5 ? pick(customers) : null, appointmentId: null, items: [{ type: "product", ref: pick(products), qty: 1 + Math.floor(rand() * 2) }] });
+    addSale({ date, customer: rand() < 0.5 ? pick(customers) : null, appointmentId: null, items: [{ type: "product", ref: pick(sellableProducts), qty: 1 + Math.floor(rand() * 2) }] });
   }
 
   const payable_categories: Row[] = PAYABLE_CATEGORIES.map((c, i) => ({
@@ -422,19 +423,28 @@ export function buildSeed(): Tables {
 
   const purchaseId = id("pur");
   const purchases: Row[] = [
-    { id: purchaseId, supplier: "Distribuidora Capilar SP", purchase_date: addDaysToDateStr(today, -20), total_cents: 63000, notes: null, created_at: ts(addDaysToDateStr(today, -20)) },
+    { id: purchaseId, supplier: "Distribuidora Capilar SP", purchase_date: addDaysToDateStr(today, -20), total_cents: 0, notes: null, created_at: ts(addDaysToDateStr(today, -20)) },
   ];
   const purchase_items: Row[] = [
-    { id: id("pit"), purchase_id: purchaseId, product_id: products[0].id, description: products[0].name, quantity: 10, unit_cost_cents: 4200, total_cents: 42000 },
-    { id: id("pit"), purchase_id: purchaseId, product_id: products[4].id, description: products[4].name, quantity: 5, unit_cost_cents: 4200, total_cents: 21000 },
-  ];
+    ["Shampoo Crescer Detox 250ml", 10],
+    ["Condicionador Crescer Detox 250ml", 5],
+  ].map(([name, quantity]) => {
+    const product = productByName(name as string);
+    const qty = quantity as number;
+    return {
+      id: id("pit"), purchase_id: purchaseId, product_id: product.id, description: product.name,
+      quantity: qty, unit_cost_cents: product.cost_cents, total_cents: product.cost_cents * qty,
+    };
+  });
+  const purchaseTotal = purchase_items.reduce((sum, item) => sum + item.total_cents, 0);
+  purchases[0].total_cents = purchaseTotal;
   const purchasePayableId = id("pay");
   payables.push({
     id: purchasePayableId,
     description: "Compra — Distribuidora Capilar SP",
     category: "compra",
     supplier: "Distribuidora Capilar SP",
-    amount_cents: 63000,
+    amount_cents: purchaseTotal,
     due_date: addDaysToDateStr(today, -20),
     status: "paid",
     paid_on: addDaysToDateStr(today, -20),
@@ -450,7 +460,7 @@ export function buildSeed(): Tables {
     id: id("cash"),
     entry_date: addDaysToDateStr(today, -20),
     direction: "out",
-    amount_cents: 63000,
+    amount_cents: purchaseTotal,
     category: "compra",
     description: "Compra — Distribuidora Capilar SP",
     payment_method: "pix",
@@ -482,33 +492,41 @@ export function buildSeed(): Tables {
   const special_hours: Row[] = [{ id: id("sph"), special_date: holiday, is_closed: true, reason: "Feriado (exemplo)", created_at: now }];
 
   // Pacote de exemplo: vendido há 10 dias para a primeira cliente, nenhuma sessão usada ainda.
-  const therapy = services.find((sv) => sv.slug === "terapia-capilar")!;
-  const service_packages: Row[] = [
-    { id: id("spk"), name: "Protocolo Terapia Capilar", service_id: therapy.id, sessions: 6, price_cents: 110000, valid_days: 180, is_active: true, created_at: now },
-    { id: id("spk"), name: "Fotobiomodulação 10 sessões", service_id: services.find((sv) => sv.slug === "fotobiomodulacao")!.id, sessions: 10, price_cents: 150000, valid_days: null, is_active: true, created_at: now },
-  ];
+  const service_packages: Row[] = CATALOG_PACKAGES.map((pk) => ({
+    id: id("spk"),
+    name: pk.name,
+    service_id: serviceBySlug(CATALOG_SERVICES.find((sv) => sv.code === pk.serviceCode)!.slug).id,
+    sessions: pk.sessions,
+    price_cents: pk.priceCents,
+    valid_days: null,
+    is_active: true,
+    created_at: now,
+  }));
+  const soldPackage = service_packages.find((pk) => pk.name.startsWith("Pacote Ouro"))!;
+  const therapy = services.find((sv) => sv.id === soldPackage.service_id)!;
+  const packageLabel = `Pacote: ${soldPackage.name}`;
   const packageSaleDate = addDaysToDateStr(today, -10);
   const packageSaleId = id("sale");
   const packageBuyer = customers[0];
   sales.push({
-    id: packageSaleId, appointment_id: null, customer_id: packageBuyer.id, total_cents: 110000, payment_method: "pix", notes: null,
-    created_at: ts(packageSaleDate, "11:00"), status: "paid", discount_cents: 0, paid_cents: 110000, sale_date: packageSaleDate,
+    id: packageSaleId, appointment_id: null, customer_id: packageBuyer.id, total_cents: soldPackage.price_cents, payment_method: "pix", notes: null,
+    created_at: ts(packageSaleDate, "11:00"), status: "paid", discount_cents: 0, paid_cents: soldPackage.price_cents, sale_date: packageSaleDate,
     due_date: null, paid_at: ts(packageSaleDate, "11:00"), cancelled_at: null,
   });
   sale_items.push({
-    id: id("item"), sale_id: packageSaleId, item_type: "service", ref_id: null, description: "Pacote: Protocolo Terapia Capilar (6 sessões)",
-    unit_price_cents: 110000, quantity: 1, total_cents: 110000,
+    id: id("item"), sale_id: packageSaleId, item_type: "service", ref_id: null, description: packageLabel,
+    unit_price_cents: soldPackage.price_cents, quantity: 1, total_cents: soldPackage.price_cents,
   });
   cash_entries.push({
-    id: id("cash"), entry_date: packageSaleDate, direction: "in", amount_cents: 110000, category: "venda",
-    description: "Pacote: Protocolo Terapia Capilar (6 sessões)", payment_method: "pix", sale_id: packageSaleId, payable_id: null,
+    id: id("cash"), entry_date: packageSaleDate, direction: "in", amount_cents: soldPackage.price_cents, category: "venda",
+    description: packageLabel, payment_method: "pix", sale_id: packageSaleId, payable_id: null,
     customer_id: packageBuyer.id, receipt_txid: null, reversal_of: null, created_at: ts(packageSaleDate, "11:00"),
   });
   const customer_packages: Row[] = [
     {
-      id: id("cpk"), customer_id: packageBuyer.id, service_id: therapy.id, package_id: service_packages[0].id, name: "Protocolo Terapia Capilar",
-      sessions_total: 6, session_value_cents: 18333, sale_id: packageSaleId, status: "active",
-      expires_on: addDaysToDateStr(packageSaleDate, 180), created_at: ts(packageSaleDate, "11:00"),
+      id: id("cpk"), customer_id: packageBuyer.id, service_id: therapy.id, package_id: soldPackage.id, name: soldPackage.name,
+      sessions_total: soldPackage.sessions, session_value_cents: Math.round(soldPackage.price_cents / soldPackage.sessions), sale_id: packageSaleId, status: "active",
+      expires_on: null, created_at: ts(packageSaleDate, "11:00"),
     },
   ];
 
@@ -525,7 +543,7 @@ export function buildSeed(): Tables {
   while (!OPEN_WEEKDAYS.includes(weekdayOf(waitDate)) || waitDate === holiday) waitDate = addDaysToDateStr(waitDate, 1);
   const waitlist: Row[] = [
     {
-      id: id("wl"), customer_id: customers[4].id, service_id: services[5].id, desired_date: waitDate, period: "afternoon",
+      id: id("wl"), customer_id: customers[4].id, service_id: serviceBySlug("corte-feminino").id, desired_date: waitDate, period: "afternoon",
       notes: "Prefere depois das 16h", status: "waiting", created_at: ts(addDaysToDateStr(today, -2)), updated_at: ts(addDaysToDateStr(today, -2)),
     },
   ];
@@ -545,8 +563,8 @@ export function buildSeed(): Tables {
     services,
     customers,
     professionals,
-    brands: [],
-    commission_rules: [],
+    brands,
+    commission_rules,
     admin_profiles,
     demo_auth_users,
     products,
