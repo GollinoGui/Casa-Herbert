@@ -792,7 +792,7 @@ function CashReminderBanner({ reminder }: { reminder: CashReminder }) {
   const urgent = reminder.tone === "alerta";
   return (
     <Link
-      href="/admin/financeiro?aba=fechamento"
+      href="/admin/caixa"
       role={urgent ? "alert" : "status"}
       className={cn(
         "flex items-center gap-3 rounded-2xl border p-4 text-sm transition",

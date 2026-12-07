@@ -147,10 +147,10 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
               setEditing(null);
               setFormOpen(true);
             }}
-            aria-label="Novo cliente"
-            title="Novo cliente"
+            title="Cadastrar um cliente novo"
           >
             <Plus size={16} />
+            Novo
           </Button>
         </div>
         {archivedCustomers.length > 0 || showArchived ? (
@@ -182,6 +182,19 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                   ? "Nenhum cliente arquivado."
                   : "Nenhum cliente cadastrado."
                 : "Nenhum cliente encontrado."}
+              {query.trim() && !showArchived ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(null);
+                    setFormOpen(true);
+                  }}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-forest px-3 py-2 text-sm font-medium text-brand-ink"
+                >
+                  <Plus size={15} />
+                  Cadastrar “{query.trim()}”
+                </button>
+              ) : null}
             </p>
           ) : (
             <ul className="space-y-1">
@@ -448,6 +461,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
       <CustomerFormModal
         open={formOpen}
         customer={editing}
+        prefill={query}
         onClose={() => setFormOpen(false)}
         onSaved={(customer) => {
           setFormOpen(false);
@@ -664,11 +678,14 @@ function RemoveCustomerModal({
 function CustomerFormModal({
   open,
   customer,
+  prefill = "",
   onClose,
   onSaved,
 }: {
   open: boolean;
   customer: Customer | null;
+  /** Cadastro novo: o que estava na busca vira o nome ou o telefone. */
+  prefill?: string;
   onClose: () => void;
   onSaved: (customer: Customer) => void;
 }) {
@@ -681,12 +698,15 @@ function CustomerFormModal({
 
   useEffect(() => {
     if (!open) return;
-    setFullName(customer?.fullName ?? "");
-    setPhone(customer ? formatPhoneDisplay(customer.phone) : "");
+    const typedPhone = !customer && /\d/.test(prefill) && !/[a-z]/i.test(prefill);
+    setFullName(customer?.fullName ?? (typedPhone ? "" : prefill.trim()));
+    setPhone(customer ? formatPhoneDisplay(customer.phone) : typedPhone ? prefill.trim() : "");
     setEmail(customer?.email ?? "");
     const [y, m, d] = customer?.birthDate?.split("-") ?? [];
     setBirth({ day: d ? String(Number(d)) : "", month: m ? String(Number(m)) : "", year: y && y !== BIRTH_YEAR_UNKNOWN ? y : "" });
     setError(null);
+    // prefill só vale na abertura: digitar na busca com o modal aberto não reescreve o formulário.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, customer]);
 
   async function handleSubmit(e: React.FormEvent) {

@@ -23,6 +23,7 @@ const openSchema = z.object({
 function revalidateCashPaths() {
   revalidatePath("/admin");
   revalidatePath("/admin/financeiro");
+  revalidatePath("/admin/caixa");
   revalidatePath("/admin/relatorios");
 }
 

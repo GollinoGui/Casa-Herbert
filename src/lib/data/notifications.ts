@@ -164,7 +164,7 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       tone: cashReminder.tone,
       title: cashReminder.title,
       detail: cashReminder.detail,
-      href: "/admin/financeiro?aba=fechamento",
+      href: "/admin/caixa",
       count: 1,
     });
   }

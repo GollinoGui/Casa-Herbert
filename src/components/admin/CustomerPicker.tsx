@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/Field";
+import { useRouter } from "next/navigation";
+import { Plus, Search } from "lucide-react";
+import { Input, NameInput, PhoneInput } from "@/components/ui/Field";
+import { Button } from "@/components/ui/Button";
+import { saveCustomerAction } from "@/lib/actions/admin/customers";
 import { canonicalPhone, formatPhoneDisplay } from "@/lib/utils/phone";
 import { searchCustomers } from "@/lib/utils/customer-search";
 import type { Customer } from "@/types";
@@ -14,8 +17,15 @@ interface CustomerPickerProps {
   emptyLabel?: string;
 }
 
-export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem cliente identificado" }: CustomerPickerProps) {
+export function CustomerPicker({ customers: listed, value, onChange, emptyLabel = "Sem cliente identificado" }: CustomerPickerProps) {
   const [query, setQuery] = useState("");
+  // Cadastrados aqui mesmo: entram antes de a lista vinda do servidor atualizar.
+  const [created, setCreated] = useState<Customer[]>([]);
+  const [creating, setCreating] = useState(false);
+  const customers = useMemo(
+    () => [...listed, ...created.filter((c) => !listed.some((l) => l.id === c.id))],
+    [listed, created]
+  );
   const selected = customers.find((c) => c.id === value) ?? null;
   const matches = useMemo(() => searchCustomers(customers, query, 6), [customers, query]);
 
@@ -30,6 +40,21 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
           Trocar
         </button>
       </div>
+    );
+  }
+
+  if (creating) {
+    return (
+      <QuickCreate
+        prefill={query}
+        onCancel={() => setCreating(false)}
+        onCreated={(customer) => {
+          setCreated((all) => [...all, customer]);
+          setCreating(false);
+          setQuery("");
+          onChange(customer.id);
+        }}
+      />
     );
   }
 
@@ -66,12 +91,12 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
         />
       </div>
       {query ? (
-        <ul className="mt-2 max-h-44 overflow-y-auto overscroll-contain rounded-xl border border-brand-beige">
+        <ul className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-brand-beige">
           {matches.length === 0 ? (
             <li className="px-4 py-3 text-sm text-brand-graphite/70">
               {customers.length === 0
-                ? "A lista de clientes está vazia. Se já existem clientes, atualize a página (F5)."
-                : "Nenhum cliente com esse nome ou telefone. Confira se digitou certo ou tente só as primeiras letras."}
+                ? "Ainda não há clientes cadastrados."
+                : "Nenhum cliente com esse nome ou telefone. Confira se digitou certo ou cadastre abaixo."}
             </li>
           ) : (
             matches.map((c) => (
@@ -90,12 +115,91 @@ export function CustomerPicker({ customers, value, onChange, emptyLabel = "Sem c
               </li>
             ))
           )}
+          <li className="border-t border-brand-beige">
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-brand-forest hover:bg-brand-cream"
+            >
+              <Plus size={15} className="shrink-0" />
+              <span className="truncate">Cadastrar “{query.trim()}” como cliente nova</span>
+            </button>
+          </li>
         </ul>
       ) : (
         <p className="mt-1.5 text-xs text-brand-graphite/60">
           Basta o começo do nome (ex.: &quot;mari&quot;) ou parte do telefone. {emptyLabel} se não escolher ninguém.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Sem <form>: o seletor fica dentro do formulário da venda, e form dentro de form não vale. */
+function QuickCreate({
+  prefill,
+  onCancel,
+  onCreated,
+}: {
+  prefill: string;
+  onCancel: () => void;
+  onCreated: (customer: Customer) => void;
+}) {
+  const router = useRouter();
+  const typedPhone = /\d/.test(prefill) && !/[a-z]/i.test(prefill);
+  const [fullName, setFullName] = useState(typedPhone ? "" : prefill.trim());
+  const [phone, setPhone] = useState(typedPhone ? prefill.trim() : "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const result = await saveCustomerAction(null, { fullName, phone, email: "" });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onCreated(result.customer);
+    router.refresh();
+  }
+
+  function onEnter(e: React.KeyboardEvent) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!saving) save();
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-brand-moss/40 bg-brand-cream/40 p-3">
+      <p className="text-sm font-medium text-brand-graphite">Cadastrar cliente nova</p>
+      <NameInput
+        value={fullName}
+        onChange={(e) => setFullName(e.target.value)}
+        onKeyDown={onEnter}
+        placeholder="Nome completo"
+        aria-label="Nome completo"
+        autoFocus={!typedPhone}
+      />
+      <PhoneInput
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        onKeyDown={onEnter}
+        placeholder="WhatsApp com DDD"
+        aria-label="WhatsApp com DDD"
+        autoFocus={typedPhone}
+      />
+      <p className="text-xs text-brand-graphite/60">E-mail e aniversário dá para completar depois, em Clientes.</p>
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" className="!px-3 !py-2" onClick={onCancel}>
+          Voltar
+        </Button>
+        <Button type="button" className="!px-3 !py-2" onClick={save} disabled={saving}>
+          {saving ? "Salvando..." : "Cadastrar e escolher"}
+        </Button>
+      </div>
     </div>
   );
 }

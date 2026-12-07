@@ -23,6 +23,7 @@ export const SHORTCUTS = {
   novoAgendamento: "Novo agendamento",
   vendas: "Vendas",
   estoque: "Estoque",
+  caixa: "Caixa",
   financeiro: "Saldo e extrato",
   receber: "Contas a receber",
   pagar: "Contas a pagar",

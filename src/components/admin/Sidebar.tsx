@@ -29,6 +29,7 @@ import {
   Leaf,
   Layers,
   ListChecks,
+  Vault,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -77,6 +78,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Financeiro",
     items: [
+      { href: "/admin/caixa", label: "Caixa (abrir e fechar)", icon: Vault },
       { href: "/admin/financeiro", label: "Saldo e extrato", icon: Wallet },
       { href: "/admin/contas-a-receber", label: "Contas a receber", icon: HandCoins },
       { href: "/admin/contas-a-pagar", label: "Contas a pagar", icon: Receipt },

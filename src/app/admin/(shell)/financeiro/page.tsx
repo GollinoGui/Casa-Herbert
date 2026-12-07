@@ -1,73 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { FinanceiroManager } from "@/components/admin/FinanceiroManager";
-import { CashClosingPanel } from "@/components/admin/CashClosingPanel";
+import { FinanceTabs } from "@/components/admin/FinanceTabs";
 import { getBalance, getStatement } from "@/lib/data/financials";
-import { getCashDrawerScreen } from "@/lib/data/cash-closings";
 import { monthRange, parseListFilters } from "@/lib/utils/list-filters";
 import { todayDateStr } from "@/lib/utils/date-format";
-import { cn } from "@/lib/utils/cn";
 
 export const metadata: Metadata = { title: "Financeiro" };
 
-const TABS = [
-  { value: "extrato", label: "Saldo e extrato" },
-  { value: "fechamento", label: "Abrir e fechar o caixa" },
-] as const;
-
 export default async function FinanceiroPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  const tab = searchParams.aba === "fechamento" ? "fechamento" : "extrato";
+  // Endereço antigo do caixa (favoritos, avisos já abertos).
+  if (searchParams.aba === "fechamento") redirect("/admin/caixa");
+
   const today = todayDateStr();
   const defaults = monthRange(today);
-
-  const tabs = (
-    <nav className="inline-flex rounded-xl bg-brand-cream/70 p-1" aria-label="Financeiro">
-      {TABS.map((t) => (
-        <Link
-          key={t.value}
-          href={t.value === "extrato" ? "/admin/financeiro" : "/admin/financeiro?aba=fechamento"}
-          aria-current={tab === t.value ? "page" : undefined}
-          className={cn(
-            "rounded-lg px-3 py-2 text-sm font-medium transition",
-            tab === t.value ? "bg-white text-brand-forest shadow-softer" : "text-brand-graphite/70 hover:text-brand-graphite"
-          )}
-        >
-          {t.label}
-        </Link>
-      ))}
-    </nav>
-  );
-
-  if (tab === "fechamento") {
-    const { preview, current, past } = await getCashDrawerScreen();
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          eyebrow="Financeiro"
-          title="Abrir e fechar o caixa"
-          guideKey="fechamento"
-          guide={[
-            <>
-              No começo do dia, clique em <strong>Abrir o caixa</strong>. Se esquecer, ele abre sozinho na primeira venda.
-            </>,
-            <>Durante o dia, tudo que é lançado (vendas, recebimentos, contas pagas) aparece em Movimento, separado por forma de pagamento.</>,
-            <>
-              No fim do dia, clique em <strong>Fechar o caixa</strong>, confira o resumo e confirme.
-            </>,
-            <>
-              Se contou a gaveta e o dinheiro não bateu, marque <strong>Contei a gaveta e não bateu</strong> no fechamento e informe o
-              valor.
-            </>,
-            <>Cada caixa fechado fica no histórico ao lado.</>,
-          ]}
-        />
-        {tabs}
-        <CashClosingPanel preview={preview} current={current} past={past} />
-      </div>
-    );
-  }
-
   const filters = parseListFilters(searchParams, defaults);
   // "Tudo" no filtro de data = desde o primeiro lançamento até hoje.
   const [balanceCents, statement] = await Promise.all([
@@ -101,7 +48,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
           <>Use o filtro de período para ver o extrato de um mês. Cada linha mostra o saldo depois daquele lançamento.</>,
         ]}
       />
-      {tabs}
+      <FinanceTabs current="extrato" />
       <FinanceiroManager balanceCents={balanceCents} statement={statement} defaults={defaults} />
     </div>
   );

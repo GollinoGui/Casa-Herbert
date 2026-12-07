@@ -17,6 +17,7 @@ import {
   ReceiptText,
   ShoppingBag,
   Users,
+  Vault,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export const SHORTCUT_TARGETS: Record<ShortcutId, { icon: LucideIcon; href?: str
   novoAgendamento: { icon: CalendarPlus, action: "appointment", short: "Agendar" },
   vendas: { icon: ShoppingBag, href: "/admin/vendas" },
   estoque: { icon: Package, href: "/admin/estoque" },
+  caixa: { icon: Vault, href: "/admin/caixa" },
   financeiro: { icon: Wallet, href: "/admin/financeiro", short: "Saldo" },
   receber: { icon: HandCoins, href: "/admin/contas-a-receber", short: "A receber" },
   pagar: { icon: Receipt, href: "/admin/contas-a-pagar", short: "A pagar" },
