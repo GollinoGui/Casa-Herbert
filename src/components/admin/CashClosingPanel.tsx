@@ -106,7 +106,6 @@ function StatusBar({
   onOpened: () => void;
 }) {
   const router = useRouter();
-  const [troco, setTroco] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,10 +113,7 @@ function StatusBar({
     setSaving(true);
     setError(null);
     try {
-      const result = await openCashDrawerAction({
-        countedCents: preview.firstClosing ? troco ?? 0 : undefined,
-        postDifference: false,
-      });
+      const result = await openCashDrawerAction({ postDifference: false });
       if (!result.ok) return setError(result.error);
       onOpened();
       router.refresh();
@@ -154,21 +150,17 @@ function StatusBar({
 
         <div className="flex flex-wrap items-end gap-3">
           {preview.isOpen ? (
-            <Button onClick={onClose}>Fechar o caixa</Button>
+            <Button onClick={onClose} data-guia="fechar-caixa">
+              Fechar o caixa
+            </Button>
           ) : (
             <>
-              {preview.firstClosing ? (
-                <div>
-                  <FieldLabel htmlFor="co-troco">Troco na gaveta para começar</FieldLabel>
-                  <MoneyInput id="co-troco" className="!w-40" value={troco} allowEmpty onChange={setTroco} />
-                </div>
-              ) : null}
               {moved ? (
                 <Button type="button" variant="ghost" onClick={onClose}>
                   Fechar sem ter aberto
                 </Button>
               ) : null}
-              <Button onClick={handleOpen} disabled={saving}>
+              <Button onClick={handleOpen} disabled={saving} data-guia="abrir-caixa">
                 {saving ? "Abrindo..." : "Abrir o caixa"}
               </Button>
             </>
@@ -227,7 +219,8 @@ function CurrentSummary({ preview, current }: { preview: CashDrawerPreview; curr
           <span className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(preview.expectedCents)}</span>
         </div>
         <p className="valor-sensivel mt-1 text-xs text-brand-graphite/60">
-          {formatBRL(preview.openingCents)} de troco + {formatBRL(preview.cashInCents)} que entrou − {formatBRL(preview.cashOutCents)}{" "}
+          {preview.openingCents ? `${formatBRL(preview.openingCents)} que já tinha + ` : ""}
+          {formatBRL(preview.cashInCents)} que entrou − {formatBRL(preview.cashOutCents)}{" "}
           que saiu em dinheiro. Pix e cartão não passam pela gaveta.
         </p>
       </div>
@@ -330,7 +323,6 @@ function CloseModal({
   onDone: (message: string) => void;
 }) {
   const router = useRouter();
-  const [openingCents, setOpeningCents] = useState<number | null>(null);
   const [mismatch, setMismatch] = useState(false);
   const [countedCents, setCountedCents] = useState<number | null>(null);
   const [withdrawnCents, setWithdrawnCents] = useState<number | null>(null);
@@ -339,13 +331,11 @@ function CloseModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const opening = preview.firstClosing ? openingCents ?? 0 : preview.openingCents;
-  const expected = opening + preview.cashInCents - preview.cashOutCents;
+  const expected = preview.openingCents + preview.cashInCents - preview.cashOutCents;
   const difference = mismatch && countedCents != null ? countedCents - expected : null;
   const received = current.totals.reduce((s, t) => s + t.inCents, 0);
 
   function reset() {
-    setOpeningCents(null);
     setMismatch(false);
     setCountedCents(null);
     setWithdrawnCents(null);
@@ -364,7 +354,6 @@ function CloseModal({
       const result = await closeCashDrawerAction({
         countedCents: mismatch ? countedCents! : undefined,
         withdrawnCents: withdrawnCents ?? 0,
-        openingCents: preview.firstClosing ? opening : undefined,
         postDifference: mismatch && postDifference,
         notes: notes.trim() || undefined,
       });
@@ -394,13 +383,6 @@ function CloseModal({
           <dd className="valor-sensivel font-serif text-xl tabular-nums text-brand-forest">{formatBRL(expected)}</dd>
         </div>
       </dl>
-
-      {preview.firstClosing ? (
-        <div className="mt-4">
-          <FieldLabel htmlFor="cc-opening">Troco que tinha na gaveta no começo do dia</FieldLabel>
-          <MoneyInput id="cc-opening" value={openingCents} allowEmpty onChange={setOpeningCents} />
-        </div>
-      ) : null}
 
       <label className="mt-4 flex items-start gap-2 text-sm text-brand-graphite">
         <input

@@ -11,7 +11,7 @@ import { monthRange } from "@/lib/utils/list-filters";
  */
 
 export const DASHBOARD_BLOCKS = {
-  quickActions: "Botões de nova venda e comprovante",
+  quickActions: "Atalhos do que fazer agora (agendar, vender, caixa)",
   goal: "Meta do mês",
   balance: "Saldo em caixa",
   todayIn: "Entrou hoje",

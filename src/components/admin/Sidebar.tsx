@@ -30,6 +30,7 @@ import {
   Layers,
   ListChecks,
   Vault,
+  LifeBuoy,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -41,6 +42,7 @@ import { NotificationsBell } from "@/components/admin/NotificationsBell";
 import { SearchButton } from "@/components/admin/SearchButton";
 import { usePanelUser } from "@/components/admin/PanelUserProvider";
 import { canAccessPath, ROLE_LABELS, type PanelRole } from "@/lib/auth/permissions";
+import { openHelp } from "@/lib/panel/tasks";
 
 export interface NavItem {
   href: string;
@@ -294,6 +296,21 @@ function MobileNav({ pathname, groups }: { pathname: string | null; groups: NavG
               exit={{ opacity: 0, y: -10, scaleY: 0.97 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  openHelp();
+                }}
+                className="mb-3 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-brand-forest px-4 py-3 text-left text-brand-ink active:scale-[0.99]"
+              >
+                <LifeBuoy size={22} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
+                <span className="leading-tight">
+                  <span className="block text-base font-semibold">Como faço?</span>
+                  <span className="block text-xs">Passo a passo das tarefas do dia</span>
+                </span>
+              </button>
+
               {groups.map((group) => (
                 <div key={group.title ?? "inicio"} className="mb-2">
                   {group.title ? (

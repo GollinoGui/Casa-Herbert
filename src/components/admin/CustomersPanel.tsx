@@ -148,6 +148,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
               setFormOpen(true);
             }}
             title="Cadastrar um cliente novo"
+            data-guia="novo-cliente"
           >
             <Plus size={16} />
             Novo

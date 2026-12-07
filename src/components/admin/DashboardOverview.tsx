@@ -20,9 +20,7 @@ import {
   MessageCircle,
   MoonStar,
   Package,
-  Plus,
   Send,
-  ReceiptText,
   Settings2,
   Sun,
   Sunrise,
@@ -41,9 +39,7 @@ import { useIsAdmin } from "@/components/admin/PanelUserProvider";
 import { cn } from "@/lib/utils/cn";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
 import { CalendarView } from "@/components/admin/CalendarView";
-import { SaleModal } from "@/components/admin/SaleModal";
-import { ReceiptSaleModal } from "@/components/admin/ReceiptSaleModal";
-import { Button } from "@/components/ui/Button";
+import { TaskShortcuts } from "@/components/admin/TaskShortcuts";
 import { formatBRL } from "@/lib/utils/money";
 import type { DashboardFinance } from "@/lib/data/financials";
 import { formatChipDatePtBR, formatLongDatePtBR, formatShortDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
@@ -84,6 +80,7 @@ export function DashboardOverview({
   returns,
   goal,
   cashReminder,
+  cashOpen,
 }: {
   stats: DashboardStats;
   finance: DashboardFinance;
@@ -103,13 +100,13 @@ export function DashboardOverview({
   returns: { total: number; list: ReturnDueCustomer[] };
   goal: { goalCents: number; scheduledCents: number };
   cashReminder: CashReminder | null;
+  /** Caixa aberto agora (null para a secretária): troca o atalho "abrir" por "fechar". */
+  cashOpen: boolean | null;
 }) {
   const router = useRouter();
   const isAdmin = useIsAdmin();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [saleOpen, setSaleOpen] = useState(false);
-  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const statCards = [
     { key: "apptToday", label: "Hoje", value: stats.todayCount, icon: CalendarDays },
@@ -152,16 +149,7 @@ export function DashboardOverview({
   const GreetingIcon = hour >= 5 && hour < 12 ? Sunrise : hour >= 12 && hour < 18 ? Sun : MoonStar;
 
   const sections: Record<DashboardSection, ReactNode> = {
-    quickActions: show.quickActions ? (
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setSaleOpen(true)}>
-          <Plus size={16} /> Nova venda
-        </Button>
-        <Button variant="secondary" onClick={() => setReceiptOpen(true)}>
-          <ReceiptText size={16} /> Registrar pelo comprovante
-        </Button>
-      </div>
-    ) : null,
+    quickActions: show.quickActions ? <TaskShortcuts cashOpen={cashOpen} /> : null,
 
     goal: show.goal ? <GoalCard goal={goal} monthInCents={finance.monthInCents} /> : null,
 
@@ -323,26 +311,6 @@ export function DashboardOverview({
         onClose={() => setOpen(false)}
         onMutated={() => router.refresh()}
       />
-      {isAdmin ? (
-        <>
-          <SaleModal
-            open={saleOpen}
-            onClose={() => setSaleOpen(false)}
-            onCompleted={() => {
-              setSaleOpen(false);
-              router.refresh();
-            }}
-          />
-          <ReceiptSaleModal
-            open={receiptOpen}
-            onClose={() => setReceiptOpen(false)}
-            onCompleted={() => {
-              setReceiptOpen(false);
-              router.refresh();
-            }}
-          />
-        </>
-      ) : null}
     </div>
   );
 }
@@ -353,7 +321,10 @@ function AlertCard({
   count,
   children,
   footer,
+  guia,
 }: {
+  /** Alvo do "Me leve lá" (GuideSpotlight). */
+  guia?: string;
   icon: typeof CakeSlice;
   title: string;
   count?: number;
@@ -361,7 +332,7 @@ function AlertCard({
   footer?: ReactNode;
 }) {
   return (
-    <Card className="flex flex-col p-5">
+    <Card className="flex flex-col p-5" data-guia={guia}>
       <div className="mb-3 flex items-center gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-sage/20 text-brand-moss">
           <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -469,6 +440,7 @@ function RemindersCard({ items, direct }: { items: ReminderQueueItem[]; direct: 
 
   return (
     <AlertCard
+      guia="lembretes"
       icon={BellRing}
       title="Mensagens para enviar"
       count={pending}

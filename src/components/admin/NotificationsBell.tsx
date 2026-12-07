@@ -33,6 +33,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   returns: Undo2,
   waitlist: ListChecks,
   cashClosing: Banknote,
+  cashStatus: Banknote,
   packages: PackageCheck,
 };
 

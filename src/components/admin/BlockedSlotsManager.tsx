@@ -55,7 +55,7 @@ export function BlockedSlotsManager({ blockedSlots }: { blockedSlots: BlockedSlo
       ) : null}
 
       <div className="flex justify-end">
-        <Button onClick={() => setModalOpen(true)}>
+        <Button onClick={() => setModalOpen(true)} data-guia="novo-bloqueio">
           <Plus size={16} /> Novo bloqueio
         </Button>
       </div>

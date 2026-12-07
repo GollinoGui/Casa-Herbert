@@ -281,7 +281,7 @@ export function PayablesManager({ payables, recurringBills, month, today }: Paya
                   Voltar para o mês atual
                 </Button>
               ) : null}
-              <Button onClick={() => setCreating(true)}>
+              <Button onClick={() => setCreating(true)} data-guia="lancar-conta">
                 <Plus size={16} /> Lançar conta
               </Button>
             </div>

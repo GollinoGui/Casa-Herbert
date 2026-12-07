@@ -753,3 +753,26 @@ html:not([data-barra="sim"]) .barra-atalhos { display: none; }
     transform: translate3d(12px, -28px, 0);
   }
 }
+
+/* "Me leve lá" (GuideSpotlight): o botão que a pessoa deve clicar pisca com um anel no acento. */
+.guia-destaque {
+  outline: 3px solid rgb(var(--c-forest));
+  outline-offset: 4px;
+  animation: guia-pulsa 1.1s ease-in-out infinite;
+}
+@keyframes guia-pulsa {
+  0%,
+  100% {
+    outline-offset: 3px;
+    box-shadow: 0 0 0 0 rgb(var(--c-forest) / 0.55);
+  }
+  50% {
+    outline-offset: 7px;
+    box-shadow: 0 0 0 12px rgb(var(--c-forest) / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guia-destaque {
+    animation: none;
+  }
+}

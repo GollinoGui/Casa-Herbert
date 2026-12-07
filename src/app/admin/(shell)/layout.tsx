@@ -12,6 +12,9 @@ import { isSiteEnabled } from "@/lib/site";
 import { getPanelUser } from "@/lib/auth/require-admin";
 import { PanelUserProvider } from "@/components/admin/PanelUserProvider";
 import { PanelHealth } from "@/components/admin/PanelHealth";
+import { HelpButton } from "@/components/admin/HelpButton";
+import { HelpCenter } from "@/components/admin/HelpCenter";
+import { GuideSpotlight } from "@/components/admin/GuideSpotlight";
 
 export default async function AdminShellLayout({ children }: { children: ReactNode }) {
   // O middleware já barrou quem não tem ficha; aqui o papel só decide o menu.
@@ -26,6 +29,10 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
           <div className="lg:pl-72">
             {/* No celular, sino e tema ficam na barra do topo (Sidebar > MobileNav). */}
             <div className="relative z-20 mx-auto hidden max-w-[1500px] items-center justify-end gap-2 px-10 pt-6 lg:flex 2xl:px-14">
+              <HelpButton
+                withLabel
+                className="h-10 rounded-full bg-brand-forest px-4 text-brand-ink shadow-softer hover:brightness-105"
+              />
               <SearchButton
                 withHint
                 className="h-10 rounded-full border border-brand-beige bg-white px-4 text-brand-moss shadow-softer hover:text-brand-forest"
@@ -43,6 +50,8 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
           </div>
           <ShortcutBar />
           <CommandPalette siteEnabled={isSiteEnabled()} />
+          <HelpCenter />
+          <GuideSpotlight />
           <PanelHealth />
         </div>
       </FinanceOptionsProvider>

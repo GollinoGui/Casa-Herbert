@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -28,8 +28,9 @@ import { ReceiptSaleModal } from "@/components/admin/ReceiptSaleModal";
 import { NewAppointmentModal } from "@/components/admin/NewAppointmentModal";
 import { usePanelUser } from "@/components/admin/PanelUserProvider";
 import { canAccessPath, type PanelRole } from "@/lib/auth/permissions";
+import { OPEN_ACTION_EVENT, type PanelActionId } from "@/lib/panel/tasks";
 
-type ActionId = "sale" | "receipt" | "appointment";
+type ActionId = PanelActionId;
 
 export const SHORTCUT_TARGETS: Record<ShortcutId, { icon: LucideIcon; href?: string; action?: ActionId; short?: string }> = {
   inicio: { icon: LayoutDashboard, href: "/admin" },
@@ -64,7 +65,7 @@ function isActive(href: string, pathname: string | null) {
 /**
  * Abaixo de `lg`: atalhos fixos embaixo, ao alcance do polegar, escolhidos em
  * Configurações > Este aparelho. Ações (venda, comprovante, agendamento) abrem
- * o modal aqui mesmo, em qualquer página.
+ * o modal aqui mesmo, em qualquer página e em qualquer tela (OPEN_ACTION_EVENT).
  */
 export function ShortcutBar() {
   const pathname = usePathname();
@@ -79,6 +80,13 @@ export function ShortcutBar() {
     setAction(null);
     router.refresh();
   };
+
+  // Início, central "Como faço?" e busca pedem o modal por evento: ele mora só aqui.
+  useEffect(() => {
+    const onAction = (e: Event) => setAction((e as CustomEvent<ActionId>).detail);
+    window.addEventListener(OPEN_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(OPEN_ACTION_EVENT, onAction);
+  }, []);
 
   return (
     <>

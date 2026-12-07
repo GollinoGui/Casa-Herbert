@@ -4,10 +4,12 @@ import { getLowStockProducts } from "@/lib/data/products";
 import { getReturnDueCustomers, getUpcomingBirthdays } from "@/lib/data/customers";
 import { getPanelPreferences } from "@/lib/data/settings";
 import { getWaitlistOpenings } from "@/lib/data/waitlist";
-import { getCashDrawerPreview } from "@/lib/data/cash-closings";
+import { getCashDrawerPreview, listCashClosings, listCashOpenings } from "@/lib/data/cash-closings";
+import { formatBRL } from "@/lib/utils/money";
+import type { CashDrawerPreview } from "@/types";
 import { listCustomerPackages } from "@/lib/data/packages";
 import { getReminderQueue } from "@/lib/data/reminders";
-import { nowTimeStr } from "@/lib/utils/date-format";
+import { nowTimeStr, salonDateOf } from "@/lib/utils/date-format";
 import type { PanelRole } from "@/lib/auth/permissions";
 import { cashDrawerReminder } from "@/lib/panel/cash-reminder";
 
@@ -21,6 +23,7 @@ export type NotificationKind =
   | "returns"
   | "waitlist"
   | "cashClosing"
+  | "cashStatus"
   | "packages";
 
 export interface PanelNotification {
@@ -48,7 +51,41 @@ async function safe<T>(label: string, run: () => Promise<T>, empty: T): Promise<
 }
 
 /** Avisos que levam a páginas da secretária; os de dinheiro, estoque e pacotes nem são consultados para ela. */
-const STAFF_KINDS: NotificationKind[] = ["pending", "reminders", "birthdays", "returns", "waitlist"];
+const TIME = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/**
+ * Caixa aberto ou fechado hoje, só para avisar. O título leva a hora: abrir e fechar mudam a
+ * assinatura do sino, então o número volta a aparecer a cada troca.
+ */
+async function cashStatusNotice(drawer: CashDrawerPreview, today: string): Promise<PanelNotification | null> {
+  if (drawer.isOpen && drawer.openedAt && salonDateOf(drawer.openedAt) === today) {
+    const [opening] = await listCashOpenings(1);
+    return {
+      kind: "cashStatus",
+      tone: "aviso",
+      title: `Caixa aberto às ${TIME.format(new Date(drawer.openedAt))}`,
+      detail: opening?.automatic ? "Abriu sozinho, na primeira venda." : "Feche no fim do dia.",
+      href: "/admin/caixa",
+      count: 1,
+    };
+  }
+  if (!drawer.isOpen && drawer.previousAt && salonDateOf(drawer.previousAt) === today) {
+    const [closing] = await listCashClosings(1);
+    return {
+      kind: "cashStatus",
+      tone: "aviso",
+      title: `Caixa fechado às ${TIME.format(new Date(drawer.previousAt))}`,
+      detail: closing
+        ? `Ficou ${formatBRL(closing.countedCents - closing.withdrawnCents)} na gaveta${closing.differenceCents ? ` (${closing.differenceCents > 0 ? "sobrou" : "faltou"} ${formatBRL(Math.abs(closing.differenceCents))})` : ""}.`
+        : "O que for lançado agora entra no próximo caixa.",
+      href: "/admin/caixa",
+      count: 1,
+    };
+  }
+  return null;
+}
+
+const STAFF_KINDS: NotificationKind[] =["pending", "reminders", "birthdays", "returns", "waitlist"];
 
 export async function getPanelNotifications(role: PanelRole): Promise<PanelNotification[]> {
   if (role !== "admin") return (await getAdminOrStaffNotifications(false)).filter((n) => STAFF_KINDS.includes(n.kind));
@@ -167,6 +204,9 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       href: "/admin/caixa",
       count: 1,
     });
+  } else if (drawer) {
+    const status = await safe("situação do caixa", () => cashStatusNotice(drawer, today), null);
+    if (status) list.push(status);
   }
   if (expiringPackages.length) {
     list.push({

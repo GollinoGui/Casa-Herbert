@@ -51,7 +51,7 @@ export function WaitlistManager({ entries, openings }: { entries: WaitlistEntry[
               ? "Ninguém da lista tem vaga por enquanto."
               : ""}
         </p>
-        <Button onClick={() => setAddOpen(true)}>
+        <Button onClick={() => setAddOpen(true)} data-guia="lista-espera">
           <Plus size={16} /> Adicionar à lista
         </Button>
       </div>

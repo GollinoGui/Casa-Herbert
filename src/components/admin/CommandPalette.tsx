@@ -11,6 +11,7 @@ import { visibleNavGroups } from "@/components/admin/Sidebar";
 import { usePanelUser } from "@/components/admin/PanelUserProvider";
 import { searchPanelAction, type SearchHit } from "@/lib/actions/admin/search";
 import { OPEN_SEARCH_EVENT } from "@/components/admin/SearchButton";
+import { runTask, tasksFor, type PanelTask } from "@/lib/panel/tasks";
 
 interface Row {
   key: string;
@@ -19,6 +20,8 @@ interface Row {
   detail?: string;
   href: string;
   icon: LucideIcon;
+  /** Tarefa do "Como faço?": abre o modal ou leva até o botão em vez de só navegar. */
+  task?: PanelTask;
 }
 
 const HIT_ICON: Record<SearchHit["kind"], LucideIcon> = { cliente: User, produto: Package, servico: Sparkles };
@@ -118,7 +121,13 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
     const data = hits.map(
       (h): Row => ({ key: `${h.kind}-${h.id}`, group: HIT_GROUP[h.kind], title: h.title, detail: h.detail, href: h.href, icon: HIT_ICON[h.kind] })
     );
-    return q ? [...data, ...pages] : pages;
+    const tasks = q
+      ? tasksFor(role)
+          .filter((t) => matchesSearch(q, t.title, `${t.title} ${t.keywords}`))
+          .slice(0, 4)
+          .map((t): Row => ({ key: `t-${t.id}`, group: "O que fazer", title: t.title, href: "", icon: t.icon, task: t }))
+      : [];
+    return q ? [...tasks, ...data, ...pages] : pages;
   }, [query, hits, siteEnabled, role]);
 
   useEffect(() => setActive(0), [rows.length]);
@@ -130,6 +139,12 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
   function go(row: Row | undefined) {
     if (!row) return;
     setOpen(false);
+    if (row.task) {
+      const task = row.task;
+      // Espera a busca fechar: o modal da tarefa abre por cima logo depois.
+      setTimeout(() => runTask(task, (href) => router.push(href)), 180);
+      return;
+    }
     router.push(row.href);
   }
 
@@ -183,7 +198,7 @@ export function CommandPalette({ siteEnabled }: { siteEnabled: boolean }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Buscar cliente, produto, serviço ou página"
+                placeholder="Buscar cliente, produto, página ou o que fazer"
                 aria-label="Buscar no painel"
                 role="combobox"
                 aria-expanded="true"

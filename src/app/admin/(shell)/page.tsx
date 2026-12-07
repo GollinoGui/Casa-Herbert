@@ -38,10 +38,10 @@ const NO_FINANCE: DashboardFinance = {
 export default async function AdminDashboardPage() {
   const [prefs, user] = await Promise.all([getPanelPreferences(), getPanelUser()]);
   const isAdmin = user?.role === "admin";
-  // Secretária: sem dinheiro, meta, atalhos de venda e estoque. Desligado aqui, nem é consultado.
+  // Secretária: sem dinheiro, meta e estoque (os atalhos dela saem de tasksFor). Desligado aqui, nem é consultado.
   const show = isAdmin
     ? prefs.dashboard
-    : { ...prefs.dashboard, quickActions: false, goal: false, balance: false, todayIn: false, receivable: false, payableDue: false, lowStock: false };
+    : { ...prefs.dashboard, goal: false, balance: false, todayIn: false, receivable: false, payableDue: false, lowStock: false };
   // Aviso desligado não consulta nada.
   const noReturns = { total: 0, list: [] };
   const [stats, finance, hours, settings, birthdays, lapsed, lowStock, reminders, returns, scheduledCents, drawer] = await Promise.all([
@@ -74,6 +74,7 @@ export default async function AdminDashboardPage() {
       directWhatsApp={isWahaConfigured()}
       returns={returns}
       cashReminder={drawer ? cashDrawerReminder(drawer, todayDateStr(), nowTimeStr()) : null}
+      cashOpen={drawer ? drawer.isOpen : null}
       goal={isAdmin ? { goalCents: prefs.monthlyGoalCents, scheduledCents } : { goalCents: 0, scheduledCents: 0 }}
     />
   );

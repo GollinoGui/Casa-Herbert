@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Leaf, Lightbulb } from "lucide-react";
+import { ChevronDown, Leaf, LifeBuoy, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { openHelp } from "@/lib/panel/tasks";
 
 interface PageHeaderProps {
   eyebrow: string;
@@ -73,29 +74,37 @@ export function PageHeader({ eyebrow, title, guide, guideKey, actions }: PageHea
           </button>
           <AnimatePresence initial={false}>
             {open ? (
-              <motion.ol
+              <motion.div
                 key="guia"
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                className="space-y-1.5 px-4 text-sm text-brand-graphite/80"
               >
-                {guide.map((step, i) => (
-                  <motion.li
-                    key={i}
-                    className="flex gap-2.5 last:pb-4"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.06 + i * 0.05, duration: 0.3 }}
-                  >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-brand-moss">
-                      {i + 1}
-                    </span>
-                    <span className="max-w-[70ch]">{step}</span>
-                  </motion.li>
-                ))}
-              </motion.ol>
+                <ol className="space-y-1.5 px-4 text-sm text-brand-graphite/80">
+                  {guide.map((step, i) => (
+                    <motion.li
+                      key={i}
+                      className="flex gap-2.5"
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.06 + i * 0.05, duration: 0.3 }}
+                    >
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-brand-moss">
+                        {i + 1}
+                      </span>
+                      <span className="max-w-[70ch]">{step}</span>
+                    </motion.li>
+                  ))}
+                </ol>
+                <button
+                  type="button"
+                  onClick={() => openHelp()}
+                  className="mx-4 mb-3 mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-brand-moss transition hover:bg-brand-sage/15"
+                >
+                  <LifeBuoy size={15} aria-hidden="true" /> Outras tarefas, passo a passo
+                </button>
+              </motion.div>
             ) : null}
           </AnimatePresence>
         </div>

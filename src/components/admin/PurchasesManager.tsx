@@ -48,7 +48,7 @@ export function PurchasesManager({ purchases, products, defaults }: PurchasesMan
 
   return (
     <div className="space-y-5">
-      <Button onClick={() => setFormOpen(true)}>
+      <Button onClick={() => setFormOpen(true)} data-guia="nova-compra">
         <Plus size={16} /> Nova compra
       </Button>
 
