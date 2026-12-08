@@ -14,6 +14,7 @@ import { closeCashDrawerAction, openCashDrawerAction } from "@/lib/actions/admin
 import {
   CASH_CATEGORY_LABELS,
   type CurrentCashSession,
+  receivedCents,
   type DrawerEntry,
   type MethodTotal,
   type PastCashSession,
@@ -260,7 +261,7 @@ function MethodRows({ totals, entries }: { totals: MethodTotal[]; entries?: Draw
 }
 
 function CurrentSummary({ preview, current }: { preview: CashDrawerPreview; current: CurrentCashSession }) {
-  const received = current.totals.reduce((s, t) => s + t.inCents, 0);
+  const received = receivedCents(current.totals);
   const title = preview.isOpen ? "Neste caixa" : "Desde o último fechamento";
 
   return (
@@ -334,7 +335,7 @@ function History({ past }: { past: PastCashSession[] }) {
       ) : (
         <ul className="divide-y divide-brand-beige">
           {past.map(({ closing, opening, totals, entries }) => {
-            const received = totals.reduce((s, t) => s + t.inCents, 0);
+            const received = receivedCents(totals);
             const diff = closing.differenceCents;
             return (
               <li key={closing.id} className="py-3 text-sm">
@@ -398,7 +399,7 @@ function CloseModal({
 
   const expected = preview.openingCents + preview.cashInCents - preview.cashOutCents;
   const difference = mismatch && countedCents != null ? countedCents - expected : null;
-  const received = current.totals.reduce((s, t) => s + t.inCents, 0);
+  const received = receivedCents(current.totals);
 
   function reset() {
     setMismatch(false);

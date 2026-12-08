@@ -29,6 +29,8 @@ export interface MethodTotal {
   method: PaymentMethod;
   inCents: number;
   outCents: number;
+  /** Parte de `outCents` que é estorno (venda cancelada, recebimento desfeito): desconta do recebido. */
+  refundCents: number;
 }
 
 /** Um caixa já fechado: tudo que foi lançado entre o fechamento anterior e este. */
@@ -54,12 +56,18 @@ export function totalsByMethod(entries: DrawerEntry[]): MethodTotal[] {
   const map = new Map<PaymentMethod, MethodTotal>();
   for (const e of entries) {
     if (!e.paymentMethod) continue;
-    const t = map.get(e.paymentMethod) ?? { method: e.paymentMethod, inCents: 0, outCents: 0 };
+    const t = map.get(e.paymentMethod) ?? { method: e.paymentMethod, inCents: 0, outCents: 0, refundCents: 0 };
     if (e.direction === "in") t.inCents += e.amountCents;
     else t.outCents += e.amountCents;
+    if (e.direction === "out" && e.category === "estorno") t.refundCents += e.amountCents;
     map.set(e.paymentMethod, t);
   }
   return [...map.values()].sort((a, b) => b.inCents - a.inCents || b.outCents - a.outCents);
+}
+
+/** O que entrou no caixa já descontado o que foi estornado (venda cancelada não conta como recebida). */
+export function receivedCents(totals: MethodTotal[]): number {
+  return totals.reduce((s, t) => s + t.inCents - t.refundCents, 0);
 }
 
 /**

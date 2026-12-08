@@ -17,6 +17,7 @@ import { Input, Textarea, FieldLabel, Select, NameInput, PhoneInput, EmailInput 
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { NewAppointmentModal } from "@/components/admin/NewAppointmentModal";
+import { SharedPhonePrompt } from "@/components/admin/SharedPhonePrompt";
 import { useIsAdmin } from "@/components/admin/PanelUserProvider";
 import { SaleModal } from "@/components/admin/SaleModal";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
@@ -211,6 +212,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
                     <p className="font-medium">{c.fullName}</p>
                     <p className={cn("text-xs", selectedId === c.id ? "text-brand-ink/80" : "text-brand-graphite/70")}>
                       {formatPhoneDisplay(c.phone)}
+                      {c.phoneOwnerId ? ` · celular de ${customerName(customers, c.phoneOwnerId)}` : ""}
                     </p>
                   </button>
                 </li>
@@ -462,6 +464,7 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
       <CustomerFormModal
         open={formOpen}
         customer={editing}
+        customers={customers}
         prefill={query}
         onClose={() => setFormOpen(false)}
         onSaved={(customer) => {
@@ -676,15 +679,21 @@ function RemoveCustomerModal({
   );
 }
 
+function customerName(customers: Customer[], id: string) {
+  return customers.find((c) => c.id === id)?.fullName ?? "outra cliente";
+}
+
 function CustomerFormModal({
   open,
   customer,
+  customers,
   prefill = "",
   onClose,
   onSaved,
 }: {
   open: boolean;
   customer: Customer | null;
+  customers: Customer[];
   /** Cadastro novo: o que estava na busca vira o nome ou o telefone. */
   prefill?: string;
   onClose: () => void;
@@ -695,10 +704,13 @@ function CustomerFormModal({
   const [email, setEmail] = useState("");
   const [birth, setBirth] = useState({ day: "", month: "", year: "" });
   const [error, setError] = useState<string | null>(null);
+  /** Celular de outra ficha: aguardando a pessoa dizer se é parente. */
+  const [phoneOwner, setPhoneOwner] = useState<{ fullName: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setPhoneOwner(null);
     const typedPhone = !customer && /\d/.test(prefill) && !/[a-z]/i.test(prefill);
     setFullName(customer?.fullName ?? (typedPhone ? "" : prefill.trim()));
     setPhone(customer ? formatPhoneDisplay(customer.phone) : typedPhone ? prefill.trim() : "");
@@ -710,8 +722,12 @@ function CustomerFormModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, customer]);
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    save(false);
+  }
+
+  async function save(sharePhone: boolean) {
     if (Boolean(birth.day) !== Boolean(birth.month)) {
       setError("Para o aniversário, escolha o dia e o mês (o ano é opcional).");
       return;
@@ -726,12 +742,14 @@ function CustomerFormModal({
         : "";
     setSaving(true);
     setError(null);
-    const result = await saveCustomerAction(customer?.id ?? null, { fullName, phone, email, birthDate });
+    const result = await saveCustomerAction(customer?.id ?? null, { fullName, phone, email, birthDate, sharePhone });
     setSaving(false);
     if (!result.ok) {
-      setError(result.error);
+      if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
+      else setError(result.error);
       return;
     }
+    setPhoneOwner(null);
     onSaved(result.customer);
   }
 
@@ -744,10 +762,37 @@ function CustomerFormModal({
         </div>
         <div>
           <FieldLabel htmlFor="c-phone">WhatsApp com DDD</FieldLabel>
-          <PhoneInput id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          <p className="mt-1.5 text-xs text-brand-graphite/70">
-            É pelo telefone que os pedidos de agendamento do site são ligados a esta ficha.
-          </p>
+          <PhoneInput
+            id="c-phone"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setPhoneOwner(null);
+            }}
+            required
+          />
+          {phoneOwner ? (
+            <div className="mt-2">
+              <SharedPhonePrompt
+                ownerName={phoneOwner.fullName}
+                saving={saving}
+                onConfirm={() => save(true)}
+                onCancel={() => {
+                  setPhoneOwner(null);
+                  document.getElementById("c-phone")?.focus();
+                }}
+              />
+            </div>
+          ) : customer?.phoneOwnerId ? (
+            <p className="mt-1.5 text-xs text-brand-graphite/70">
+              Usa o celular de {customerName(customers, customer.phoneOwnerId)} (parente). Se trocar de celular, os pedidos
+              do site com o número novo passam a vir para esta ficha.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs text-brand-graphite/70">
+              É pelo telefone que os pedidos de agendamento do site são ligados a esta ficha.
+            </p>
+          )}
         </div>
         <div>
           <FieldLabel htmlFor="c-email">E-mail (opcional)</FieldLabel>
@@ -788,7 +833,7 @@ function CustomerFormModal({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || !!phoneOwner}>
             {saving ? "Salvando..." : "Salvar"}
           </Button>
         </div>

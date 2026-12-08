@@ -61,7 +61,7 @@ const pk = (table: string) => PRIMARY_KEY[table] ?? "id";
 
 const DEFAULTS: Record<string, () => Row> = {
   appointments: () => ({ status: "PENDING", discount_cents: 0, reminder_sent_at: null, messages_sent: {}, customer_package_id: null, package_outcome: null, no_show: false, customer_notes: null, admin_notes: null, confirmed_at: null, cancelled_at: null, professional_id: null, commission_cents: 0 }),
-  customers: () => ({ email: null, notes: null, birth_date: null, photo_consent_at: null }),
+  customers: () => ({ email: null, notes: null, birth_date: null, photo_consent_at: null, phone_owner_id: null }),
   services: () => ({ description: null, price_cents: null, is_active: true, display_order: 0, image_id: null, image_position: null, show_on_home: true, barcode: null, return_days: null }),
   products: () => ({ stock_quantity: 0, open_usage: 0, min_stock: null, is_active: true, barcode: null, cost_cents: null, description: null, image_id: null, image_position: null, show_on_site: false, brand_id: null }),
   blocked_slots: () => ({ is_full_day: true, start_time: null, end_time: null, notes: null, created_by: null }),
@@ -94,7 +94,6 @@ const NO_TIMESTAMPS = new Set(["business_hours", "special_hours_ranges", "sale_i
 const HAS_UPDATED_AT = new Set(["waitlist", "services", "customers", "blocked_slots", "appointments", "settings", "products", "recurring_bills", "payables", "site_image_slots"]);
 
 const UNIQUE: Record<string, string[][]> = {
-  customers: [["normalized_phone"]],
   services: [["slug"]],
   products: [["barcode"]],
   special_hours: [["special_date"]],
@@ -145,9 +144,27 @@ function normalizeRow(table: string, row: Row): Row {
   return row;
 }
 
+/** Espelho de uq_customers_normalized_phone parcial e de trg_customers_check_phone_owner (0033). */
+function customerPhoneError(row: Row, ignoreKey: unknown): PgError | null {
+  const rows = db().customers;
+  if (row.phone_owner_id == null) {
+    const clash = rows.some((r) => r.id !== ignoreKey && r.phone_owner_id == null && r.normalized_phone === row.normalized_phone);
+    return clash ? { code: "23505", message: "duplicate key value violates unique constraint (customers.normalized_phone)" } : null;
+  }
+  const owner = rows.find((r) => r.id === row.phone_owner_id);
+  if (!owner || owner.id === row.id || owner.phone_owner_id != null) return { code: "P0001", message: "PHONE_OWNER_INVALID" };
+  if (owner.normalized_phone !== row.normalized_phone) return { code: "P0001", message: "PHONE_OWNER_MISMATCH" };
+  if (ignoreKey !== undefined && rows.some((r) => r.phone_owner_id === row.id)) return { code: "P0001", message: "PHONE_OWNER_HAS_RELATIVES" };
+  return null;
+}
+
 function constraintError(table: string, row: Row, ignoreKey?: unknown): PgError | null {
   const rows = db()[table];
   const key = pk(table);
+  if (table === "customers") {
+    const phoneError = customerPhoneError(row, ignoreKey);
+    if (phoneError) return phoneError;
+  }
   for (const cols of UNIQUE[table] ?? []) {
     if (cols.some((c) => row[c] == null)) continue;
     const clash = rows.find((r) => r[key] !== ignoreKey && cols.every((c) => String(r[c]) === String(row[c])));
@@ -278,8 +295,11 @@ export function updateRow(table: string, row: Row, patch: Row): PgError | null {
   if (error) return error;
   const completed = table === "appointments" && row.status !== "COMPLETED" && next.status === "COMPLETED";
   if (table === "appointments") packageSessionCommission(row, next);
+  const ownerPhoneChanged = table === "customers" && next.phone_owner_id == null && next.phone !== row.phone;
   Object.assign(row, next);
   if (completed) consumeServiceProducts(row.service_id);
+  // Espelho de trg_customers_follow_owner_phone (0033): os parentes acompanham o celular da titular.
+  if (ownerPhoneChanged) for (const relative of db().customers.filter((r) => r.phone_owner_id === row.id)) updateRow("customers", relative, { phone: row.phone });
   return null;
 }
 

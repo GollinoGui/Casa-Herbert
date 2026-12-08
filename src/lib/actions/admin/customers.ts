@@ -35,7 +35,7 @@ export async function getCustomerAppointmentsAction(customerId: string) {
 
 export async function saveCustomerAction(
   id: string | null,
-  input: { fullName: string; phone: string; email: string; birthDate?: string }
+  input: { fullName: string; phone: string; email: string; birthDate?: string; sharePhone?: boolean }
 ): Promise<SaveCustomerResult> {
   await requireStaff();
   const parsed = customerFormSchema.safeParse(input);
@@ -46,6 +46,7 @@ export async function saveCustomerAction(
     email: parsed.data.email || null,
     // Campo ausente (formulário antigo) não apaga o aniversário já gravado.
     birthDate: input.birthDate === undefined ? undefined : parsed.data.birthDate || null,
+    sharePhone: input.sharePhone === true,
   };
   const result = id ? await updateCustomer(id, values) : await createCustomer(values);
   revalidatePath("/admin");

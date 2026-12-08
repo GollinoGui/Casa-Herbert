@@ -133,6 +133,7 @@ export function buildSeed(): Tables {
     notes: null,
     birth_date: birthDates[i] ?? null,
     photo_consent_at: null,
+    phone_owner_id: null,
     created_at: ts(addDaysToDateStr(today, -90)),
     updated_at: now,
   }));

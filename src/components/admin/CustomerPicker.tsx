@@ -6,6 +6,7 @@ import { Plus, Search } from "lucide-react";
 import { Input, NameInput, PhoneInput } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { saveCustomerAction } from "@/lib/actions/admin/customers";
+import { SharedPhonePrompt } from "@/components/admin/SharedPhonePrompt";
 import { canonicalPhone, formatPhoneDisplay } from "@/lib/utils/phone";
 import { searchCustomers } from "@/lib/utils/customer-search";
 import type { Customer } from "@/types";
@@ -150,15 +151,17 @@ function QuickCreate({
   const [fullName, setFullName] = useState(typedPhone ? "" : prefill.trim());
   const [phone, setPhone] = useState(typedPhone ? prefill.trim() : "");
   const [error, setError] = useState<string | null>(null);
+  const [phoneOwner, setPhoneOwner] = useState<{ fullName: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  async function save() {
+  async function save(sharePhone = false) {
     setSaving(true);
     setError(null);
-    const result = await saveCustomerAction(null, { fullName, phone, email: "" });
+    const result = await saveCustomerAction(null, { fullName, phone, email: "", sharePhone });
     setSaving(false);
     if (!result.ok) {
-      setError(result.error);
+      if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
+      else setError(result.error);
       return;
     }
     onCreated(result.customer);
@@ -168,7 +171,7 @@ function QuickCreate({
   function onEnter(e: React.KeyboardEvent) {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    if (!saving) save();
+    if (!saving && !phoneOwner) save();
   }
 
   return (
@@ -184,19 +187,30 @@ function QuickCreate({
       />
       <PhoneInput
         value={phone}
-        onChange={(e) => setPhone(e.target.value)}
+        onChange={(e) => {
+          setPhone(e.target.value);
+          setPhoneOwner(null);
+        }}
         onKeyDown={onEnter}
         placeholder="WhatsApp com DDD"
         aria-label="WhatsApp com DDD"
         autoFocus={typedPhone}
       />
+      {phoneOwner ? (
+        <SharedPhonePrompt
+          ownerName={phoneOwner.fullName}
+          saving={saving}
+          onConfirm={() => save(true)}
+          onCancel={() => setPhoneOwner(null)}
+        />
+      ) : null}
       <p className="text-xs text-brand-graphite/70">E-mail e aniversário dá para completar depois, em Clientes.</p>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" className="!px-3 !py-2" onClick={onCancel}>
           Voltar
         </Button>
-        <Button type="button" className="!px-3 !py-2" onClick={save} disabled={saving}>
+        <Button type="button" className="!px-3 !py-2" onClick={() => save()} disabled={saving || !!phoneOwner}>
           {saving ? "Salvando..." : "Cadastrar e escolher"}
         </Button>
       </div>

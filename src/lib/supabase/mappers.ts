@@ -67,6 +67,7 @@ export function toCustomer(r: Row): Customer {
     fullName: r.full_name,
     phone: r.phone,
     normalizedPhone: r.normalized_phone,
+    phoneOwnerId: r.phone_owner_id ?? null,
     email: r.email,
     notes: r.notes,
     birthDate: r.birth_date ?? null,

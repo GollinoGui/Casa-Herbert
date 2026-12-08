@@ -71,6 +71,8 @@ export function NewAppointmentModal({
   const [services, setServices] = useState<Service[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerQuery, setCustomerQuery] = useState("");
+  /** Cliente nova é parente da titular do celular digitado: ficha própria no mesmo número. */
+  const [sharePhone, setSharePhone] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loadingLists, setLoadingLists] = useState(false);
   /** Listas que não vieram do servidor e o porquê. */
@@ -208,12 +210,17 @@ export function NewAppointmentModal({
     () => searchCustomers(customers, customerQuery, 8),
     [customers, customerQuery]
   );
-  // O servidor liga ao cadastro existente de qualquer forma (findOrCreateCustomer);
-  // o aviso só evita a surpresa de o nome digitado aqui não ser usado.
+  // Sem "é parente", o servidor liga à titular do número (findOrCreateCustomer);
+  // o aviso evita a surpresa de o nome digitado aqui não ser usado.
   const existingForNewPhone = useMemo(() => {
     const phone = canonicalPhone(newCustomerPhone);
-    return phone.length >= 10 ? customers.find((c) => c.normalizedPhone === phone) ?? null : null;
+    return phone.length >= 10 ? customers.find((c) => c.normalizedPhone === phone && !c.phoneOwnerId) ?? null : null;
   }, [customers, newCustomerPhone]);
+  const newCustomerName = watch("newCustomerName") ?? "";
+
+  useEffect(() => {
+    setSharePhone(false);
+  }, [existingForNewPhone, open]);
 
   function pickCustomer(customer: Customer) {
     setValue("customerMode", "existing");
@@ -250,6 +257,13 @@ export function NewAppointmentModal({
   }
 
   function onSubmit(values: FormValues) {
+    // Sem escolha, o servidor grava na titular do número e o nome digitado se perde.
+    if (values.customerMode === "new" && existingForNewPhone && !sharePhone) {
+      setSubmitError(
+        `Esse celular já é de ${existingForNewPhone.fullName}. Clique em "Usar cadastro de ${existingForNewPhone.fullName}" ou em "É parente" antes de criar.`
+      );
+      return;
+    }
     if (pastVisit) {
       setConfirmPast(values);
       return;
@@ -273,6 +287,7 @@ export function NewAppointmentModal({
               fullName: values.newCustomerName!,
               phone: values.newCustomerPhone!,
               email: values.newCustomerEmail || null,
+              sharePhone: sharePhone && !!existingForNewPhone,
             }
           : undefined,
       adminNotes: values.adminNotes || null,
@@ -454,19 +469,42 @@ export function NewAppointmentModal({
               <div>
                 <PhoneInput placeholder="WhatsApp com DDD" {...register("newCustomerPhone")} />
                 <FieldError>{errors.newCustomerPhone?.message}</FieldError>
-                {existingForNewPhone ? (
-                  <div className="mt-2 rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-3 text-sm text-brand-graphite">
+                {existingForNewPhone && sharePhone ? (
+                  <div className="mt-2 rounded-xl border border-brand-moss/40 bg-brand-cream/40 p-3 text-sm text-brand-graphite">
                     <p>
-                      Esse telefone já é de <strong>{existingForNewPhone.fullName}</strong>. O agendamento vai para
-                      esse cadastro.
+                      Vai ser criada uma ficha nova{newCustomerName.trim() ? ` para ${newCustomerName.trim()}` : ""}, usando o
+                      celular de <strong>{existingForNewPhone.fullName}</strong> (parente).
                     </p>
                     <button
                       type="button"
-                      onClick={() => pickCustomer(existingForNewPhone)}
+                      onClick={() => setSharePhone(false)}
                       className="mt-1.5 text-xs font-medium text-brand-moss hover:underline"
                     >
-                      Usar cadastro de {existingForNewPhone.fullName}
+                      Não é parente, desfazer
                     </button>
+                  </div>
+                ) : existingForNewPhone ? (
+                  <div className="mt-2 rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-3 text-sm text-brand-graphite">
+                    <p>
+                      Esse celular já é de <strong>{existingForNewPhone.fullName}</strong>. Se for a mesma pessoa, o
+                      agendamento vai para esse cadastro.
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => pickCustomer(existingForNewPhone)}
+                        className="text-xs font-medium text-brand-moss hover:underline"
+                      >
+                        Usar cadastro de {existingForNewPhone.fullName}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSharePhone(true)}
+                        className="text-xs font-medium text-brand-moss hover:underline"
+                      >
+                        É parente: cadastrar à parte no mesmo celular
+                      </button>
+                    </div>
                   </div>
                 ) : null}
               </div>
@@ -524,7 +562,7 @@ export function NewAppointmentModal({
               <>
                 <p className={timeOutsideFree ? "text-amber-800" : "text-brand-graphite/70"}>
                   {outsideHours
-                    ? `${startTime} está fora do horário de atendimento desse dia (${hoursText}). Para atender nesse horário, ajuste em Configurações > Horários. Horários livres:`
+                    ? `${startTime} está fora do horário de atendimento desse dia (${hoursText}). Para atender nesse horário, ajuste em Configurações > Salão e agenda. Horários livres:`
                     : timeOutsideFree
                       ? `${startTime} não está livre para este serviço. Horários livres nesse dia:`
                       : "Horários livres nesse dia:"}

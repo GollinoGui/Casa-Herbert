@@ -35,7 +35,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: R
           </>,
           <>
             Entram no saldo: vendas pagas e pendências recebidas. Saem: contas pagas, compras pagas e a taxa da maquininha de cada
-            venda no cartão (a porcentagem fica em Configurações &gt; Formas de pagamento).
+            venda no cartão (a porcentagem fica em Configurações &gt; Financeiro).
           </>,
           <>
             Conta paga com o dinheiro que sobrou do mês passado? Ao dar baixa, marque <strong>Paguei com o saldo do mês

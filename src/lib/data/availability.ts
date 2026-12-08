@@ -29,7 +29,7 @@ import {
   toSettings,
   toSpecialHours,
 } from "@/lib/supabase/mappers";
-import { findOrCreateCustomer } from "./customers";
+import { createCustomer, findOrCreateCustomer } from "./customers";
 import { setAppointmentProducts } from "./professionals";
 
 /** Tudo que o engine precisa para calcular qualquer dia dentro de [dateFrom, dateTo], buscado de uma vez. */
@@ -339,7 +339,8 @@ export interface AdminCreateAppointmentInput {
   startTime: string;
   priceCentsOverride?: number | null;
   customerId?: string;
-  newCustomer?: { fullName: string; phone: string; email?: string | null };
+  /** `sharePhone`: parente da titular do número, com ficha própria no mesmo celular. */
+  newCustomer?: { fullName: string; phone: string; email?: string | null; sharePhone?: boolean };
   adminNotes?: string | null;
   status?: Extract<AppointmentStatus, "PENDING" | "CONFIRMED">;
   professionalId?: string | null;
@@ -387,7 +388,11 @@ export async function adminCreateAppointment(input: AdminCreateAppointmentInput)
 
   // Cliente novo só é gravado depois de o horário passar, para não sobrar cadastro de uma tentativa recusada.
   let customerId = input.customerId;
-  if (!customerId && input.newCustomer) {
+  if (!customerId && input.newCustomer?.sharePhone) {
+    const created = await createCustomer({ ...input.newCustomer, email: input.newCustomer.email ?? null });
+    if (!created.ok) return { ok: false, error: created.error };
+    customerId = created.customer.id;
+  } else if (!customerId && input.newCustomer) {
     customerId = (await findOrCreateCustomer(input.newCustomer)).id;
   } else if (!unwrap(await getSupabase().from("customers").select("id").eq("id", customerId!).maybeSingle())) {
     return { ok: false, error: "Cliente não encontrado." };

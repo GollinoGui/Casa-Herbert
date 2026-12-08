@@ -542,6 +542,12 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const left = payable ? remaining(payable) : 0;
+  const extra = amount && amount > left ? amount - left : 0;
+  // Muito acima do que falta costuma ser zero a mais, não juros: pede um segundo clique.
+  const suspicious = extra > left / 2;
+  const [confirmHigh, setConfirmHigh] = useState(false);
+
+  useEffect(() => setConfirmHigh(false), [amount]);
 
   useEffect(() => {
     if (!payable) return;
@@ -555,6 +561,7 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
 
   async function handleSubmit(settle: boolean) {
     if (!payable || !amount) return setError("Informe o valor pago.");
+    if (settle && suspicious && !confirmHigh) return setConfirmHigh(true);
     setBusy(true);
     const method = methodForSource(source, bankMethod);
     const reserve = source !== "cartao_proprio" && fromReserve;
@@ -596,6 +603,14 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
             continua em aberto com o que faltar. <strong>Dar baixa</strong>: encerra a conta, e o total pago vira o valor final
             (com juros ou desconto).
           </p>
+          {extra > 0 ? (
+            <p className="rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-3 text-sm text-brand-graphite">
+              Você está pagando <strong>{formatBRL(extra)} a mais</strong> do que falta ({formatBRL(left)}).{" "}
+              {confirmHigh
+                ? "Confira o valor. Se estiver certo, clique de novo em Dar baixa."
+                : "Se foram juros ou multa, está certo; senão, corrija o valor."}
+            </p>
+          ) : null}
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="ghost" onClick={onClose}>
@@ -605,7 +620,7 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
               Pagamento parcial
             </Button>
             <Button onClick={() => handleSubmit(true)} disabled={busy}>
-              {busy ? "Salvando..." : "Dar baixa"}
+              {busy ? "Salvando..." : confirmHigh ? `Sim, paguei ${formatBRL(amount ?? 0)}` : "Dar baixa"}
             </Button>
           </div>
         </div>

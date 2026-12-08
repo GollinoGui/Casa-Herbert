@@ -64,6 +64,8 @@ export interface Customer {
   fullName: string;
   phone: string;
   normalizedPhone: string;
+  /** Parente que usa o celular de outra ficha (a titular do número); null = titular. */
+  phoneOwnerId: string | null;
   email: string | null;
   notes: string | null;
   /** "YYYY-MM-DD"; ano 1900 = só dia e mês (ver BIRTH_YEAR_UNKNOWN). */

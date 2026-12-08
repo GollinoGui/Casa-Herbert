@@ -22,10 +22,18 @@ export async function getCustomerById(id: string): Promise<Customer | null> {
   return row ? toCustomer(row) : null;
 }
 
-/** O cliente é reconhecido pelo telefone canônico (com ou sem 55, com ou sem máscara). */
+/**
+ * O cliente é reconhecido pelo telefone canônico (com ou sem 55, com ou sem máscara).
+ * Devolve a titular do número: parente cadastrada no mesmo celular (phone_owner_id) não entra.
+ */
 export async function findCustomerByPhone(phone: string): Promise<Customer | null> {
   const row = unwrap(
-    await getSupabase().from("customers").select("*").eq("normalized_phone", canonicalPhone(phone)).maybeSingle()
+    await getSupabase()
+      .from("customers")
+      .select("*")
+      .eq("normalized_phone", canonicalPhone(phone))
+      .is("phone_owner_id", null)
+      .maybeSingle()
   );
   return row ? toCustomer(row) : null;
 }
@@ -85,47 +93,83 @@ export interface CustomerInput {
   phone: string;
   email: string | null;
   birthDate?: string | null;
+  /** Quem cadastra confirmou que é parente da titular do número e vai usar o mesmo celular. */
+  sharePhone?: boolean;
 }
 
-function customerRow(input: CustomerInput) {
-  const row: Record<string, unknown> = { full_name: input.fullName, phone: input.phone, email: input.email || null };
+function customerRow(input: CustomerInput, phoneOwnerId: string | null) {
+  const row: Record<string, unknown> = {
+    full_name: input.fullName,
+    phone: input.phone,
+    email: input.email || null,
+    phone_owner_id: phoneOwnerId,
+  };
   if (input.birthDate !== undefined) row.birth_date = input.birthDate || null;
   return row;
 }
 
-export type SaveCustomerResult = { ok: true; customer: Customer } | { ok: false; error: string };
+export type SaveCustomerResult =
+  | { ok: true; customer: Customer }
+  /** `phoneOwner`: o celular é de outra ficha; a tela pergunta se é parente e reenvia com `sharePhone`. */
+  | { ok: false; error: string; phoneOwner?: { id: string; fullName: string } };
 
-async function phoneTakenError(phone: string): Promise<SaveCustomerResult> {
-  const owner = await findCustomerByPhone(phone);
+function phoneTaken(owner: Customer): SaveCustomerResult {
   return {
     ok: false,
-    error: owner
-      ? `Esse telefone já está cadastrado para ${owner.fullName}${owner.archivedAt ? " (nos arquivados: reative a ficha)" : ""}.`
-      : "Esse telefone já está cadastrado para outro cliente.",
+    error: `Esse celular já está cadastrado para ${owner.fullName}${owner.archivedAt ? " (nos arquivados)" : ""}.`,
+    phoneOwner: { id: owner.id, fullName: owner.fullName },
   };
 }
 
-export async function createCustomer(input: CustomerInput): Promise<SaveCustomerResult> {
-  const result = await getSupabase()
-    .from("customers")
-    .insert(customerRow(input))
-    .select("*")
-    .single();
-  if (result.error?.code === PG_UNIQUE_VIOLATION) return phoneTakenError(input.phone);
-  return { ok: true, customer: toCustomer(unwrap(result)) };
+/**
+ * Celular de outra ficha só vira "parente no mesmo celular" com a confirmação
+ * (`sharePhone`); quem já é parente daquela titular continua sem precisar confirmar.
+ */
+async function resolvePhoneOwner(id: string | null, input: CustomerInput): Promise<{ ownerId: string | null } | { taken: Customer }> {
+  const owner = await findCustomerByPhone(input.phone);
+  if (!owner || owner.id === id) return { ownerId: null };
+  if (input.sharePhone) return { ownerId: owner.id };
+  if (id && (await getCustomerById(id))?.phoneOwnerId === owner.id) return { ownerId: owner.id };
+  return { taken: owner };
 }
 
-export async function updateCustomer(id: string, input: CustomerInput): Promise<SaveCustomerResult> {
-  const result = await getSupabase()
-    .from("customers")
-    .update(customerRow(input))
-    .eq("id", id)
-    .select("*")
-    .maybeSingle();
-  if (result.error?.code === PG_UNIQUE_VIOLATION) return phoneTakenError(input.phone);
+async function saveResult(
+  result: { data: Record<string, unknown> | null; error: { code?: string; message: string } | null },
+  phone: string
+): Promise<SaveCustomerResult> {
+  // Corrida: outra ficha pegou o número entre a conferência e a gravação.
+  if (result.error?.code === PG_UNIQUE_VIOLATION) {
+    const owner = await findCustomerByPhone(phone);
+    return owner ? phoneTaken(owner) : { ok: false, error: "Esse celular já está cadastrado para outro cliente." };
+  }
+  if (result.error?.message.includes("PHONE_OWNER_HAS_RELATIVES")) {
+    return { ok: false, error: "Outras fichas (parentes) usam o celular desta, então ela não pode passar a usar o celular de outra pessoa." };
+  }
+  if (result.error?.message.includes("PHONE_OWNER_")) {
+    return { ok: false, error: "O celular da outra ficha acabou de mudar. Confira o número e salve de novo." };
+  }
   const row = unwrap(result);
   if (!row) return { ok: false, error: "Cliente não encontrado." };
   return { ok: true, customer: toCustomer(row) };
+}
+
+export async function createCustomer(input: CustomerInput): Promise<SaveCustomerResult> {
+  const phone = await resolvePhoneOwner(null, input);
+  if ("taken" in phone) return phoneTaken(phone.taken);
+  const result = await getSupabase().from("customers").insert(customerRow(input, phone.ownerId)).select("*").single();
+  return saveResult(result, input.phone);
+}
+
+export async function updateCustomer(id: string, input: CustomerInput): Promise<SaveCustomerResult> {
+  const phone = await resolvePhoneOwner(id, input);
+  if ("taken" in phone) return phoneTaken(phone.taken);
+  const result = await getSupabase()
+    .from("customers")
+    .update(customerRow(input, phone.ownerId))
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+  return saveResult(result, input.phone);
 }
 
 function isLeapYear(year: number) {
@@ -375,6 +419,11 @@ export async function deleteCustomer(id: string): Promise<DeleteCustomerResult> 
     error: "Esta ficha tem histórico (agendamentos, compras, pacotes ou acompanhamento) e não pode ser excluída. Arquive em vez disso.",
   };
   if (hasCustomerHistory(await getCustomerHistoryCounts(id))) return blocked;
+  const relatives = await getSupabase().from("customers").select("id", { count: "exact", head: true }).eq("phone_owner_id", id);
+  if (relatives.error) throw new Error(relatives.error.message);
+  if (relatives.count) {
+    return { ok: false, error: "Outras fichas (parentes) usam o celular desta e ela não pode ser excluída. Arquive em vez disso." };
+  }
   const result = await getSupabase().from("customers").delete().eq("id", id);
   if (result.error?.code === PG_FOREIGN_KEY_VIOLATION) return blocked;
   unwrap(result);
