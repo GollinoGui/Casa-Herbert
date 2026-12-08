@@ -13,6 +13,7 @@ import {
   Cake,
   CalendarClock,
   ChevronRight,
+  ClipboardCheck,
   MessageCircle,
   Package,
   PackageCheck,
@@ -26,6 +27,7 @@ import type { NotificationKind, PanelNotification } from "@/lib/data/notificatio
 const ICONS: Record<NotificationKind, LucideIcon> = {
   overdue: AlertTriangle,
   pending: CalendarClock,
+  unfinished: ClipboardCheck,
   reminders: MessageCircle,
   payables: Receipt,
   stock: Package,

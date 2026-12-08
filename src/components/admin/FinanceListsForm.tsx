@@ -36,21 +36,28 @@ function useSaveState() {
   return { saving, saved, error, run };
 }
 
+const formatPercent = (bps: number) => (bps ? (bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "");
+
+/**
+ * Texto, não type="number": o campo numérico do navegador recusa "3,49" em parte das máquinas e
+ * apaga o "3," no meio da digitação. O que a pessoa digita fica como está até sair do campo.
+ */
 function PercentInput({ label, bps, onChange }: { label: string; bps: number; onChange: (bps: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <Input
-      type="number"
+      type="text"
       inputMode="decimal"
-      min={0}
-      max={30}
-      step={0.01}
       aria-label={label}
-      value={bps ? bps / 100 : ""}
+      value={draft ?? formatPercent(bps)}
       placeholder="0"
       onChange={(e) => {
-        const n = Number(e.target.value.replace(",", "."));
-        onChange(Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0);
+        const text = e.target.value.replace(/[^\d.,]/g, "");
+        setDraft(text);
+        const n = Number(text.replace(",", "."));
+        onChange(Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100), 3000) : 0);
       }}
+      onBlur={() => setDraft(null)}
       className="!w-20 !px-2 text-right tabular-nums"
     />
   );

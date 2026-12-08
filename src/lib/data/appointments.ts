@@ -2,7 +2,7 @@ import { matchesSearch } from "@/lib/utils/search";
 import type { AppointmentStatus, AppointmentWithRelations } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations } from "@/lib/supabase/mappers";
-import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
+import { addDaysToDateStr, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { attachPackageSessions } from "@/lib/data/package-sessions";
 
 const ACTIVE_STATUSES: AppointmentStatus[] = ["PENDING", "CONFIRMED"];
@@ -166,4 +166,29 @@ export async function getMonthScheduledCents(): Promise<number> {
       .lte("appointment_date", monthEnd)
   );
   return rows.reduce((sum, r: any) => sum + Math.max(0, (r.price_cents ?? r.service?.price_cents ?? 0) - (r.discount_cents ?? 0)), 0);
+}
+
+/** Quanto tempo para trás o aviso de atendimento não concluído olha: mais antigo que isso já virou ruído. */
+const UNFINISHED_LOOKBACK_DAYS = 30;
+
+/**
+ * Atendimentos confirmados que já terminaram e ninguém concluiu: venda, sessão de pacote ou
+ * falta que não foram lançadas. Do mais antigo para o mais novo.
+ */
+export async function getUnfinishedAppointments(): Promise<AppointmentWithRelations[]> {
+  const today = todayDateStr();
+  const now = nowTimeStr();
+  const rows = unwrap(
+    await getSupabase()
+      .from("appointments")
+      .select(APPOINTMENT_WITH_RELATIONS)
+      .eq("status", "CONFIRMED")
+      .gte("appointment_date", addDaysToDateStr(today, -UNFINISHED_LOOKBACK_DAYS))
+      .lte("appointment_date", today)
+  );
+  const list = rows
+    .map(toAppointmentWithRelations)
+    .filter((a) => a.date < today || a.endTime <= now)
+    .sort(byDateTime);
+  return attachPackageSessions(list);
 }

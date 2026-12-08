@@ -11,18 +11,17 @@ import {
   schedulePackageSessionsAction,
 } from "@/lib/actions/admin/packages";
 import { listProfessionalsAction } from "@/lib/actions/admin/appointments";
-import { addDaysToDateStr, formatShortDatePtBR, formatWeekdayPtBR, todayDateStr } from "@/lib/utils/date-format";
+import { addDaysToDateStr, formatShortDatePtBR, formatWeekdayPtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
 import type { CustomerPackage, Professional } from "@/types";
 
-type Problem = "PAST_DATE" | "CLOSED" | "TAKEN" | "EXPIRED";
+interface Issue {
+  message: string;
+  /** Horários livres do mesmo dia; vazio quando o problema é a data. */
+  freeTimes: string[];
+}
 
-const PROBLEM_LABEL: Record<Problem, string> = {
-  PAST_DATE: "Essa data já passou",
-  CLOSED: "O salão está fechado nesse dia",
-  TAKEN: "Horário ocupado ou fora do expediente",
-  EXPIRED: "Passa da validade do pacote",
-};
+const DEFAULT_TIME = "10:00";
 
 const FREQUENCIES = [
   { days: 7, label: "Toda semana" },
@@ -65,12 +64,16 @@ export function PackageSessionsForm({
   skipLabel?: string;
 }) {
   const free = freeSessions(pkg);
-  const [firstDate, setFirstDate] = useState(initialDate ?? todayDateStr());
-  const [time, setTime] = useState(initialTime ?? "10:00");
+  // Sugerir hoje num horário que já passou só gera recusa: aí a sugestão vai para amanhã.
+  const [firstDate, setFirstDate] = useState(
+    () => initialDate ?? (nowTimeStr() < (initialTime ?? DEFAULT_TIME) ? todayDateStr() : addDaysToDateStr(todayDateStr(), 1))
+  );
+  const [time, setTime] = useState(initialTime ?? DEFAULT_TIME);
   const [every, setEvery] = useState(7);
   const [howMany, setHowMany] = useState(String(Math.min(count ?? free, free)));
   const [rows, setRows] = useState<Row[]>([]);
-  const [problems, setProblems] = useState<(Problem | null)[] | null>(null);
+    // Por linha: Issue = recusada, null = livre, "unchecked" = mudou depois da conferência.
+  const [problems, setProblems] = useState<(Issue | null | "unchecked")[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,17 +84,23 @@ export function PackageSessionsForm({
     setRows(
       Array.from({ length: n }, (_, i) => ({ key: i, date: addDaysToDateStr(firstDate, i * every), startTime: time }))
     );
-  }, [firstDate, time, every, n]);
-
-  useEffect(() => {
     setProblems(null);
     setError(null);
-  }, [rows]);
+  }, [firstDate, time, every, n]);
 
   const ready = useMemo(() => problems !== null && problems.every((p) => p === null) && rows.length > 0, [problems, rows]);
 
+  /** Trocar uma linha só desfaz a conferência dela: as sugestões das outras continuam na tela. */
   function updateRow(key: number, patch: Partial<Row>) {
+    const index = rows.findIndex((r) => r.key === key);
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setProblems((current) => current && current.map((p, i) => (i === index ? "unchecked" : p)));
+    setError(null);
+  }
+
+  function resetChecks() {
+    setProblems(null);
+    setError(null);
   }
 
   async function check(list = rows) {
@@ -104,8 +113,12 @@ export function PackageSessionsForm({
       setError(result.error);
       return null;
     }
-    const found = result.problems.map((p, i): Problem | null =>
-      p ?? (pkg.expiresOn && list[i].date > pkg.expiresOn ? "EXPIRED" : null)
+    const found = result.problems.map((p, i): Issue | null =>
+      p
+        ? { message: p.message, freeTimes: p.freeTimes }
+        : pkg.expiresOn && list[i].date > pkg.expiresOn
+          ? { message: `Passa da validade do pacote (vale até ${formatShortDatePtBR(pkg.expiresOn)}).`, freeTimes: [] }
+          : null
     );
     setProblems(found);
     return found;
@@ -179,13 +192,15 @@ export function PackageSessionsForm({
           <p className="mb-2 text-sm font-medium text-brand-graphite">Datas</p>
           <ol className="space-y-2">
             {rows.map((row, i) => {
-              const problem = problems?.[i] ?? null;
+              const state = problems?.[i];
+              const problem = state && state !== "unchecked" ? state : null;
+              const checkedFree = state === null;
               return (
                 <li
                   key={row.key}
                   className={cn(
                     "rounded-xl border p-2.5",
-                    problem ? "border-red-300 bg-red-50/60" : problems ? "border-brand-sage/50 bg-brand-sage/10" : "border-brand-beige"
+                    problem ? "border-red-300 bg-red-50/60" : checkedFree ? "border-brand-sage/50 bg-brand-sage/10" : "border-brand-beige"
                   )}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -206,7 +221,10 @@ export function PackageSessionsForm({
                     />
                     <button
                       type="button"
-                      onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
+                      onClick={() => {
+                        setRows((current) => current.filter((r) => r.key !== row.key));
+                        resetChecks();
+                      }}
                       className="rounded-lg p-2 text-brand-graphite/70 hover:bg-brand-cream hover:text-brand-graphite"
                       aria-label={`Tirar a sessão ${i + 1}`}
                     >
@@ -215,16 +233,38 @@ export function PackageSessionsForm({
                   </div>
                   <p className="mt-1 pl-8 text-xs">
                     <span className="capitalize text-brand-graphite/70">{row.date ? formatWeekdayPtBR(row.date) : ""}</span>
-                    {problem ? (
-                      <span className="ml-2 inline-flex items-center gap-1 font-medium text-red-700">
-                        <AlertCircle size={12} aria-hidden="true" /> {PROBLEM_LABEL[problem]}: troque a data ou o horário
-                      </span>
-                    ) : problems ? (
+                    {checkedFree ? (
                       <span className="ml-2 inline-flex items-center gap-1 font-medium text-brand-moss">
                         <CheckCircle2 size={12} aria-hidden="true" /> Livre
                       </span>
                     ) : null}
                   </p>
+                  {problem ? (
+                    <div className="mt-1 pl-8 text-xs">
+                      <p className="flex items-start gap-1 font-medium text-red-700">
+                        <AlertCircle size={12} aria-hidden="true" className="mt-0.5 shrink-0" /> {problem.message}
+                      </p>
+                      {problem.freeTimes.length ? (
+                        <div className="mt-1.5">
+                          <p className="text-brand-graphite/70">Livres nesse dia (clique para usar):</p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {problem.freeTimes.map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => updateRow(row.key, { startTime: t })}
+                                className="rounded-lg border border-brand-beige bg-white px-2 py-1 font-medium tabular-nums text-brand-graphite hover:border-brand-moss"
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-brand-graphite/70">Troque a data dessa sessão.</p>
+                      )}
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -234,6 +274,7 @@ export function PackageSessionsForm({
               type="button"
               onClick={() => {
                 const last = rows[rows.length - 1];
+                resetChecks();
                 setRows((current) => [
                   ...current,
                   {

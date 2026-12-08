@@ -40,6 +40,19 @@ export async function updateProductAction(id: string, input: Partial<ProductInpu
   return result;
 }
 
+/**
+ * Corrige a contagem de um produto que está na prateleira mas aparece zerado (ex.: na hora da venda).
+ * Só grava se o estoque ainda for o que a tela viu: uma venda no meio do caminho não é apagada.
+ */
+export async function setProductStockAction(id: string, quantity: number, expectedStock: number) {
+  await requireAdmin();
+  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100000) return { ok: false as const, error: "Quantidade inválida." };
+  if (!Number.isInteger(expectedStock)) return { ok: false as const, error: "Estoque inválido." };
+  const result = await updateProduct(id, { stockQuantity: quantity }, expectedStock);
+  revalidateProductPaths();
+  return result;
+}
+
 export async function setProductActiveAction(id: string, isActive: boolean) {
   await requireAdmin();
   const result = await setProductActive(id, isActive);

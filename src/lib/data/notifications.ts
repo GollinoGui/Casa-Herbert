@@ -12,9 +12,12 @@ import { getReminderQueue } from "@/lib/data/reminders";
 import { nowTimeStr, salonDateOf } from "@/lib/utils/date-format";
 import type { PanelRole } from "@/lib/auth/permissions";
 import { cashDrawerReminder } from "@/lib/panel/cash-reminder";
+import { getUnfinishedAppointments } from "@/lib/data/appointments";
+import { formatShortDatePtBR } from "@/lib/utils/date-format";
 
 export type NotificationKind =
   | "pending"
+  | "unfinished"
   | "reminders"
   | "overdue"
   | "payables"
@@ -99,7 +102,7 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
   const dueDays = prefs?.payableDueDays ?? 7;
   const onlyAdmin = <T,>(run: () => Promise<T>, empty: T) => (isAdmin ? run() : Promise.resolve(empty));
 
-  const [pending, reminders, payables, lowStock, birthdays, returns, openings, drawer, packages] = await Promise.all([
+  const [pending, reminders, payables, lowStock, birthdays, returns, openings, drawer, packages, unfinished] = await Promise.all([
     safe(
       "pedidos",
       async () =>
@@ -126,6 +129,8 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
     // Consultado o dia todo: caixa de ontem esquecido aberto avisa já de manhã.
     onlyAdmin(() => safe("fechamento", () => getCashDrawerPreview(), null), null),
     onlyAdmin(() => safe("pacotes", () => listCustomerPackages({ status: ["active"] }), []), []),
+    // Concluir é com venda ou pacote, coisa de admin: a secretária não recebe.
+    onlyAdmin(() => safe("não concluídos", getUnfinishedAppointments, []), []),
   ]);
   // Sessão livre sem data num pacote perto de vencer se perde se ninguém marcar.
   const expiringPackages = packages.filter(
@@ -148,6 +153,22 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       detail: "Venceram e ainda não foram pagas.",
       href: "/admin/contas-a-pagar",
       count: overdue,
+    });
+  }
+  if (unfinished.length) {
+    list.push({
+      kind: "unfinished",
+      tone: "alerta",
+      title: plural(unfinished.length, "atendimento sem concluir", "atendimentos sem concluir"),
+      detail:
+        unfinished
+          .slice(0, 3)
+          .map((a) => `${a.customer.fullName} (${a.date === today ? a.startTime : formatShortDatePtBR(a.date)})`)
+          .join(", ") +
+        (unfinished.length > 3 ? "…" : "") +
+        " · já passaram e não foram lançados.",
+      href: "/admin#nao-concluidos",
+      count: unfinished.length,
     });
   }
   if (pending) {

@@ -10,7 +10,7 @@ import { Textarea, FieldLabel, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { SaleModal, ProductSearch } from "@/components/admin/SaleModal";
 import { SaleStatusBadge } from "@/components/admin/FinanceBadges";
-import { addDaysToDateStr, formatShortDatePtBR, formatWeekdayPtBR, todayDateStr } from "@/lib/utils/date-format";
+import { addDaysToDateStr, formatShortDatePtBR, formatWeekdayPtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { formatPhoneDisplay, toWhatsAppDigits } from "@/lib/utils/phone";
 import { formatServicePrice } from "@/lib/utils/service-format";
 import { formatBRL } from "@/lib/utils/money";
@@ -330,6 +330,9 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   const editable = active && !isPackageSession && isAdmin;
   const today = todayDateStr();
   const isFutureVisit = !!appointment && appointment.date > today;
+  // Confirmação é para antes do horário: depois que começou, o botão só confunde.
+  const alreadyStarted =
+    !!appointment && (appointment.date < today || (appointment.date === today && appointment.startTime <= nowTimeStr()));
   const usablePackages = packages.filter(
     (p) => p.status === "active" && freeSessions(p) > 0 && (!p.expiresOn || !appointment || appointment.date <= p.expiresOn)
   );
@@ -638,7 +641,8 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                         <CheckCircle2 size={16} /> Atendida
                       </Button>
                     ) : null}
-                    <LinkButton
+                    {alreadyStarted ? null : (
+                  <LinkButton
                     href={templatedWhatsAppHref("confirmed")}
                     onClick={() => void markBookingConfirmationSentAction(appointment.id)}
                     variant="gold"
@@ -647,6 +651,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   >
                       Enviar confirmação
                     </LinkButton>
+                    )}
                     {isAdmin ? (
                       <Button
                         variant="secondary"
@@ -835,6 +840,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                       Finalizar e receber
                     </Button>
                   ) : null}
+                  {alreadyStarted ? null : (
                   <LinkButton
                     href={templatedWhatsAppHref("confirmed")}
                     onClick={() => void markBookingConfirmationSentAction(appointment.id)}
@@ -844,6 +850,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   >
                     Enviar confirmação
                   </LinkButton>
+                  )}
                   {isAdmin && !isFutureVisit ? (
                     <Button variant="secondary" onClick={handleComplete} disabled={isPending}>
                       Concluir sem venda

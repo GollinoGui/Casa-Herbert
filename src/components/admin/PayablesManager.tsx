@@ -743,6 +743,7 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
                 </option>
               ))}
             </Select>
+            <CardFeeCategoryHint category={category} />
           </div>
           <div>
             <FieldLabel htmlFor="np-sup">Empresa / fornecedor (opcional)</FieldLabel>
@@ -880,6 +881,7 @@ function EditPayableModal({ payable, onClose, onDone }: { payable: Payable | nul
                 </option>
               ))}
             </Select>
+            <CardFeeCategoryHint category={category} />
           </div>
           <div>
             <FieldLabel htmlFor="pf-sup">Empresa / fornecedor (opcional)</FieldLabel>
@@ -971,6 +973,7 @@ function RecurringBillModal({ bill, onClose, onDone }: { bill: RecurringBill | "
                 </option>
               ))}
             </Select>
+            <CardFeeCategoryHint category={category} />
           </div>
           <div>
             <FieldLabel htmlFor="rb-sup">Empresa (opcional)</FieldLabel>
@@ -1003,5 +1006,19 @@ function RecurringBillModal({ bill, onClose, onDone }: { bill: RecurringBill | "
         </div>
       </form>
     </Modal>
+  );
+}
+
+/**
+ * A taxa das vendas no cartão já sai do saldo sozinha a cada venda (Configurações > Financeiro):
+ * lançar a mesma taxa aqui conta duas vezes.
+ */
+function CardFeeCategoryHint({ category }: { category: string }) {
+  if (category !== "maquininha") return null;
+  return (
+    <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+      A taxa de cada venda no cartão já é lançada sozinha. Use esta categoria só para o que não vem das vendas, como o
+      aluguel da maquininha.
+    </p>
   );
 }

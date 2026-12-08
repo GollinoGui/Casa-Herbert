@@ -1,4 +1,5 @@
 import { getDashboardStats, getMonthScheduledCents } from "@/lib/data/appointments";
+import { getUnfinishedAppointments } from "@/lib/data/appointments";
 import { getReminderQueue } from "@/lib/data/reminders";
 import { getDashboardFinance, type DashboardFinance } from "@/lib/data/financials";
 import { getPanelUser } from "@/lib/auth/require-admin";
@@ -44,7 +45,7 @@ export default async function AdminDashboardPage() {
     : { ...prefs.dashboard, goal: false, balance: false, todayIn: false, receivable: false, payableDue: false, lowStock: false };
   // Aviso desligado não consulta nada.
   const noReturns = { total: 0, list: [] };
-  const [stats, finance, hours, settings, birthdays, lapsed, lowStock, reminders, returns, scheduledCents, drawer] = await Promise.all([
+  const [stats, finance, hours, settings, birthdays, lapsed, lowStock, reminders, returns, scheduledCents, drawer, unfinished] = await Promise.all([
     getDashboardStats(),
     isAdmin ? getDashboardFinance(prefs.payableDueDays) : Promise.resolve(NO_FINANCE),
     show.calendar ? getBusinessHours() : Promise.resolve([]),
@@ -56,6 +57,7 @@ export default async function AdminDashboardPage() {
     show.returns ? orEmpty("retornos", () => getReturnDueCustomers(), noReturns) : Promise.resolve(noReturns),
     show.goal && prefs.monthlyGoalCents > 0 ? orEmpty("meta", getMonthScheduledCents, 0) : Promise.resolve(0),
     isAdmin ? orEmpty("caixa", () => getCashDrawerPreview(), null) : Promise.resolve(null),
+    isAdmin ? orEmpty("não concluídos", getUnfinishedAppointments, []) : Promise.resolve([]),
   ]);
   return (
     <DashboardOverview
@@ -75,6 +77,7 @@ export default async function AdminDashboardPage() {
       returns={returns}
       cashReminder={drawer ? cashDrawerReminder(drawer, todayDateStr(), nowTimeStr()) : null}
       cashOpen={drawer ? drawer.isOpen : null}
+      unfinished={unfinished}
       goal={isAdmin ? { goalCents: prefs.monthlyGoalCents, scheduledCents } : { goalCents: 0, scheduledCents: 0 }}
     />
   );

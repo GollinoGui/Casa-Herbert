@@ -14,6 +14,7 @@ import {
   CheckCheck,
   CalendarDays,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   CalendarRange,
   Loader2,
@@ -81,6 +82,7 @@ export function DashboardOverview({
   goal,
   cashReminder,
   cashOpen,
+  unfinished,
 }: {
   stats: DashboardStats;
   finance: DashboardFinance;
@@ -102,6 +104,8 @@ export function DashboardOverview({
   cashReminder: CashReminder | null;
   /** Caixa aberto agora (null para a secretária): troca o atalho "abrir" por "fechar". */
   cashOpen: boolean | null;
+  /** Atendimentos que já passaram e ninguém concluiu (vazio para a secretária). */
+  unfinished: AppointmentWithRelations[];
 }) {
   const router = useRouter();
   const isAdmin = useIsAdmin();
@@ -302,6 +306,16 @@ export function DashboardOverview({
       </div>
 
       {cashReminder ? <CashReminderBanner reminder={cashReminder} /> : null}
+
+      {unfinished.length ? (
+        <UnfinishedBanner
+          list={unfinished}
+          onOpen={(id) => {
+            setSelectedId(id);
+            setOpen(true);
+          }}
+        />
+      ) : null}
 
       {order.map((key) => (sections[key] ? <div key={key}>{sections[key]}</div> : null))}
 
@@ -757,6 +771,53 @@ function AppointmentRow({
         <StatusBadge status={appointment.status} />
       </button>
     </li>
+  );
+}
+
+function UnfinishedBanner({ list, onOpen }: { list: AppointmentWithRelations[]; onOpen: (id: string) => void }) {
+  const today = todayDateStr();
+  return (
+    <section
+      id="nao-concluidos"
+      role="alert"
+      className="scroll-mt-24 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+    >
+      <p className="flex items-center gap-2 font-medium">
+        <ClipboardCheck size={20} className="shrink-0" aria-hidden="true" />
+        {list.length === 1 ? "1 atendimento já passou e não foi concluído" : `${list.length} atendimentos já passaram e não foram concluídos`}
+      </p>
+      <p className="mt-1 opacity-80">
+        Abra cada um e escolha: finalizar e receber, concluir sem venda, usar o pacote ou marcar a falta. Enquanto isso, ele não entra no
+        caixa nem nos relatórios.
+      </p>
+      <ul className="mt-3 space-y-1.5" data-cascata>
+        {list.slice(0, 8).map((a) => (
+          <li key={a.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(a.id)}
+              className="flex w-full items-center gap-3 rounded-xl border border-amber-200 bg-white/70 px-3 py-2 text-left text-amber-950 transition hover:bg-white"
+            >
+              <span className="w-24 shrink-0 tabular-nums">
+                {a.date === today ? "Hoje" : formatShortDatePtBR(a.date)} · {a.startTime}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium">{a.customer.fullName}</span>
+                <span className="opacity-75"> · {serviceWithSession(a)}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 font-medium">
+                Concluir <ArrowUpRight size={15} aria-hidden="true" />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list.length > 8 ? (
+        <Link href="/admin/agendamentos?status=CONFIRMED" className="mt-2 inline-block font-medium underline">
+          Ver os outros {list.length - 8}
+        </Link>
+      ) : null}
+    </section>
   );
 }
 

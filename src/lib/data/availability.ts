@@ -469,6 +469,14 @@ export async function adminFreeTimes(serviceId: string, date: string): Promise<A
 
 export type SessionSlotProblem = "PAST_DATE" | "CLOSED" | "TAKEN";
 
+export interface SessionSlotIssue {
+  problem: SessionSlotProblem;
+  /** Motivo exato, o mesmo texto da recusa do "Novo agendamento". */
+  message: string;
+  /** Horários em que o serviço cabe nesse dia, já contando as outras sessões da série. */
+  freeTimes: string[];
+}
+
 /**
  * Confere as datas de uma série de sessões (pacote) com a mesma regra do agendamento
  * manual: sem antecedência mínima, mas com dia fechado, bloqueio, buffer e conflito —
@@ -477,19 +485,26 @@ export type SessionSlotProblem = "PAST_DATE" | "CLOSED" | "TAKEN";
 export async function checkPackageSessionSlots(
   serviceId: string,
   sessions: { date: string; startTime: string }[]
-): Promise<(SessionSlotProblem | null)[]> {
+): Promise<(SessionSlotIssue | null)[]> {
   if (!sessions.length) return [];
   const dates = sessions.map((s) => s.date).sort();
   const [service, ctx] = await Promise.all([getActiveService(serviceId), loadBookingContext(dates[0], dates[dates.length - 1])]);
-  if (!service) return sessions.map(() => "CLOSED");
+  if (!service) return sessions.map(() => ({ problem: "CLOSED" as const, message: "O serviço do pacote está desativado.", freeTimes: [] }));
 
   return sessions.map((session, i) => {
-    const result = computeForDate(ctx, session.date, service.durationMinutes, { ignoreMinAdvance: true });
-    let problem: SessionSlotProblem | null = null;
-    if (result.reason === "PAST_DATE") problem = "PAST_DATE";
-    else if (result.reason === "CLOSED") problem = "CLOSED";
-    else if (!result.slots.some((s) => s.startTime === session.startTime)) problem = "TAKEN";
-    if (!problem) {
+    const params = engineParams(ctx, session.date, service.durationMinutes, { ignoreMinAdvance: true });
+    const result = computeAvailableSlots(params);
+    let issue: SessionSlotIssue | null = null;
+    if (!result.slots.some((s) => s.startTime === session.startTime)) {
+      const rejection = explainSlotRejection(params, session.startTime);
+      issue = {
+        problem: result.reason === "PAST_DATE" ? "PAST_DATE" : result.reason === "CLOSED" ? "CLOSED" : "TAKEN",
+        message: rejection
+          ? describeRejection(rejection, session.startTime, service.durationMinutes)
+          : "Esse horário não está livre.",
+        freeTimes: result.slots.map((s) => s.startTime),
+      };
+    } else {
       ctx.appointments.push({
         id: `serie-${i}`,
         date: session.date,
@@ -497,6 +512,6 @@ export async function checkPackageSessionSlots(
         endTime: addMinutesToTime(session.startTime, service.durationMinutes),
       });
     }
-    return problem;
+    return issue;
   });
 }

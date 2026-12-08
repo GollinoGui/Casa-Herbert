@@ -13,7 +13,7 @@ import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { ReceiptButton } from "@/components/admin/ReceiptButton";
 import { registerSaleAction } from "@/lib/actions/admin/sales";
 import { getCustomerCreditBalanceAction } from "@/lib/actions/admin/customer-credits";
-import { listActiveProductsAction } from "@/lib/actions/admin/products";
+import { listActiveProductsAction, setProductStockAction } from "@/lib/actions/admin/products";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { getAppointmentProductsAction, listProfessionalsAction } from "@/lib/actions/admin/appointments";
@@ -172,9 +172,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     return (product?.stockQuantity ?? 0) - used;
   }
 
-  function addProduct(product: Product, quantity = 1) {
+  /** `stockChecked`: a contagem acabou de ser corrigida e o `products` desta renderização ainda é o antigo. */
+  function addProduct(product: Product, quantity = 1, stockChecked = false) {
     setError(null);
-    if (stockLeft(product.id) < quantity) {
+    if (!stockChecked && stockLeft(product.id) < quantity) {
       setError(`"${product.name}" está sem estoque suficiente (restam ${Math.max(0, stockLeft(product.id))}).`);
       return;
     }
@@ -361,6 +362,14 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               stockLeft={stockLeft}
               onPick={(p) => addProduct(p)}
               onCancel={() => setAdding(null)}
+              onFixStock={async (product, quantity) => {
+                const result = await setProductStockAction(product.id, quantity, product.stockQuantity);
+                if (!result.ok) return result.error;
+                const fixed = result.product;
+                setProducts((prev) => prev.map((p) => (p.id === fixed.id ? fixed : p)));
+                if (quantity > 0) addProduct(fixed, 1, true);
+                return null;
+              }}
             />
           ) : adding === "service" ? (
             <div className="mt-3 flex gap-2">
@@ -618,13 +627,35 @@ export function ProductSearch({
   stockLeft,
   onPick,
   onCancel,
+  onFixStock,
 }: {
   products: Product[];
   stockLeft: (id: string) => number;
   onPick: (p: Product) => void;
   onCancel: () => void;
+  /**
+   * Produto zerado no sistema mas que está na prateleira: com isto, ele deixa de ficar travado e
+   * a tela pergunta a contagem certa. Devolve a mensagem de erro, ou null se corrigiu.
+   */
+  onFixStock?: (p: Product, quantity: number) => Promise<string | null>;
 }) {
   const [query, setQuery] = useState("");
+  const [fixing, setFixing] = useState<Product | null>(null);
+  const [fixQty, setFixQty] = useState("1");
+  const [fixError, setFixError] = useState<string | null>(null);
+  const [fixSaving, setFixSaving] = useState(false);
+
+  async function confirmFix() {
+    if (!fixing || !onFixStock) return;
+    const quantity = Number(fixQty);
+    if (!Number.isInteger(quantity) || quantity < 0) return setFixError("Digite quantas unidades tem, em número inteiro.");
+    setFixSaving(true);
+    setFixError(null);
+    const error = await onFixStock(fixing, quantity);
+    setFixSaving(false);
+    if (error) return setFixError(error);
+    setFixing(null);
+  }
   const matches = useMemo(() => {
     const q = query.trim();
     return rankBySearch(products, q, (p) => (p.barcode && p.barcode === q ? 0 : bestScore(q, p.name))).slice(0, 8);
@@ -651,8 +682,13 @@ export function ProductSearch({
               <li key={p.id}>
                 <button
                   type="button"
-                  disabled={left <= 0}
-                  onClick={() => onPick(p)}
+                  disabled={left <= 0 && (!onFixStock || p.stockQuantity > 0)}
+                  onClick={() => {
+                    if (left > 0) return onPick(p);
+                    setFixing(p);
+                    setFixQty("1");
+                    setFixError(null);
+                  }}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-brand-cream disabled:opacity-40"
                 >
                   <span className="min-w-0 truncate font-medium text-brand-graphite">{p.name}</span>
@@ -660,6 +696,38 @@ export function ProductSearch({
                     {formatBRL(p.priceCents)} · {left > 0 ? `${left} em estoque` : "sem estoque"}
                   </span>
                 </button>
+                {fixing?.id === p.id ? (
+                  <div className="mx-1 mb-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                    <p>
+                      O sistema diz que <strong className="font-medium">{p.name}</strong> acabou. Se tem na prateleira, quantas
+                      unidades tem agora (contando a que vai vender)?
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        aria-label={`Unidades de ${p.name} na prateleira`}
+                        className="!w-24 !py-2"
+                        value={fixQty}
+                        onChange={(e) => setFixQty(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void confirmFix();
+                          }
+                        }}
+                      />
+                      <Button type="button" className="!py-2" onClick={() => void confirmFix()} disabled={fixSaving}>
+                        {fixSaving ? "Corrigindo..." : "Corrigir estoque e adicionar"}
+                      </Button>
+                      <Button type="button" variant="ghost" className="!py-2" onClick={() => setFixing(null)} disabled={fixSaving}>
+                        Voltar
+                      </Button>
+                    </div>
+                    {fixError ? <p className="mt-2 text-red-700">{fixError}</p> : null}
+                  </div>
+                ) : null}
               </li>
             );
           })
