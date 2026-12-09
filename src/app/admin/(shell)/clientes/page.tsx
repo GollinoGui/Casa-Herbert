@@ -23,7 +23,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { c
           </>,
           ...(isAdmin
             ? [
-                <>Na ficha estão as compras, o que está em aberto e todos os agendamentos.</>,
+                <>A <strong>Comanda</strong> mostra o que a cliente já fez, quando, como pagou e o que ficou faltando.</>,
                 <>
                   <strong>Lançar pendência</strong> registra algo que o cliente levou sem pagar. <strong>Cobrar no WhatsApp</strong>{" "}
                   abre a conversa com a mensagem pronta.

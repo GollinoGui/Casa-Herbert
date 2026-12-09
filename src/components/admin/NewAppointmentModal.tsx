@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Ban, History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Ban, History, Minus, Plus, ReceiptText, Search, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea, FieldLabel, FieldError, NameInput, PhoneInput, EmailInput } from "@/components/ui/Field";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { CustomerTabModal, OpenSalesNotice } from "@/components/admin/CustomerTab";
 import { ProductSearch } from "@/components/admin/SaleModal";
 import { adminAppointmentFormSchema } from "@/lib/booking/validators";
 import {
@@ -17,6 +18,7 @@ import {
   adminFreeTimesAction,
   listProfessionalsAction,
 } from "@/lib/actions/admin/appointments";
+import { listOpenSalesAction } from "@/lib/actions/admin/sales";
 import { listActiveProductsAction } from "@/lib/actions/admin/products";
 import { formatBRL } from "@/lib/utils/money";
 import { useIsAdmin } from "@/components/admin/PanelUserProvider";
@@ -27,7 +29,7 @@ import { searchCustomers } from "@/lib/utils/customer-search";
 import { formatLongDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
 import { diagnoseFailure, resolveProblem, type Problem } from "@/lib/panel/problems";
-import type { Customer, Product, Professional, Service } from "@/types";
+import type { Customer, Product, Professional, Sale, Service } from "@/types";
 
 type FormValues = z.infer<typeof adminAppointmentFormSchema>;
 
@@ -84,6 +86,10 @@ export function NewAppointmentModal({
   const [productLines, setProductLines] = useState<{ product: Product; quantity: number }[]>([]);
   const [addingProduct, setAddingProduct] = useState(false);
   const [discountCents, setDiscountCents] = useState(0);
+  /** Contas em aberto do cliente escolhido (só administrador). */
+  const [openSales, setOpenSales] = useState<Sale[]>([]);
+  const [tabOpen, setTabOpen] = useState(false);
+  const [tabVersion, setTabVersion] = useState(0);
   /** Atendimento passado recém-criado: abre o detalhe para concluir (receber ou sem venda). */
   const [finishingId, setFinishingId] = useState<string | null>(null);
   /** Dados prontos para gravar, esperando o "sim" do aviso de atendimento antigo. */
@@ -206,6 +212,19 @@ export function NewAppointmentModal({
   const hoursText = dayWindows.map((w) => `${w.startTime} às ${w.endTime}`).join(" e ");
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
+  useEffect(() => {
+    setOpenSales([]);
+    if (!open) setTabOpen(false);
+    if (!open || !isAdmin || !customerId) return;
+    let alive = true;
+    listOpenSalesAction(customerId).then(
+      (list) => alive && setOpenSales(list ?? []),
+      (err) => console.error("Novo agendamento: falha ao carregar contas em aberto", err)
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, isAdmin, customerId, tabVersion]);
   const customerMatches = useMemo(
     () => searchCustomers(customers, customerQuery, 8),
     [customers, customerQuery]
@@ -377,6 +396,7 @@ export function NewAppointmentModal({
           {customerMode === "existing" ? (
             <div>
               {selectedCustomer ? (
+                <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-moss/40 bg-brand-cream/50 px-4 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-brand-graphite">{selectedCustomer.fullName}</p>
@@ -389,6 +409,13 @@ export function NewAppointmentModal({
                   >
                     Trocar
                   </button>
+                </div>
+                <OpenSalesNotice sales={openSales} />
+                {isAdmin ? (
+                  <Button type="button" variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setTabOpen(true)}>
+                    <ReceiptText size={14} aria-hidden="true" /> Ver comanda
+                  </Button>
+                ) : null}
                 </div>
               ) : (
                 <div>
@@ -764,6 +791,14 @@ export function NewAppointmentModal({
         </div>
       ) : null}
     </Modal>
+    {isAdmin ? (
+      <CustomerTabModal
+        customer={selectedCustomer}
+        open={open && tabOpen}
+        onClose={() => setTabOpen(false)}
+        onChanged={() => setTabVersion((n) => n + 1)}
+      />
+    ) : null}
     {isAdmin ? (
       <AppointmentDetailModal
         appointmentId={finishingId}

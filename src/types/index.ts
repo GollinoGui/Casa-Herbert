@@ -184,6 +184,16 @@ export interface Sale {
   createdAt: string;
 }
 
+/** Pagamento de uma venda como entrou no caixa (estornados ficam de fora). */
+export interface SalePayment {
+  id: string;
+  saleId: string;
+  date: string;
+  amountCents: number;
+  method: PaymentMethod | null;
+  installments: number | null;
+}
+
 export interface AppointmentProduct {
   productId: string;
   quantity: number;

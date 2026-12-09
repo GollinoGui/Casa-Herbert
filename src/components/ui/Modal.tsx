@@ -52,6 +52,9 @@ export function Modal({ open, onClose, title, children, widthClassName = "max-w-
     panelRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
+      // Com uma janela por cima da outra, o teclado é só da de cima (a última aberta no <body>).
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs.length > 1 && dialogs[dialogs.length - 1] !== panelRef.current) return;
       if (event.key === "Escape") {
         onClose();
         return;

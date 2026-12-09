@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import {
   cancelSale,
+  listCustomerPayments,
   listOpenSales,
   listSales,
   receiveSalePayment,
@@ -83,6 +84,13 @@ export async function cancelSaleAction(saleId: string, reason?: string) {
 export async function listSalesAction(filters?: SaleFilters) {
   await requireAdmin();
   return listSales(filters);
+}
+
+/** A parte de dinheiro da comanda do cliente: vendas e os pagamentos de cada uma. */
+export async function getCustomerTabAction(customerId: string) {
+  await requireAdmin();
+  const [sales, payments] = await Promise.all([listSales({ customerId }), listCustomerPayments(customerId)]);
+  return { sales, payments };
 }
 
 export async function listOpenSalesAction(customerId?: string) {

@@ -1,5 +1,5 @@
-import type { AppointmentWithRelations, PaymentMethod, Sale, SaleItem, SaleStatus } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import type { AppointmentWithRelations, PaymentMethod, Sale, SaleItem, SalePayment, SaleStatus } from "@/types";
+import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
 import { listAppointments } from "@/lib/data/appointments";
 
 export type SaleLineInput =
@@ -164,6 +164,32 @@ export async function listSales(filters: SaleFilters = {}): Promise<Sale[]> {
   if (filters.customerId) query = query.eq("customer_id", filters.customerId);
   if (filters.appointmentId) query = query.eq("appointment_id", filters.appointmentId);
   return unwrap(await query).map(toSale);
+}
+
+/** Pagamentos do cliente por venda, do mais antigo ao mais novo, sem os estornados. */
+export async function listCustomerPayments(customerId: string): Promise<SalePayment[]> {
+  const rows = await fetchAll<Record<string, any>>((from, to) =>
+    getSupabase()
+      .from("cash_entries")
+      .select("*")
+      .eq("customer_id", customerId)
+      .not("sale_id", "is", null)
+      .order("entry_date", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+  const reversed = new Set(rows.map((r) => r.reversal_of).filter(Boolean));
+  return rows
+    .filter((r) => r.direction === "in" && !r.reversal_of && !reversed.has(r.id))
+    .map((r) => ({
+      id: r.id,
+      saleId: r.sale_id,
+      date: r.entry_date,
+      amountCents: r.amount_cents,
+      method: r.payment_method,
+      installments: r.installments ?? null,
+    }));
 }
 
 /** Contas a receber: vendas em aberto, vencimento mais antigo primeiro. */

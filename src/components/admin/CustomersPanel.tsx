@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, CalendarPlus, HandCoins, Layers, ListChecks, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarPlus, Layers, ListChecks, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CustomerRecordsCard } from "@/components/admin/CustomerRecordsCard";
 import { CustomerCreditCard } from "@/components/admin/CustomerCreditCard";
-import { CustomerTimeline } from "@/components/admin/CustomerTimeline";
+import { CustomerTabCard } from "@/components/admin/CustomerTab";
 import { CustomerPackageCard, SellPackageModal } from "@/components/admin/PackagesManager";
 import { PackageSessionsModal, PastPackageSessionModal } from "@/components/admin/PackageSessionsScheduler";
 import { WaitlistModal } from "@/components/admin/WaitlistManager";
@@ -22,10 +22,7 @@ import { useIsAdmin } from "@/components/admin/PanelUserProvider";
 import { SaleModal } from "@/components/admin/SaleModal";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
 import { ReceivePaymentModal } from "@/components/admin/ReceivePaymentModal";
-import { SaleStatusBadge } from "@/components/admin/FinanceBadges";
-import { listSalesAction } from "@/lib/actions/admin/sales";
-import { buildChargeLink, openAmount } from "@/lib/finance/charge";
-import { formatBRL } from "@/lib/utils/money";
+import { getCustomerTabAction } from "@/lib/actions/admin/sales";
 import { formatPhoneDisplay } from "@/lib/utils/phone";
 import { formatShortDatePtBR, salonDateOf } from "@/lib/utils/date-format";
 import { BIRTH_YEAR_UNKNOWN, MONTHS, formatBirthDate } from "@/lib/utils/birthday";
@@ -40,7 +37,7 @@ import {
 import type { CustomerHistoryCounts } from "@/lib/data/customers";
 import { searchCustomers } from "@/lib/utils/customer-search";
 import { cn } from "@/lib/utils/cn";
-import type { Customer, AppointmentWithRelations, CustomerPackage, CustomerRecord, Sale } from "@/types";
+import type { Customer, AppointmentWithRelations, CustomerPackage, CustomerRecord, Sale, SalePayment } from "@/types";
 
 interface CustomersPanelProps {
   customers: Customer[];
@@ -66,7 +63,8 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [customerSales, setCustomerSales] = useState<Sale[]>([]);
+  const [customerSales, setCustomerSales] = useState<Sale[] | null>(null);
+  const [payments, setPayments] = useState<SalePayment[]>([]);
   const [pendingOpen, setPendingOpen] = useState(false);
   const [receiving, setReceiving] = useState<Sale | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -77,9 +75,17 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   const [recordingPast, setRecordingPast] = useState<CustomerPackage | null>(null);
   const [waitOpen, setWaitOpen] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   function loadSales(customerId: string) {
-    if (isAdmin) listSalesAction({ customerId }).then(setCustomerSales);
+    if (!isAdmin) return;
+    getCustomerTabAction(customerId).then((tab) => {
+      // Resposta de uma ficha que já não é a aberta: receber ali cobraria a pessoa errada.
+      if (selectedIdRef.current !== customerId) return;
+      setCustomerSales(tab.sales);
+      setPayments(tab.payments);
+    });
   }
 
   function loadExtras(customerId: string) {
@@ -110,7 +116,12 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
     const customer = customers.find((c) => c.id === selectedId);
     setNotesDraft(customer?.notes ?? "");
     setDirty(false);
-    getCustomerAppointmentsAction(selectedId).then(setHistory);
+    setHistory([]);
+    setCustomerSales(null);
+    setPayments([]);
+    getCustomerAppointmentsAction(selectedId).then((list) => {
+      if (selectedIdRef.current === selectedId) setHistory(list);
+    });
     loadSales(selectedId);
     setPackages([]);
     setRecords([]);
@@ -306,61 +317,20 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
             </div>
           </Card>
 
+          <CustomerTabCard
+            key={selected.id}
+            customer={selected}
+            appointments={history}
+            sales={customerSales}
+            payments={payments}
+            records={records}
+            onOpenAppointment={setDetailId}
+            onReceive={isAdmin ? setReceiving : undefined}
+            onAddPending={isAdmin ? () => setPendingOpen(true) : undefined}
+          />
+
           {isAdmin ? (
             <>
-              <Card className="p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="font-serif text-lg text-brand-forest">Pendências e compras</h3>
-                  <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setPendingOpen(true)}>
-                    <Plus size={14} /> Lançar pendência
-                  </Button>
-                </div>
-                {(() => {
-                  const open = customerSales.filter((s) => s.status === "open");
-                  const totalOpen = open.reduce((sum, s) => sum + openAmount(s), 0);
-                  return totalOpen > 0 ? (
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                      <p>
-                        Em aberto: <strong className="tabular-nums">{formatBRL(totalOpen)}</strong>
-                      </p>
-                      <a
-                        href={buildChargeLink(selected.phone, selected.fullName, open)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-brand-graphite"
-                      >
-                        <MessageCircle size={14} /> Cobrar no WhatsApp
-                      </a>
-                    </div>
-                  ) : null;
-                })()}
-                {customerSales.length === 0 ? (
-                  <p className="text-sm text-brand-graphite/70">Nenhuma compra registrada.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {customerSales.slice(0, 15).map((sale) => (
-                      <li key={sale.id} className="rounded-xl border border-brand-beige px-4 py-3 text-sm">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-brand-graphite">{sale.items.map((i) => `${i.description}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</p>
-                            <p className="text-xs text-brand-graphite/70">{formatShortDatePtBR(sale.saleDate)}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <SaleStatusBadge status={sale.status} partial={sale.paidCents > 0} />
-                            <span className="font-medium tabular-nums">{formatBRL(sale.totalCents)}</span>
-                          </div>
-                        </div>
-                        {sale.status === "open" ? (
-                          <Button className="mt-2 !px-3 !py-1.5 text-xs" onClick={() => setReceiving(sale)}>
-                            <HandCoins size={14} /> Receber {formatBRL(openAmount(sale))}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
-
               <CustomerCreditCard customerId={selected.id} refreshKey={customerSales} />
 
               <Card className="p-5">
@@ -405,7 +375,6 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
             </>
           ) : null}
 
-          <CustomerTimeline appointments={history} sales={customerSales} records={records} onOpenAppointment={setDetailId} />
         </div>
       ) : null}
 

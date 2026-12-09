@@ -15,7 +15,7 @@ import { formatPhoneDisplay, toWhatsAppDigits } from "@/lib/utils/phone";
 import { formatServicePrice } from "@/lib/utils/service-format";
 import { formatBRL } from "@/lib/utils/money";
 import { buildAppointmentMessage, buildWhatsAppLink } from "@/lib/booking/whatsapp";
-import { buildChargeLink, openAmount } from "@/lib/finance/charge";
+import { buildChargeLink } from "@/lib/finance/charge";
 import {
   getAppointmentAction,
   confirmAppointmentAction,
@@ -30,6 +30,7 @@ import {
   adminRescheduleAppointmentAction,
 } from "@/lib/actions/admin/appointments";
 import { getCustomerAppointmentsAction } from "@/lib/actions/admin/customers";
+import { OpenSalesNotice } from "@/components/admin/CustomerTab";
 import { listOpenSalesAction, listSalesAction } from "@/lib/actions/admin/sales";
 import { listActiveProductsAction } from "@/lib/actions/admin/products";
 import { getSettingsAction } from "@/lib/actions/admin/settings";
@@ -337,7 +338,6 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     (p) => p.status === "active" && freeSessions(p) > 0 && (!p.expiresOn || !appointment || appointment.date <= p.expiresOn)
   );
   const productsTotal = apptProducts.reduce((s, p) => s + p.priceCents * p.quantity, 0);
-  const totalOpen = openSales.reduce((s, sale) => s + openAmount(sale), 0);
 
   return (
     <Modal open={open} onClose={onClose} title="Detalhes do agendamento" widthClassName="max-w-xl">
@@ -382,12 +382,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
             </a>
           </div>
 
-          {totalOpen > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="flex items-center gap-2">
-                <AlertCircle size={16} className="shrink-0" />
-                Este cliente tem <strong>{formatBRL(totalOpen)}</strong> em aberto.
-              </p>
+          <OpenSalesNotice sales={openSales}>
               <a
                 href={buildChargeLink(appointment.customer.phone, appointment.customer.fullName, openSales)}
                 target="_blank"
@@ -396,8 +391,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
               >
                 <MessageCircle size={14} /> Cobrar no WhatsApp
               </a>
-            </div>
-          ) : null}
+          </OpenSalesNotice>
 
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-brand-beige bg-brand-cream/40 p-4 text-sm sm:grid-cols-2">
             <div>
