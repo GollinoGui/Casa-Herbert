@@ -28,6 +28,9 @@ export default async function ContasAReceberPage() {
             Quando ele pagar, clique em <strong>Receber</strong> (dá para ler o comprovante). Pagamento parcial também vale: o
             resto continua aqui. O valor recebido entra no saldo.
           </>,
+          <>
+            Vai pagar mais de uma conta? <strong>Receber tudo</strong> soma as do cliente num pagamento só.
+          </>,
         ]}
       />
       <ReceivablesManager sales={sales} products={products} services={services} />

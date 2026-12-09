@@ -11,7 +11,9 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { BarcodeScanner } from "@/components/admin/BarcodeScanner";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { ReceiptButton } from "@/components/admin/ReceiptButton";
-import { registerSaleAction } from "@/lib/actions/admin/sales";
+import { OpenSalesPicker } from "@/components/admin/OpenSalesPicker";
+import { openAmount } from "@/lib/finance/charge";
+import { listOpenSalesAction, registerSaleAction } from "@/lib/actions/admin/sales";
 import { getCustomerCreditBalanceAction } from "@/lib/actions/admin/customer-credits";
 import { listActiveProductsAction, setProductStockAction } from "@/lib/actions/admin/products";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
@@ -22,7 +24,7 @@ import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFie
 import { formatBRL } from "@/lib/utils/money";
 import { todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
-import type { AppointmentWithRelations, Customer, PaymentMethod, Product, Professional, Service } from "@/types";
+import type { AppointmentWithRelations, Customer, PaymentMethod, Product, Professional, Sale, Service } from "@/types";
 import type { SaleLineInput } from "@/lib/data/sales";
 
 export interface SaleLine {
@@ -80,6 +82,8 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [creditBalance, setCreditBalance] = useState(0);
+  const [openSales, setOpenSales] = useState<Sale[]>([]);
+  const [openSaleIds, setOpenSaleIds] = useState<string[]>([]);
   const [useCredit, setUseCredit] = useState(false);
   const [handedCents, setHandedCents] = useState<number | null>(null);
   const [keepChange, setKeepChange] = useState(false);
@@ -149,9 +153,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   useEffect(() => {
     setCreditBalance(0);
     setUseCredit(false);
+    setOpenSales([]);
+    setOpenSaleIds([]);
     if (!open || !customerId) return;
     let alive = true;
     getCustomerCreditBalanceAction(customerId).then((cents) => alive && setCreditBalance(cents));
+    listOpenSalesAction(customerId).then((list) => alive && setOpenSales(list));
     return () => {
       alive = false;
     };
@@ -163,8 +170,14 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   // O que entra agora pela forma de pagamento; o saldo usado não passa pelo caixa.
   const cashNow = paymentMode === "full" ? total - creditUsed : paymentMode === "partial" ? partialCents ?? 0 : 0;
   const paidNow = paymentMode === "open" ? 0 : cashNow + creditUsed;
-  const changeCents = paymentMode === "full" && method === "dinheiro" && cashNow > 0 && handedCents != null ? handedCents - cashNow : 0;
-  const changeToCredit = keepChange && customerId && changeCents > 0 ? changeCents : 0;
+  // Contas antigas do cliente pagas junto (0035): só quando ele paga tudo agora.
+  const joinedSales = paymentMode === "full" ? openSales.filter((s) => openSaleIds.includes(s.id)) : [];
+  const joinedCents = joinedSales.reduce((s, x) => s + openAmount(x), 0);
+  const receiveNow = cashNow + joinedCents;
+  const changeCents = paymentMode === "full" && method === "dinheiro" && receiveNow > 0 && handedCents != null ? handedCents - receiveNow : 0;
+  // O troco é guardado pela venda nova, que precisa ter recebido algo pela forma de pagamento.
+  const canKeepChange = !!customerId && cashNow > 0;
+  const changeToCredit = keepChange && canKeepChange && changeCents > 0 ? changeCents : 0;
 
   function stockLeft(productId: string, exceptKey?: string) {
     const product = products.find((p) => p.id === productId);
@@ -252,7 +265,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
       professionalId: professionalId || null,
       items,
       payment:
-        paidNow > 0
+        paidNow > 0 || joinedCents > 0
           ? {
               amountCents: cashNow,
               method,
@@ -262,6 +275,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               changeToCreditCents: changeToCredit,
             }
           : null,
+      openSales: joinedSales.length ? { saleIds: joinedSales.map((s) => s.id), amountCents: joinedCents } : null,
     });
     setSubmitting(false);
     if (!result.ok) return setError(result.error);
@@ -505,7 +519,27 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             </label>
           ) : null}
 
-          {paymentMode !== "open" && !(paymentMode === "full" && cashNow === 0 && creditUsed > 0) ? (
+          {paymentMode === "full" ? (
+            <OpenSalesPicker
+              sales={openSales}
+              selectedIds={openSaleIds}
+              onChange={setOpenSaleIds}
+              label="Este cliente tem conta em aberto. Marque para receber junto:"
+            />
+          ) : null}
+          {joinedSales.length > 0 ? (
+            <p role="status" className="flex items-baseline justify-between gap-3 text-sm text-brand-graphite">
+              <span>
+                Receber agora
+                <span className="block text-xs text-brand-graphite/70">
+                  {formatBRL(cashNow)} desta venda + {formatBRL(joinedCents)} em aberto
+                </span>
+              </span>
+              <strong className="text-xl tabular-nums">{formatBRL(receiveNow)}</strong>
+            </p>
+          ) : null}
+
+          {paymentMode !== "open" && !(paymentMode === "full" && receiveNow === 0 && creditUsed > 0) ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="sale-method">Forma de pagamento</FieldLabel>
@@ -533,8 +567,8 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             </div>
           ) : null}
 
-          {paymentMode !== "open" && cashNow > 0 ? (
-            <CardFeeNotice method={method} installments={installments} amountCents={cashNow} />
+          {paymentMode !== "open" && receiveNow > 0 ? (
+            <CardFeeNotice method={method} installments={installments} amountCents={receiveNow} />
           ) : null}
 
           {changeCents > 0 ? (
@@ -545,17 +579,19 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               <label className="mt-2 flex items-start gap-3">
                 <input
                   type="checkbox"
-                  checked={keepChange}
-                  disabled={!customerId}
+                  checked={keepChange && canKeepChange}
+                  disabled={!canKeepChange}
                   onChange={(e) => setKeepChange(e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-brand-beige accent-brand-forest"
                 />
                 <span>
                   Sem troco agora: guardar {formatBRL(changeCents)} como saldo do cliente
                   <span className="block text-xs text-brand-graphite/70">
-                    {customerId
-                      ? `Entram ${formatBRL(cashNow + changeCents)} no caixa, e o troco fica para a próxima vez.`
-                      : "Escolha o cliente para guardar o troco no nome dele."}
+                    {!customerId
+                      ? "Escolha o cliente para guardar o troco no nome dele."
+                      : !canKeepChange
+                        ? "Para guardar este troco, use o Saldo do cliente na ficha dele."
+                        : `Entram ${formatBRL(receiveNow + changeCents)} no caixa, e o troco fica para a próxima vez.`}
                   </span>
                 </span>
               </label>
@@ -581,6 +617,9 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                 setMethod(data.method === "dinheiro" ? "dinheiro" : data.method);
                 setReceiptTxid(data.transactionId);
                 if (data.date) setSaleDate(data.date);
+                const due = total + joinedCents;
+                // Não cobre as contas antigas marcadas: fica só esta venda.
+                if (data.amountCents != null && data.amountCents < due) setOpenSaleIds([]);
                 if (data.amountCents != null && data.amountCents < total) {
                   setPaymentMode("partial");
                   setPartialCents(data.amountCents);
@@ -588,10 +627,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
                 setReceiptNote(
                   data.amountCents == null
                     ? "Comprovante lido, mas sem valor legível — confira."
-                    : data.amountCents === total
+                    : data.amountCents === due
                       ? `Comprovante de ${formatBRL(data.amountCents)} confere com o total.`
                       : data.amountCents < total
                         ? `Comprovante de ${formatBRL(data.amountCents)}: marquei como pago em parte.`
+                        : data.amountCents < due
+                          ? `O comprovante de ${formatBRL(data.amountCents)} não cobre as contas em aberto, então desmarquei. Para receber parte delas, use Contas a receber.`
                         : `Atenção: o comprovante é de ${formatBRL(data.amountCents)}, maior que o total.`
                 );
               }}

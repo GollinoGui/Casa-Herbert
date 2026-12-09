@@ -30,6 +30,8 @@ export interface RegisterSaleInput {
     /** Troco que o cliente deixou como saldo; exige a venda paga por inteiro. */
     changeToCreditCents?: number;
   } | null;
+  /** Contas em aberto do mesmo cliente quitadas junto (0035), na forma de `payment`. Valor = o que a tela mostrou que faltava. */
+  openSales?: { saleIds: string[]; amountCents: number } | null;
 }
 
 export type SaleActionResult = { ok: true; saleId?: string } | { ok: false; error: string };
@@ -79,7 +81,16 @@ function toResult(r: RpcResult, fallback: string): SaleActionResult {
 
 /** Atômico no banco (register_sale em 0012): valida estoque de todas as linhas antes de baixar qualquer uma. */
 export async function registerSale(input: RegisterSaleInput): Promise<SaleActionResult> {
-  const result = unwrap(await getSupabase().rpc("register_sale", { p: input })) as RpcResult;
+  const { openSales, ...sale } = input;
+  const result = unwrap(
+    openSales?.saleIds.length
+      ? await getSupabase().rpc("register_sale_with_open", {
+          p: sale,
+          p_sale_ids: openSales.saleIds,
+          p_open_amount_cents: openSales.amountCents,
+        })
+      : await getSupabase().rpc("register_sale", { p: sale })
+  ) as RpcResult;
   return toResult(result, "Erro ao registrar a venda.");
 }
 
@@ -94,6 +105,28 @@ export async function receiveSalePayment(input: {
   const result = unwrap(
     await getSupabase().rpc("receive_sale_payment", {
       p_sale_id: input.saleId,
+      p_amount_cents: input.amountCents,
+      p_method: input.method,
+      p_date: input.date,
+      p_receipt_txid: input.receiptTxid ?? null,
+      p_installments: input.method === "cartao_credito" ? input.installments ?? null : null,
+    })
+  ) as RpcResult;
+  return toResult(result, "Erro ao registrar o recebimento.");
+}
+
+/** Um pagamento para várias vendas em aberto do mesmo cliente: quita da mais antiga para a mais nova (0035). */
+export async function receiveSalesPayment(input: {
+  saleIds: string[];
+  amountCents: number;
+  method: PaymentMethod;
+  date: string;
+  receiptTxid?: string | null;
+  installments?: number | null;
+}): Promise<SaleActionResult> {
+  const result = unwrap(
+    await getSupabase().rpc("receive_sales_payment", {
+      p_sale_ids: input.saleIds,
       p_amount_cents: input.amountCents,
       p_method: input.method,
       p_date: input.date,

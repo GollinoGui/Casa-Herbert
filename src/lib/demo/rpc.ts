@@ -392,6 +392,81 @@ function receiveSalePayment({ p_sale_id, p_amount_cents, p_method, p_date, p_rec
   return { ok: true };
 }
 
+/** Espelho de settle_open_sales (0035): primeiro só confere, porque o demo não tem rollback. */
+function checkOpenSales(ids: string[], amount: number, method: string | null, installments: number | null): string | null {
+  const sales = ids.map((id) => find("sales", id));
+  if (!sales.length || sales.some((s) => !s)) return "Venda não encontrada.";
+  if (sales.some((s) => s!.status !== "open")) return "Uma das contas escolhidas já não está em aberto. Atualize a tela.";
+  if (sales.some((s) => !s!.customer_id || s!.customer_id !== sales[0]!.customer_id)) return "Só dá para juntar contas do mesmo cliente.";
+  if (!method) return "Informe a forma de pagamento.";
+  if (installments != null && (installments < 1 || installments > 24)) return "Número de parcelas inválido.";
+  if ((installments ?? 1) > 1 && method !== "cartao_credito") return "Só o cartão de crédito é parcelado.";
+  const owed = sales.reduce((sum, s) => sum + s!.total_cents - s!.paid_cents, 0);
+  if (!amount || amount <= 0 || amount > owed) return `O valor deve ser entre R$ 0,01 e o que falta (R$ ${formatReais(owed)}).`;
+  return null;
+}
+
+function settleOpenSales(ids: string[], amount: number, method: string, date: string | null, txid: string | null, installments: number | null) {
+  const sales = ids
+    .map((id) => find("sales", id)!)
+    .sort((a, b) => `${a.sale_date} ${a.created_at}`.localeCompare(`${b.sale_date} ${b.created_at}`));
+  let left = amount;
+  for (const sale of sales) {
+    const pay = Math.min(left, sale.total_cents - sale.paid_cents);
+    if (pay <= 0) break;
+    must(
+      insertRow("cash_entries", {
+        entry_date: date || todayDateStr(),
+        direction: "in",
+        amount_cents: pay,
+        category: "recebimento",
+        description: `Recebimento: ${itemsDescription(sale.id) ?? "venda"}`,
+        payment_method: method,
+        sale_id: sale.id,
+        customer_id: sale.customer_id,
+        receipt_txid: txid,
+        installments: method === "cartao_credito" ? installments : null,
+      })
+    );
+    const paid = sale.paid_cents + pay;
+    mustUpdate("sales", sale, {
+      paid_cents: paid,
+      payment_method: method,
+      status: paid >= sale.total_cents ? "paid" : "open",
+      paid_at: paid >= sale.total_cents ? now() : null,
+    });
+    left -= pay;
+  }
+}
+
+function receiveSalesPayment({ p_sale_ids, p_amount_cents, p_method, p_date, p_receipt_txid, p_installments }: Json) {
+  const txid = String(p_receipt_txid ?? "").trim() || null;
+  if (receiptAlreadyUsed(txid)) return fail("Este comprovante já foi registrado.");
+  const error = checkOpenSales(p_sale_ids, p_amount_cents, p_method, p_installments ?? null);
+  if (error) return fail(error);
+  settleOpenSales(p_sale_ids, p_amount_cents, p_method, p_date, txid, p_installments ?? null);
+  return { ok: true };
+}
+
+function registerSaleWithOpen({ p, p_sale_ids, p_open_amount_cents }: Json) {
+  const txid = String(p?.payment?.receiptTxid ?? "").trim() || null;
+  if (receiptAlreadyUsed(txid)) return fail("Este comprovante já foi registrado.");
+  const method = p?.payment?.method || null;
+  const installments = p?.payment?.installments ?? null;
+  const error = checkOpenSales(p_sale_ids, p_open_amount_cents, method, installments);
+  if (error) return fail(error);
+  const open = (p_sale_ids as string[]).map((id) => find("sales", id)!);
+  const customerId = (p?.appointmentId ? find("appointments", p.appointmentId)?.customer_id : null) ?? (p?.customerId || null);
+  if (open.some((s) => s.customer_id !== customerId)) return fail("Só dá para juntar contas do mesmo cliente.");
+  if (open.reduce((sum, s) => sum + s.total_cents - s.paid_cents, 0) !== p_open_amount_cents) {
+    return fail("O valor em aberto mudou. Feche esta tela e abra de novo.");
+  }
+  const result = registerSale({ p });
+  if (!result.ok) return result;
+  settleOpenSales(p_sale_ids, p_open_amount_cents, method, p?.saleDate || null, txid, installments);
+  return result;
+}
+
 /** Estorna os lançamentos ainda não estornados; `link` amarra o estorno à venda ou à conta. */
 function reverseEntries(filter: (e: Row) => boolean, link: Row, copyCustomer: boolean) {
   const open = db().cash_entries.filter((e) => filter(e) && e.reversal_of == null && !isReversed(e));
@@ -1127,6 +1202,8 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   register_sale: registerSale,
   adjust_customer_credit: adjustCustomerCredit,
   receive_sale_payment: receiveSalePayment,
+  receive_sales_payment: receiveSalesPayment,
+  register_sale_with_open: registerSaleWithOpen,
   cancel_sale: cancelSale,
   pay_payable: payPayable,
   create_payable: createPayable,

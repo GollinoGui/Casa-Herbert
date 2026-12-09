@@ -168,6 +168,7 @@ export const PANEL_TASKS: PanelTask[] = [
       "Clique no atendimento do cliente.",
       "Clique em **Finalizar e receber**, escolha como ele pagou (dinheiro, Pix, cartão) e confirme.",
       "Se ele levou algum produto, adicione antes de finalizar.",
+      "Se ele tem conta de outro dia em aberto, ela aparece ali: marque para receber tudo junto.",
     ],
     go: { href: "/admin/agenda" },
     adminOnly: true,
@@ -254,6 +255,7 @@ export const PANEL_TASKS: PanelTask[] = [
     steps: [
       "Clique em **Me leve lá**. Vai abrir Contas a receber.",
       "Ache o cliente na lista e clique em **Receber**.",
+      "Vai pagar mais de uma conta? Clique em **Receber tudo**, ou marque as outras na tela que abriu.",
       "Informe quanto ele pagou e como. Se pagou só uma parte, o resto continua na lista.",
     ],
     go: { href: "/admin/contas-a-receber" },

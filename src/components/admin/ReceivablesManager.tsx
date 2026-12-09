@@ -26,7 +26,7 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
   const router = useRouter();
   const searchParams = useSearchParams();
   const [pendingOpen, setPendingOpen] = useState(false);
-  const [receiving, setReceiving] = useState<Sale | null>(null);
+  const [receiving, setReceiving] = useState<{ sale: Sale; together?: Sale[] } | null>(null);
   const today = todayDateStr();
 
   const filters = useMemo(() => parseListFilters(searchParams, NO_DATES), [searchParams]);
@@ -104,8 +104,16 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
                     )}
                     {group.phone ? <p className="text-xs text-brand-graphite/70">{formatPhoneDisplay(group.phone)}</p> : null}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <p className="text-lg font-semibold tabular-nums text-amber-800">{formatBRL(groupTotal)}</p>
+                    {group.customerId && group.sales.length > 1 ? (
+                      <Button
+                        className="!px-3 !py-1.5 text-xs"
+                        onClick={() => setReceiving({ sale: group.sales[0], together: group.sales.slice(1) })}
+                      >
+                        <HandCoins size={14} /> Receber tudo
+                      </Button>
+                    ) : null}
                     {group.phone ? (
                       <a
                         href={buildChargeLink(group.phone, group.name, group.sales)}
@@ -141,7 +149,7 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="font-medium tabular-nums text-brand-graphite">{formatBRL(openAmount(sale))}</span>
-                          <Button className="!px-3 !py-1.5 text-xs" onClick={() => setReceiving(sale)}>
+                          <Button className="!px-3 !py-1.5 text-xs" onClick={() => setReceiving({ sale })}>
                             <HandCoins size={14} /> Receber
                           </Button>
                         </div>
@@ -165,7 +173,8 @@ export function ReceivablesManager({ sales, products, services }: { sales: Sale[
         }}
       />
       <ReceivePaymentModal
-        sale={receiving}
+        sale={receiving?.sale ?? null}
+        together={receiving?.together}
         onClose={() => setReceiving(null)}
         onCompleted={() => {
           setReceiving(null);

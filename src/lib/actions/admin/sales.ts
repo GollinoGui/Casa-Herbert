@@ -7,6 +7,7 @@ import {
   listOpenSales,
   listSales,
   receiveSalePayment,
+  receiveSalesPayment,
   registerSale,
   type RegisterSaleInput,
   type SaleFilters,
@@ -35,7 +36,8 @@ function revalidateMoneyPaths() {
 
 export async function registerSaleAction(input: RegisterSaleInput) {
   await requireAdmin();
-  if (input.payment?.amountCents && !(await isPaymentMethodEnabled(input.payment.method))) return { ok: false as const, error: METHOD_OFF };
+  const receives = !!input.payment?.amountCents || !!input.openSales?.saleIds.length;
+  if (input.payment && receives && !(await isPaymentMethodEnabled(input.payment.method))) return { ok: false as const, error: METHOD_OFF };
   const result = await registerSale(input);
   if (result.ok) revalidateMoneyPaths();
   return result;
@@ -52,6 +54,21 @@ export async function receiveSalePaymentAction(input: {
   await requireAdmin();
   if (!(await isPaymentMethodEnabled(input.method))) return { ok: false as const, error: METHOD_OFF };
   const result = await receiveSalePayment(input);
+  if (result.ok) revalidateMoneyPaths();
+  return result;
+}
+
+export async function receiveSalesPaymentAction(input: {
+  saleIds: string[];
+  amountCents: number;
+  method: PaymentMethod;
+  date: string;
+  receiptTxid?: string | null;
+  installments?: number | null;
+}) {
+  await requireAdmin();
+  if (!(await isPaymentMethodEnabled(input.method))) return { ok: false as const, error: METHOD_OFF };
+  const result = await receiveSalesPayment(input);
   if (result.ok) revalidateMoneyPaths();
   return result;
 }
