@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { Undo2, Wallet, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -129,10 +130,15 @@ function AdjustCreditModal({
     if (!amount || amount <= 0) return setError("Informe o valor.");
     if (direction === "out" && amount > balanceCents) return setError(`O saldo é de ${formatBRL(balanceCents)}.`);
     setSaving(true);
-    const result = await adjustCustomerCreditAction({ customerId, direction, amountCents: amount, method, notes: notes || null });
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    onDone();
+    try {
+      const result = await adjustCustomerCreditAction({ customerId, direction, amountCents: amount, method, notes: notes || null });
+      if (!result.ok) return setError(result.error);
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

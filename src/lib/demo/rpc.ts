@@ -98,6 +98,15 @@ function upsertSpecialHours({ p_date, p_is_closed, p_reason, p_ranges }: Json) {
   return row.id;
 }
 
+function serviceAlreadyCharged(appointmentId: string) {
+  return db().sales.some(
+    (s) =>
+      s.appointment_id === appointmentId &&
+      s.status !== "cancelled" &&
+      db().sale_items.some((i) => i.sale_id === s.id && i.item_type === "service")
+  );
+}
+
 function registerSaleCore({ p }: Json) {
   const items: Json[] = p?.items ?? [];
   const discount = Number(p?.discountCents ?? 0);
@@ -119,6 +128,10 @@ function registerSaleCore({ p }: Json) {
     // Espelho do register_sale de 0025.
     if (appointment.appointment_date > todayDateStr()) {
       return fail("Este atendimento é de um dia que ainda não chegou. Finalize no dia do atendimento.");
+    }
+    // Espelho do register_sale de 0036.
+    if (items.some((i) => i.type !== "product") && serviceAlreadyCharged(apptId)) {
+      return fail("Este atendimento já foi cobrado. Para lançar de novo, cancele a venda anterior.");
     }
     customerId = appointment.customer_id;
   }

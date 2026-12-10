@@ -55,7 +55,7 @@ export async function getReport(dateFrom: string, dateTo: string): Promise<Repor
     fetchAll<Record<string, any>>((from, to) =>
       supabase
         .from("cash_entries")
-        .select("entry_date, direction, amount_cents, payment_method, category, professional_id, brand_id, fee_of")
+        .select("entry_date, direction, amount_cents, payment_method, category, professional_id, brand_id, fee_of, sale_id")
         .gte("entry_date", dateFrom)
         .lte("entry_date", dateTo)
         .order("id")
@@ -64,7 +64,7 @@ export async function getReport(dateFrom: string, dateTo: string): Promise<Repor
     fetchAll<Record<string, any>>((from, to) =>
       supabase
         .from("sales")
-        .select("id, total_cents, appointment_id, sale_items(item_type, description, quantity, total_cents)")
+        .select("id, total_cents, appointment_id, sale_items(item_type, description, quantity, total_cents, net_cents)")
         .neq("status", "cancelled")
         .gte("sale_date", dateFrom)
         .lte("sale_date", dateTo)
@@ -94,25 +94,31 @@ export async function getReport(dateFrom: string, dateTo: string): Promise<Repor
     if (e.direction === "in") {
       inCents += e.amount_cents;
       if (point) point.inCents += e.amount_cents;
-      // Desfazer pagamento de comissão/repasse não é recebimento de cliente.
-      // Estorno de taxa da maquininha (fee_of) também não.
-      if (e.category !== "ajuste" && !e.professional_id && !e.brand_id && !e.fee_of) methods.set(e.payment_method ?? "outro", (methods.get(e.payment_method ?? "outro") ?? 0) + e.amount_cents);
+      // Estorno que entra é uma saída desfeita (conta, comissão, taxa), não dinheiro de cliente.
+      if (e.category !== "ajuste" && e.category !== "estorno") methods.set(e.payment_method ?? "outro", (methods.get(e.payment_method ?? "outro") ?? 0) + e.amount_cents);
     } else {
       outCents += e.amount_cents;
       if (point) point.outCents += e.amount_cents;
-      if (e.category === "estorno" && !e.fee_of) methods.set(e.payment_method ?? "outro", (methods.get(e.payment_method ?? "outro") ?? 0) - e.amount_cents);
+      // Venda cancelada (estorno ligado à venda) e saldo devolvido ao cliente saem do recebido; estorno de ajuste não.
+      if ((e.category === "estorno" && e.sale_id) || e.category === "saldo_cliente") methods.set(e.payment_method ?? "outro", (methods.get(e.payment_method ?? "outro") ?? 0) - e.amount_cents);
     }
   }
 
   const services = new Map<string, CountRow>();
   const products = new Map<string, CountRow>();
-  const appointmentsWithSale = new Set(sales.map((s) => s.appointment_id).filter(Boolean));
+  const appointmentsWithSale = new Set(
+    sales
+      .filter((s) => ((s.sale_items ?? []) as Record<string, any>[]).some((i) => i.item_type === "service"))
+      .map((s) => s.appointment_id)
+      .filter(Boolean)
+  );
   for (const sale of sales) {
     for (const item of (sale.sale_items ?? []) as Record<string, any>[]) {
       const bucket = item.item_type === "product" ? products : services;
       const row = bucket.get(item.description) ?? { name: item.description, count: 0, totalCents: 0 };
       row.count += item.quantity;
-      row.totalCents += item.total_cents;
+      // net_cents = já com o desconto da venda rateado; null só em venda anterior à 0019.
+      row.totalCents += item.net_cents ?? item.total_cents;
       bucket.set(item.description, row);
     }
   }

@@ -6,15 +6,19 @@ import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations, toCustomer } fr
 
 /** Só os ativos, salvo `includeArchived` (a tela de Clientes, que tem a aba de arquivados). */
 export async function getCustomers({ includeArchived = false } = {}): Promise<Customer[]> {
-  let query = getSupabase().from("customers").select("*");
-  if (!includeArchived) query = query.is("archived_at", null);
-  const rows = unwrap(await query);
+  const rows = await fetchAll<any>((from, to) => {
+    let query = getSupabase().from("customers").select("*");
+    if (!includeArchived) query = query.is("archived_at", null);
+    return query.order("id").range(from, to);
+  });
   return rows.map(toCustomer).sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
 }
 
 async function getArchivedCustomerIds(): Promise<Set<string>> {
-  const rows = unwrap(await getSupabase().from("customers").select("id").not("archived_at", "is", null));
-  return new Set(rows.map((r) => r.id as string));
+  const rows = await fetchAll<{ id: string }>((from, to) =>
+    getSupabase().from("customers").select("id").not("archived_at", "is", null).order("id").range(from, to)
+  );
+  return new Set(rows.map((r) => r.id));
 }
 
 export async function getCustomerById(id: string): Promise<Customer | null> {

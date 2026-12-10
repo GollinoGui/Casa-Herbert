@@ -1,5 +1,5 @@
 import type { CustomerPackage, CustomerPackageStatus, PackageOutcome, PaymentMethod, ServicePackage } from "@/types";
-import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, fetchByIds, getSupabase, unwrap } from "@/lib/supabase/server";
 import { isSlotConflictError } from "@/lib/data/availability";
 
 type Row = Record<string, any>;
@@ -50,14 +50,16 @@ export async function saveServicePackage(id: string | null, input: ServicePackag
 async function sessionCountsBy(packageIds: string[]): Promise<Map<string, { used: number; scheduled: number }>> {
   const counts = new Map<string, { used: number; scheduled: number }>();
   if (!packageIds.length) return counts;
-  const rows = await fetchAll<{ id: string; customer_package_id: string; status: string; package_outcome: string | null }>((from, to) =>
-    getSupabase()
-      .from("appointments")
-      .select("id, customer_package_id, status, package_outcome")
-      .in("customer_package_id", packageIds)
-      .in("status", ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"])
-      .order("id")
-      .range(from, to)
+  const rows = await fetchByIds(packageIds, (ids) =>
+    fetchAll<{ id: string; customer_package_id: string; status: string; package_outcome: string | null }>((from, to) =>
+      getSupabase()
+        .from("appointments")
+        .select("id, customer_package_id, status, package_outcome")
+        .in("customer_package_id", ids)
+        .in("status", ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"])
+        .order("id")
+        .range(from, to)
+    )
   );
   for (const r of rows) {
     const c = counts.get(r.customer_package_id) ?? { used: 0, scheduled: 0 };
@@ -75,11 +77,15 @@ export interface CustomerPackageFilters {
 }
 
 export async function listCustomerPackages(filters: CustomerPackageFilters = {}): Promise<CustomerPackage[]> {
-  let query = getSupabase().from("customer_packages").select("*, customer:customers(full_name), service:services(name)");
-  if (filters.customerId) query = query.eq("customer_id", filters.customerId);
-  if (filters.serviceId) query = query.eq("service_id", filters.serviceId);
-  if (filters.status?.length) query = query.in("status", filters.status);
-  const rows = unwrap(await query.order("created_at", { ascending: false }));
+  const rows = await fetchAll<Row>((from, to) => {
+    let query = getSupabase()
+      .from("customer_packages")
+      .select("*, customer:customers(full_name), service:services(name), sale:sales(paid_cents)");
+    if (filters.customerId) query = query.eq("customer_id", filters.customerId);
+    if (filters.serviceId) query = query.eq("service_id", filters.serviceId);
+    if (filters.status?.length) query = query.in("status", filters.status);
+    return query.order("created_at", { ascending: false }).order("id").range(from, to);
+  });
   const counts = await sessionCountsBy(rows.map((r) => r.id));
   return rows.map(
     (r): CustomerPackage => ({
@@ -94,6 +100,7 @@ export async function listCustomerPackages(filters: CustomerPackageFilters = {})
       sessionsScheduled: counts.get(r.id)?.scheduled ?? 0,
       sessionValueCents: r.session_value_cents,
       saleId: r.sale_id,
+      receivedCents: r.sale?.paid_cents ?? 0,
       status: r.status,
       expiresOn: r.expires_on ?? null,
       createdAt: r.created_at,

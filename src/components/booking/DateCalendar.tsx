@@ -16,9 +16,11 @@ import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { diffInCalendarDays, formatDateOnly, parseDateOnly, todayDateStr } from "@/lib/utils/date-format";
-import { CLOSED_WEEKDAYS } from "@/lib/booking/constants";
+import { daysLabel } from "@/lib/utils/business-hours-format";
 
 interface DateCalendarProps {
+  /** Dias da semana sem atendimento (0 = domingo), do horário configurado no painel. */
+  closedWeekdays: number[];
   minAdvanceDays: number;
   selectedDate: string | null;
   onSelect: (dateStr: string) => void;
@@ -31,7 +33,7 @@ const WEEKDAY_HEADERS = ["D", "S", "T", "Q", "Q", "S", "S"];
  * só uma pré-filtragem de UX — o servidor (getAvailableSlotsAction /
  * createAppointment) revalida tudo do zero e tem a palavra final.
  */
-export function DateCalendar({ minAdvanceDays, selectedDate, onSelect }: DateCalendarProps) {
+export function DateCalendar({ closedWeekdays, minAdvanceDays, selectedDate, onSelect }: DateCalendarProps) {
   const today = todayDateStr();
   const todayDate = parseDateOnly(today);
   const todayMonthStart = startOfMonth(todayDate);
@@ -84,7 +86,7 @@ export function DateCalendar({ minAdvanceDays, selectedDate, onSelect }: DateCal
           const dateStr = formatDateOnly(day);
           const inMonth = isSameMonth(day, visibleMonth);
           const weekday = day.getDay();
-          const isClosedDay = (CLOSED_WEEKDAYS as readonly number[]).includes(weekday);
+          const isClosedDay = closedWeekdays.includes(weekday);
           const isTooSoon = diffInCalendarDays(dateStr, today) < minAdvanceDays;
           const disabled = !inMonth || isClosedDay || isTooSoon;
           const isSelected = selectedDate === dateStr;
@@ -110,9 +112,11 @@ export function DateCalendar({ minAdvanceDays, selectedDate, onSelect }: DateCal
         })}
       </div>
 
-      <p className="mt-4 text-center text-xs text-brand-graphite/50">
-        Terça a sábado. Domingos e segundas-feiras não atendemos.
-      </p>
+      {closedWeekdays.length > 0 && closedWeekdays.length < 7 ? (
+        <p className="mt-4 text-center text-xs text-brand-graphite/50">
+          Atendemos: {daysLabel([0, 1, 2, 3, 4, 5, 6].filter((d) => !closedWeekdays.includes(d))).toLowerCase()}.
+        </p>
+      ) : null}
     </div>
   );
 }

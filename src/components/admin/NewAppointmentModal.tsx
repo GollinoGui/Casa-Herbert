@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Ban, History, Minus, Plus, ReceiptText, Search, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -780,9 +781,14 @@ export function NewAppointmentModal({
               disabled={savingPast}
               onClick={async () => {
                 setSavingPast(true);
-                await save(confirmPast);
-                setSavingPast(false);
-                setConfirmPast(null);
+                try {
+                  await save(confirmPast);
+                  setConfirmPast(null);
+                } catch (err) {
+                  void reportFailure(err);
+                } finally {
+                  setSavingPast(false);
+                }
               }}
             >
               {savingPast ? "Registrando..." : "Sim, cadastrar"}

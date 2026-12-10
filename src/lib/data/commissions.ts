@@ -1,5 +1,5 @@
 import type { Brand, CommissionRule, CommissionScope, PaymentMethod, Professional } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
 
 export type CommissionKind = "professional" | "brand";
@@ -165,6 +165,19 @@ async function rpcRows<T>(name: string, until: string): Promise<T[]> {
   return (unwrap(await getSupabase().rpc(name, { p_until: until })) ?? []) as T[];
 }
 
+/** Uma linha por venda e por sessão desde o começo: passa de 1000 com o tempo, então vem paginada. */
+function commissionLines(until: string): Promise<LineRow[]> {
+  return fetchAll<LineRow>((from, to) =>
+    getSupabase()
+      .rpc("commission_lines", { p_until: until })
+      .order("kind")
+      .order("ref_id")
+      .order("sale_id")
+      .order("appointment_id")
+      .range(from, to)
+  );
+}
+
 const lineKey = (l: LineRow) => `${l.kind}:${l.ref_id}:${l.sale_id}:${l.appointment_id ?? ""}`;
 const targetKey = (kind: string, id: string) => `${kind}:${id}`;
 
@@ -174,18 +187,20 @@ export async function getCommissionOverview(dateFrom: string, dateTo: string): P
   const [professionals, brands, linesTo, linesBefore, balancesNow, entries] = await Promise.all([
     listAllProfessionals(),
     listBrands(),
-    rpcRows<LineRow>("commission_lines", dateTo),
-    rpcRows<LineRow>("commission_lines", before),
+    commissionLines(dateTo),
+    commissionLines(before),
     rpcRows<BalanceRow>("commission_balances", today > dateTo ? today : dateTo),
-    getSupabase()
-      .from("cash_entries")
-      .select("*")
-      .in("category", ["comissao", "repasse", "estorno"])
-      .gte("entry_date", dateFrom)
-      .lte("entry_date", dateTo)
-      .order("entry_date", { ascending: false })
-      .then(unwrap)
-      .then((rows) => rows.filter((e) => e.professional_id || e.brand_id)),
+    fetchAll<any>((from, to) =>
+      getSupabase()
+        .from("cash_entries")
+        .select("*")
+        .in("category", ["comissao", "repasse", "estorno"])
+        .gte("entry_date", dateFrom)
+        .lte("entry_date", dateTo)
+        .order("entry_date", { ascending: false })
+        .order("id")
+        .range(from, to)
+    ).then((rows) => rows.filter((e) => e.professional_id || e.brand_id)),
   ]);
 
   const linesBeforeByKey = new Map(linesBefore.map((l) => [lineKey(l), l]));

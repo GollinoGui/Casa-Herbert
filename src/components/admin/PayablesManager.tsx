@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Repeat, RotateCcw, Search, XCircle } from "lucide-react";
@@ -563,12 +564,17 @@ function PayModal({ payable, onClose, onDone }: { payable: Payable | null; onClo
     if (!payable || !amount) return setError("Informe o valor pago.");
     if (settle && suspicious && !confirmHigh) return setConfirmHigh(true);
     setBusy(true);
-    const method = methodForSource(source, bankMethod);
-    const reserve = source !== "cartao_proprio" && fromReserve;
-    const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date, settle, fromReserve: reserve, source });
-    setBusy(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao dar baixa.");
-    onDone();
+    try {
+      const method = methodForSource(source, bankMethod);
+      const reserve = source !== "cartao_proprio" && fromReserve;
+      const result = await payPayableAction({ id: payable.id, amountCents: amount, method, date, settle, fromReserve: reserve, source });
+      if (!result.ok) return setError(result.error ?? "Erro ao dar baixa.");
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -699,24 +705,29 @@ function NewPayableModal({ open, onClose, onDone }: { open: boolean; onClose: ()
     e.preventDefault();
     if (amount == null) return setError("Informe o valor.");
     setBusy(true);
-    const result = await createPayableAction({
-      kind,
-      description,
-      category,
-      supplier: supplier || null,
-      amountCents: amount,
-      dueDate,
-      notes: notes || null,
-      installments: kind === "fixa" ? 1 : installments,
-      paidNow,
-      method: paidNow ? methodForSource(source, bankMethod) : null,
-      paidOn: paidNow ? paidOn : null,
-      fromReserve: paidNow && source !== "cartao_proprio" && fromReserve,
-      source: paidNow ? source : null,
-    });
-    setBusy(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
-    onDone();
+    try {
+      const result = await createPayableAction({
+        kind,
+        description,
+        category,
+        supplier: supplier || null,
+        amountCents: amount,
+        dueDate,
+        notes: notes || null,
+        installments: kind === "fixa" ? 1 : installments,
+        paidNow,
+        method: paidNow ? methodForSource(source, bankMethod) : null,
+        paidOn: paidNow ? paidOn : null,
+        fromReserve: paidNow && source !== "cartao_proprio" && fromReserve,
+        source: paidNow ? source : null,
+      });
+      if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -849,18 +860,23 @@ function EditPayableModal({ payable, onClose, onDone }: { payable: Payable | nul
     if (!payable) return;
     if (amount == null) return setError("Informe o valor.");
     setBusy(true);
-    const result = await savePayableAction(payable.id, {
-      kind,
-      description,
-      category,
-      supplier: supplier || null,
-      amountCents: amount,
-      dueDate,
-      notes: notes || null,
-    });
-    setBusy(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
-    onDone();
+    try {
+      const result = await savePayableAction(payable.id, {
+        kind,
+        description,
+        category,
+        supplier: supplier || null,
+        amountCents: amount,
+        dueDate,
+        notes: notes || null,
+      });
+      if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -943,17 +959,22 @@ function RecurringBillModal({ bill, onClose, onDone }: { bill: RecurringBill | "
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const result = await saveRecurringBillAction(editing?.id ?? null, {
-      description,
-      category,
-      supplier: supplier || null,
-      amountCents: amount ?? 0,
-      dueDay: Number(dueDay),
-      isActive,
-    });
-    setBusy(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
-    onDone();
+    try {
+      const result = await saveRecurringBillAction(editing?.id ?? null, {
+        description,
+        category,
+        supplier: supplier || null,
+        amountCents: amount ?? 0,
+        dueDay: Number(dueDay),
+        isActive,
+      });
+      if (!result.ok) return setError(result.error ?? "Erro ao salvar.");
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
@@ -73,16 +74,21 @@ export function ReminderRulesForm({ rules: initial }: { rules: ReminderRule[] })
 
   async function handleSave() {
     setSaving(true);
-    setStatus(null);
-    const result = await saveReminderRulesAction(rules);
-    setSaving(false);
-    if (!result.ok) {
-      setStatus({ ok: false, text: result.error });
-      return;
+    try {
+      setStatus(null);
+      const result = await saveReminderRulesAction(rules);
+      if (!result.ok) {
+        setStatus({ ok: false, text: result.error });
+        return;
+      }
+      setStatus({ ok: true, text: "Regras salvas." });
+      router.refresh();
+      setTimeout(() => setStatus(null), 3000);
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setSaving(false);
     }
-    setStatus({ ok: true, text: "Regras salvas." });
-    router.refresh();
-    setTimeout(() => setStatus(null), 3000);
   }
 
   return (

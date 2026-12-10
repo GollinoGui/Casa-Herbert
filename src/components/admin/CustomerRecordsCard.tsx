@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useRef, useState } from "react";
 import { Camera, Columns2, ImageOff, NotebookPen, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -45,31 +46,46 @@ export function CustomerRecordsCard({
   async function toggleConsent() {
     if (consented && !window.confirm("Retirar a autorização? As fotos já salvas continuam na ficha; apague-as se a cliente pedir.")) return;
     setBusy(true);
-    const result = await setPhotoConsentAction(customer.id, !consented);
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    onChanged();
+    try {
+      const result = await setPhotoConsentAction(customer.id, !consented);
+      if (!result.ok) return setError(result.error);
+      onChanged();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(null);
-    const result = await saveCustomerRecordAction(null, { customerId: customer.id, date, appointmentId: null, notes: notes.trim() || null });
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    setAdding(false);
-    setNotes("");
-    setDate(todayDateStr());
-    onChanged();
+    try {
+      setError(null);
+      const result = await saveCustomerRecordAction(null, { customerId: customer.id, date, appointmentId: null, notes: notes.trim() || null });
+      if (!result.ok) return setError(result.error);
+      setAdding(false);
+      setNotes("");
+      setDate(todayDateStr());
+      onChanged();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleDelete(record: CustomerRecord) {
     if (!window.confirm(`Apagar o registro de ${formatShortDatePtBR(record.date)}${record.photos.length ? " e as fotos dele" : ""}?`)) return;
     setBusy(true);
-    await deleteCustomerRecordAction(record.id);
-    setBusy(false);
-    onChanged();
+    try {
+      await deleteCustomerRecordAction(record.id);
+      onChanged();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -199,26 +215,31 @@ function RecordItem({
   async function handleFiles(files: FileList | null) {
     if (!files?.length) return;
     setUploading(true);
-    setError(null);
-    for (const file of Array.from(files)) {
-      try {
-        const prepared = await prepareImageForUpload(file);
-        const form = new FormData();
-        form.set("recordId", record.id);
-        form.set("file", prepared.blob, file.name);
-        const result = await uploadCustomerRecordPhotoAction(form);
-        if (!result.ok) {
-          setError(result.error);
+    try {
+      setError(null);
+      for (const file of Array.from(files)) {
+        try {
+          const prepared = await prepareImageForUpload(file);
+          const form = new FormData();
+          form.set("recordId", record.id);
+          form.set("file", prepared.blob, file.name);
+          const result = await uploadCustomerRecordPhotoAction(form);
+          if (!result.ok) {
+            setError(result.error);
+            break;
+          }
+        } catch {
+          setError("Não deu para ler essa imagem. Tente outra foto.");
           break;
         }
-      } catch {
-        setError("Não deu para ler essa imagem. Tente outra foto.");
-        break;
       }
+      if (fileRef.current) fileRef.current.value = "";
+      onChanged();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
-    if (fileRef.current) fileRef.current.value = "";
-    onChanged();
   }
 
   async function saveNotes() {

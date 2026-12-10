@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
@@ -187,23 +188,28 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
     if (lines.length === 0) return setError("Adicione ao menos um item.");
     if (lines.some((l) => !l.productId && !l.description.trim())) return setError("Descreva os itens sem cadastro.");
     setBusy(true);
-    const result = await registerPurchaseAction({
-      supplier: supplier.trim() || null,
-      purchaseDate: date,
-      dueDate: paidNow ? null : dueDate,
-      notes: notes.trim() || null,
-      paidNow,
-      method: paidNow ? method : null,
-      items: lines.map((l) => ({
-        productId: l.productId,
-        description: l.productId ? null : l.description.trim(),
-        quantity: l.quantity,
-        unitCostCents: l.unitCostCents,
-      })),
-    });
-    setBusy(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao registrar a compra.");
-    onDone();
+    try {
+      const result = await registerPurchaseAction({
+        supplier: supplier.trim() || null,
+        purchaseDate: date,
+        dueDate: paidNow ? null : dueDate,
+        notes: notes.trim() || null,
+        paidNow,
+        method: paidNow ? method : null,
+        items: lines.map((l) => ({
+          productId: l.productId,
+          description: l.productId ? null : l.description.trim(),
+          quantity: l.quantity,
+          unitCostCents: l.unitCostCents,
+        })),
+      });
+      if (!result.ok) return setError(result.error ?? "Erro ao registrar a compra.");
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -341,7 +347,7 @@ function PurchaseFormModal({ open, onClose, onDone }: { open: boolean; onClose: 
           </div>
           {paidNow ? (
             <Select aria-label="Forma de pagamento" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-              {fin.methodChoices(method).map((m) => (
+              {fin.allMethods.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>
@@ -394,16 +400,21 @@ function QuickProductForm({
   async function handleCreate() {
     if (name.trim().length < 2) return setError("Informe o nome do produto.");
     setBusy(true);
-    const result = await createProductAction({
-      name: name.trim(),
-      priceCents: price ?? 0,
-      stockQuantity: 0,
-      isActive: true,
-      barcode,
-    });
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    onCreated(result.product);
+    try {
+      const result = await createProductAction({
+        name: name.trim(),
+        priceCents: price ?? 0,
+        stockQuantity: 0,
+        isActive: true,
+        barcode,
+      });
+      if (!result.ok) return setError(result.error);
+      onCreated(result.product);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

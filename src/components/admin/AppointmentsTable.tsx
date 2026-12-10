@@ -1,7 +1,8 @@
 "use client";
 
 import { serviceWithSession } from "@/lib/utils/package-session";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { reportFailure } from "@/lib/panel/problems";
 import { Input } from "@/components/ui/Field";
 import { FilterSelect } from "@/components/ui/FilterSelect";
 import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
@@ -51,19 +52,26 @@ export function AppointmentsTable({ initialStatus }: { initialStatus?: Appointme
 
   const serviceOptions = useMemo(() => services.map((s) => ({ value: s.id, label: s.name })), [services]);
   const { group, entries } = useFilterTransition(visible, (a) => a.id);
+  const requestId = useRef(0);
   const firstLoad = loading && items.length === 0;
 
   function load() {
+    const request = ++requestId.current;
     setLoading(true);
     listAppointmentsAction({
       status: statusFilter.length ? statusFilter : undefined,
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
       search: search || undefined,
-    }).then((data) => {
-      setItems(data);
-      setLoading(false);
-    });
+    })
+      .then((data) => {
+        // Digitou mais antes de responder: só a resposta mais nova vale.
+        if (request === requestId.current) setItems(data);
+      })
+      .catch((err) => void reportFailure(err))
+      .finally(() => {
+        if (request === requestId.current) setLoading(false);
+      });
   }
 
   useEffect(() => {

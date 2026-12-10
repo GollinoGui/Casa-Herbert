@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
@@ -299,12 +300,17 @@ export function CancelSaleModal({ sale, onClose, onCompleted }: { sale: Sale | n
   async function handleConfirm() {
     if (!sale) return;
     setBusy(true);
-    setError(null);
-    const result = await cancelSaleAction(sale.id, reason.trim() || undefined);
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    setReason("");
-    onCompleted();
+    try {
+      setError(null);
+      const result = await cancelSaleAction(sale.id, reason.trim() || undefined);
+      if (!result.ok) return setError(result.error);
+      setReason("");
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

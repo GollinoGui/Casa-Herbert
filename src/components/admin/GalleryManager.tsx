@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
@@ -100,13 +101,18 @@ function GalleryFormModal({ open, onClose, onSaved }: { open: boolean; onClose: 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await createGalleryItemAction({ caption, category, isPublished, mediaId: media?.id ?? null });
-    setSaving(false);
-    setCaption("");
-    setCategory("resultados");
-    setIsPublished(true);
-    setMedia(null);
-    onSaved();
+    try {
+      await createGalleryItemAction({ caption, category, isPublished, mediaId: media?.id ?? null });
+      setCaption("");
+      setCategory("resultados");
+      setIsPublished(true);
+      setMedia(null);
+      onSaved();
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

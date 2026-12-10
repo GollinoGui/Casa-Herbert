@@ -1,4 +1,5 @@
 import type { Payable, PayableKind, PaymentMethod, RecurringBill } from "@/types";
+import { todayDateStr } from "@/lib/utils/date-format";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import type { PaymentSource } from "@/lib/finance/source";
 
@@ -41,6 +42,19 @@ function toRecurringBill(r: Record<string, any>): RecurringBill {
 /** Garante que as contas fixas do mês existam (idempotente — pode rodar a cada abertura da tela). */
 export async function generateRecurringPayables(month: string) {
   unwrap(await getSupabase().rpc("generate_recurring_payables", { p_month: month }));
+}
+
+/**
+ * Contas fixas lançadas até o mês de `until`, para o Início e o sino não dependerem de alguém
+ * abrir Contas a pagar. Se falhar, os avisos seguem com o que já existe.
+ */
+export async function ensureRecurringPayables(until: string) {
+  const months = Array.from(new Set([todayDateStr(), until].map((d) => `${d.slice(0, 7)}-01`)));
+  try {
+    for (const month of months) await generateRecurringPayables(month);
+  } catch (error) {
+    console.error("[contas fixas]", error instanceof Error ? error.message : error);
+  }
 }
 
 /**
@@ -88,9 +102,22 @@ export async function createPayableEntry(input: NewPayableInput): Promise<{ ok: 
 
 /** Só conta em aberto pode ser editada — a paga já está no livro-caixa. */
 export async function updatePayable(id: string, input: PayableInput): Promise<{ ok: boolean; error?: string }> {
-  const result = await getSupabase()
+  const supabase = getSupabase();
+  // Valor igual ao que já foi pago = conta quitada: em aberto ela ficaria faltando zero, sem como pagar nem cancelar.
+  const current = unwrap(await supabase.from("payables").select("paid_cents").eq("id", id).maybeSingle());
+  let settled: Record<string, unknown> = {};
+  if (current && current.paid_cents > 0 && current.paid_cents === input.amountCents) {
+    const entries = unwrap(
+      await supabase.from("cash_entries").select("*").eq("payable_id", id).order("created_at", { ascending: false })
+    );
+    const reversed = new Set(entries.map((e) => e.reversal_of).filter(Boolean));
+    const last = entries.find((e) => e.direction === "out" && !e.reversal_of && !reversed.has(e.id));
+    settled = { status: "paid", paid_on: last?.entry_date ?? todayDateStr(), payment_method: last?.payment_method ?? null };
+  }
+  const result = await supabase
       .from("payables")
       .update({
+        ...settled,
         description: input.description,
         category: input.category,
         supplier: input.supplier,

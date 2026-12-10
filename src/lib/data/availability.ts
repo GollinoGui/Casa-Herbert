@@ -292,12 +292,16 @@ async function moveAppointment(id: string, changes: Record<string, unknown>): Pr
 
 async function getAppointmentForMove(
   id: string
-): Promise<{ status: AppointmentStatus; service: Service } | null> {
+): Promise<{ status: AppointmentStatus; service: Service; packageExpiresOn: string | null } | null> {
+  const supabase = getSupabase();
   const row = unwrap(
-    await getSupabase().from("appointments").select("status, service:services(*)").eq("id", id).maybeSingle()
+    await supabase.from("appointments").select("status, customer_package_id, service:services(*)").eq("id", id).maybeSingle()
   );
   if (!row) return null;
-  return { status: row.status as AppointmentStatus, service: toService(row.service) };
+  const pkg = row.customer_package_id
+    ? unwrap(await supabase.from("customer_packages").select("expires_on").eq("id", row.customer_package_id).maybeSingle())
+    : null;
+  return { status: row.status as AppointmentStatus, service: toService(row.service), packageExpiresOn: pkg?.expires_on ?? null };
 }
 
 export async function rescheduleAppointment(
@@ -433,6 +437,10 @@ export async function adminRescheduleAppointment(
   if (!appointment) return { ok: false, error: "Agendamento não encontrado." };
   if (appointment.status !== "PENDING" && appointment.status !== "CONFIRMED") {
     return { ok: false, error: "Só é possível reagendar agendamentos pendentes ou confirmados." };
+  }
+  if (appointment.packageExpiresOn && newDate > appointment.packageExpiresOn) {
+    const limit = appointment.packageExpiresOn.split("-").reverse().join("/");
+    return { ok: false, error: `O pacote vale até ${limit}. Escolha uma data até lá ou use “Mudar validade” em Pacotes.` };
   }
 
   const params = engineParams(ctx, newDate, appointment.service.durationMinutes, {

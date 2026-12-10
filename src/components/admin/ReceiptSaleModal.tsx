@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { CalendarCheck, Check, HandCoins, Package, Scissors, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -157,45 +158,50 @@ export function ReceiptSaleModal({ open, onClose, onCompleted }: ReceiptSaleModa
     const txid = read.data.transactionId;
     const parcelas = method === "cartao_credito" ? installments : null;
     setSubmitting(true);
+    try {
 
-    let result: { ok: boolean; error?: string };
-    if (target.kind === "openSale") {
-      result = await receiveSalePaymentAction({ saleId: target.sale.id, amountCents, method, date, receiptTxid: txid, installments: parcelas });
-    } else {
-      const full = targetValue(target) ?? amountCents;
-      if (amountCents > full) {
-        setSubmitting(false);
-        return setError(`O comprovante (${formatBRL(amountCents)}) é maior que o item (${formatBRL(full)}). Ajuste o valor do item ou escolha outro.`);
+      let result: { ok: boolean; error?: string };
+      if (target.kind === "openSale") {
+        result = await receiveSalePaymentAction({ saleId: target.sale.id, amountCents, method, date, receiptTxid: txid, installments: parcelas });
+      } else {
+        const full = targetValue(target) ?? amountCents;
+        if (amountCents > full) {
+          setSubmitting(false);
+          return setError(`O comprovante (${formatBRL(amountCents)}) é maior que o item (${formatBRL(full)}). Ajuste o valor do item ou escolha outro.`);
+        }
+        if (amountCents < full && !customerId) {
+          setSubmitting(false);
+          return setError("O comprovante paga só uma parte. Escolha o cliente para o restante ficar a receber.");
+        }
+        const item =
+          target.kind === "product"
+            ? { type: "product" as const, productId: target.product.id, quantity: target.quantity }
+            : target.kind === "service"
+              ? { type: "service" as const, serviceId: target.service.id, unitPriceCents: target.service.priceCents ?? amountCents }
+              : target.kind === "appointment"
+                ? { type: "service" as const, serviceId: target.appointment.serviceId, unitPriceCents: target.appointment.priceCents ?? amountCents }
+                : { type: "custom" as const, description: target.description.trim(), unitPriceCents: amountCents };
+        if (item.type === "custom" && !item.description) {
+          setSubmitting(false);
+          return setError("Descreva o que foi pago.");
+        }
+        result = await registerSaleAction({
+          appointmentId: target.kind === "appointment" ? target.appointment.id : null,
+          customerId: customerId || null,
+          saleDate: date,
+          dueDate: todayDateStr(),
+          discountCents: target.kind === "appointment" ? target.appointment.discountCents : 0,
+          items: [item],
+          payment: { amountCents, method, installments: parcelas, receiptTxid: txid },
+        });
       }
-      if (amountCents < full && !customerId) {
-        setSubmitting(false);
-        return setError("O comprovante paga só uma parte. Escolha o cliente para o restante ficar a receber.");
-      }
-      const item =
-        target.kind === "product"
-          ? { type: "product" as const, productId: target.product.id, quantity: target.quantity }
-          : target.kind === "service"
-            ? { type: "service" as const, serviceId: target.service.id, unitPriceCents: target.service.priceCents ?? amountCents }
-            : target.kind === "appointment"
-              ? { type: "service" as const, serviceId: target.appointment.serviceId, unitPriceCents: target.appointment.priceCents ?? amountCents }
-              : { type: "custom" as const, description: target.description.trim(), unitPriceCents: amountCents };
-      if (item.type === "custom" && !item.description) {
-        setSubmitting(false);
-        return setError("Descreva o que foi pago.");
-      }
-      result = await registerSaleAction({
-        appointmentId: target.kind === "appointment" ? target.appointment.id : null,
-        customerId: customerId || null,
-        saleDate: date,
-        dueDate: todayDateStr(),
-        discountCents: target.kind === "appointment" ? target.appointment.discountCents : 0,
-        items: [item],
-        payment: { amountCents, method, installments: parcelas, receiptTxid: txid },
-      });
+      if (!result.ok) return setError(result.error ?? "Erro ao registrar.");
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
-    if (!result.ok) return setError(result.error ?? "Erro ao registrar.");
-    onCompleted();
   }
 
   const s = read?.suggestions;

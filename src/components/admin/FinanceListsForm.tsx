@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -21,17 +22,22 @@ function useSaveState() {
   const [error, setError] = useState<string | null>(null);
   async function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>, after?: () => void) {
     setSaving(true);
-    setError(null);
-    const result = await task();
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return false;
+    try {
+      setError(null);
+      const result = await task();
+      if (!result.ok) {
+        setError(result.error);
+        return false;
+      }
+      setSaved(true);
+      after?.();
+      setTimeout(() => setSaved(false), 3000);
+      return true;
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
-    after?.();
-    setTimeout(() => setSaved(false), 3000);
-    return true;
   }
   return { saving, saved, error, run };
 }

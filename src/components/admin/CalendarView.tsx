@@ -68,10 +68,20 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
   const swipeStart = useRef<{ x: number; y: number; t: number } | null>(null);
   const [slide, setSlide] = useState<{ dir: "prox" | "ant"; key: number } | null>(null);
 
+  // Só o período na tela: a lista inteira cresceria sem parar.
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const requestId = useRef(0);
+
   const load = useCallback(() => {
-    listAppointmentsAction().then(setAppointments);
+    if (range) {
+      const request = ++requestId.current;
+      listAppointmentsAction({ dateFrom: range.from, dateTo: range.to }).then((list) => {
+        // Trocou de semana antes de responder: só a resposta mais nova vale.
+        if (request === requestId.current) setAppointments(list);
+      });
+    }
     listBlockedSlotsAction().then(setBlocks, (err) => console.error("Agenda: falha ao carregar bloqueios", err));
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     load();
@@ -251,6 +261,11 @@ export function CalendarView({ grid = DEFAULT_GRID }: { grid?: AgendaGrid }) {
         snapDuration={slotDuration(Math.min(grid.slotMinutes, 30))}
         allDaySlot={false}
         events={events}
+        datesSet={(info) => {
+          const from = formatDateOnly(info.start);
+          const to = formatDateOnly(info.end);
+          setRange((prev) => (prev?.from === from && prev.to === to ? prev : { from, to }));
+        }}
         eventStartEditable
         eventTextColor="#19241D"
         eventDurationEditable={false}

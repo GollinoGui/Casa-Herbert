@@ -30,6 +30,8 @@ export function useFinanceOptions() {
       methodLabel: (m: PaymentMethod | string) => methodLabels.get(m as PaymentMethod) ?? m,
       /** Configuração da forma (taxa, parcelas). */
       methodOption: (m: PaymentMethod) => options.paymentMethods.find((o) => o.value === m),
+      /** Todas as formas: "Aceita" vale para receber, não para pagar. */
+      allMethods: options.paymentMethods,
       /** Formas para um lançamento novo. Inclui `current` para não sumir a já escolhida. */
       methodChoices: (current?: PaymentMethod | null): PaymentMethodOption[] =>
         options.paymentMethods.filter((m) => m.enabled || m.value === current),

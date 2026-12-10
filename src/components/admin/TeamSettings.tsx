@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Pencil, Plus, ShieldCheck, Trash2, UserRound } from "lucide-react";
@@ -56,11 +57,16 @@ function useAction() {
   const [error, setError] = useState<string | null>(null);
   async function run(task: () => Promise<Result>) {
     setBusy(true);
-    setError(null);
-    const result = await task();
-    setBusy(false);
-    if (!result.ok) setError(result.error);
-    return result.ok;
+    try {
+      setError(null);
+      const result = await task();
+      if (!result.ok) setError(result.error);
+      return result.ok;
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
   return { busy, error, setError, run };
 }

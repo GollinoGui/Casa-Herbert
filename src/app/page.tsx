@@ -7,6 +7,7 @@ import { getShowcaseProducts } from "@/lib/data/products";
 import { getBusinessHours, isOpenNow } from "@/lib/data/business-hours";
 import { findNextOpenings } from "@/lib/data/availability";
 import { todayDateStr } from "@/lib/utils/date-format";
+import { closedDaysOf, groupByRanges } from "@/lib/utils/business-hours-format";
 import type { Service } from "@/types";
 import { IntroReveal } from "@/components/motion/IntroReveal";
 import { HeroSection, type NextOpenings } from "@/components/home/HeroSection";
@@ -64,6 +65,7 @@ export default async function HomePage() {
         services={services}
         whatsappNumber={settings.whatsappNumber}
         minAdvanceDays={settings.minAdvanceDays}
+        closedWeekdays={closedDaysOf(groupByRanges(businessHours))}
       />
       {/* Logo depois dos cuidados: é a seção que aparece atrás do papel cortado (data-cut-reveal). */}
       <FirstVisitSection />

@@ -1,5 +1,6 @@
 import type { CashDirection, CashEntry, PaymentMethod } from "@/types";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
+import { ensureRecurringPayables } from "@/lib/data/payables";
 import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
 
 /**
@@ -160,12 +161,20 @@ export async function getDashboardFinance(payableDueDays = 7): Promise<Dashboard
   const supabase = getSupabase();
   const today = todayDateStr();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const [balanceCents, month, open, payables] = await Promise.all([
+  await ensureRecurringPayables(addDaysToDateStr(today, payableDueDays));
+  const [balanceCents, month, openSales, payables] = await Promise.all([
     getBalance(),
-    fetchAll<{ direction: CashDirection; amount_cents: number; entry_date: string }>((from, to) =>
-      supabase.from("cash_entries").select("direction, amount_cents, entry_date").gte("entry_date", monthStart).order("id").range(from, to)
+    fetchAll<{ direction: CashDirection; amount_cents: number; entry_date: string; category: string }>((from, to) =>
+      supabase
+        .from("cash_entries")
+        .select("direction, amount_cents, entry_date, category")
+        .gte("entry_date", monthStart)
+        .lte("entry_date", today)
+        .order("id").range(from, to)
     ),
-    supabase.from("sales").select("total_cents, paid_cents").eq("status", "open"),
+    fetchAll<{ total_cents: number; paid_cents: number }>((from, to) =>
+      supabase.from("sales").select("total_cents, paid_cents").eq("status", "open").order("id").range(from, to)
+    ),
     supabase
       .from("payables")
       .select("amount_cents, paid_cents, due_date")
@@ -177,14 +186,20 @@ export async function getDashboardFinance(payableDueDays = 7): Promise<Dashboard
   let monthInCents = 0;
   let monthOutCents = 0;
   for (const e of month) {
-    if (e.direction === "in") {
+    if (e.category === "estorno") {
+      // Desfez uma saída: gastou menos. Desfez uma entrada: recebeu menos.
+      if (e.direction === "in") monthOutCents -= e.amount_cents;
+      else {
+        monthInCents -= e.amount_cents;
+        if (e.entry_date === today) todayInCents -= e.amount_cents;
+      }
+    } else if (e.direction === "in") {
       monthInCents += e.amount_cents;
       if (e.entry_date === today) todayInCents += e.amount_cents;
     } else {
       monthOutCents += e.amount_cents;
     }
   }
-  const openSales = unwrap(open);
   const duePayables = unwrap(payables);
 
   return {

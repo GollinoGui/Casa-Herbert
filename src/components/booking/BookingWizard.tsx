@@ -31,6 +31,7 @@ const REASON_MESSAGES: Record<SlotUnavailableReason, string> = {
 interface BookingWizardProps {
   services: Service[];
   minAdvanceDays: number;
+  closedWeekdays: number[];
   preselectedServiceId?: string;
   /** Vindos de um horário clicado na home: se ainda estiver livre, o assistente já começa nos dados pessoais. */
   preselectedDate?: string;
@@ -44,6 +45,7 @@ interface BookingWizardProps {
 export function BookingWizard({
   services,
   minAdvanceDays,
+  closedWeekdays,
   preselectedServiceId,
   preselectedDate,
   preselectedTime,
@@ -260,6 +262,7 @@ export function BookingWizard({
               <Card className="p-5 sm:p-6">
                 <DateCalendar
                   minAdvanceDays={minAdvanceDays}
+                  closedWeekdays={closedWeekdays}
                   selectedDate={date || null}
                   onSelect={handleSelectDate}
                 />

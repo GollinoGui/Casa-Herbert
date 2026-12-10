@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -52,16 +53,21 @@ export function PanelPreferencesForm({ preferences }: { preferences: PanelPrefer
 
   async function save(next: PanelPreferences) {
     setSaving(true);
-    setError(null);
-    const result = await savePanelPreferencesAction(next);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await savePanelPreferencesAction(next);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 3000);
   }
 
   function moveSection(index: number, delta: -1 | 1) {

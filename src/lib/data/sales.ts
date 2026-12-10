@@ -1,5 +1,5 @@
 import type { AppointmentWithRelations, PaymentMethod, Sale, SaleItem, SalePayment, SaleStatus } from "@/types";
-import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, fetchByIds, getSupabase, unwrap } from "@/lib/supabase/server";
 import { listAppointments } from "@/lib/data/appointments";
 
 export type SaleLineInput =
@@ -153,17 +153,20 @@ export interface SaleFilters {
 }
 
 export async function listSales(filters: SaleFilters = {}): Promise<Sale[]> {
-  let query = getSupabase()
-    .from("sales")
-    .select(SALE_SELECT)
-    .order("sale_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (filters.dateFrom) query = query.gte("sale_date", filters.dateFrom);
-  if (filters.dateTo) query = query.lte("sale_date", filters.dateTo);
-  if (filters.status?.length) query = query.in("status", filters.status);
-  if (filters.customerId) query = query.eq("customer_id", filters.customerId);
-  if (filters.appointmentId) query = query.eq("appointment_id", filters.appointmentId);
-  return unwrap(await query).map(toSale);
+  const rows = await fetchAll<any>((from, to) => {
+    let query = getSupabase().from("sales").select(SALE_SELECT);
+    if (filters.dateFrom) query = query.gte("sale_date", filters.dateFrom);
+    if (filters.dateTo) query = query.lte("sale_date", filters.dateTo);
+    if (filters.status?.length) query = query.in("status", filters.status);
+    if (filters.customerId) query = query.eq("customer_id", filters.customerId);
+    if (filters.appointmentId) query = query.eq("appointment_id", filters.appointmentId);
+    return query
+      .order("sale_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  });
+  return rows.map(toSale);
 }
 
 /** Pagamentos do cliente por venda, do mais antigo ao mais novo, sem os estornados. */
@@ -194,13 +197,12 @@ export async function listCustomerPayments(customerId: string): Promise<SalePaym
 
 /** Contas a receber: vendas em aberto, vencimento mais antigo primeiro. */
 export async function listOpenSales(customerId?: string): Promise<Sale[]> {
-  let query = getSupabase()
-    .from("sales")
-    .select(SALE_SELECT)
-    .eq("status", "open")
-    .order("due_date", { ascending: true });
-  if (customerId) query = query.eq("customer_id", customerId);
-  return unwrap(await query).map(toSale);
+  const rows = await fetchAll<any>((from, to) => {
+    let query = getSupabase().from("sales").select(SALE_SELECT).eq("status", "open");
+    if (customerId) query = query.eq("customer_id", customerId);
+    return query.order("due_date", { ascending: true }).order("id").range(from, to);
+  });
+  return rows.map(toSale);
 }
 
 /**
@@ -210,9 +212,10 @@ export async function listOpenSales(customerId?: string): Promise<Sale[]> {
 export async function listCompletedWithoutServiceSale(dateFrom?: string, dateTo?: string): Promise<AppointmentWithRelations[]> {
   const done = await listAppointments({ status: ["COMPLETED"], dateFrom, dateTo });
   if (done.length === 0) return [];
-  const sales = unwrap(
-    await getSupabase().from("sales").select(SALE_SELECT).in("appointment_id", done.map((a) => a.id))
-  ).map(toSale);
+  const rows = await fetchByIds<any>(done.map((a) => a.id), async (ids) =>
+    unwrap(await getSupabase().from("sales").select(SALE_SELECT).in("appointment_id", ids))
+  );
+  const sales = rows.map(toSale);
   const charged = new Set(
     sales.filter((s) => s.status !== "cancelled" && s.items.some((i) => i.type === "service")).map((s) => s.appointmentId)
   );

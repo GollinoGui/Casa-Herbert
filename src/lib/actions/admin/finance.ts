@@ -13,11 +13,10 @@ import {
   updatePayable,
 } from "@/lib/data/payables";
 import { registerPurchase, type RegisterPurchaseInput } from "@/lib/data/purchases";
-import { isKnownPayableCategory, isPaymentMethodEnabled } from "@/lib/data/finance-options";
+import { isKnownPayableCategory } from "@/lib/data/finance-options";
 import type { CashDirection, PaymentMethod } from "@/types";
 import { sourceMatchesMethod, type PaymentSource } from "@/lib/finance/source";
 
-const METHOD_OFF = "Esta forma de pagamento está desligada em Configurações. Escolha outra.";
 const UNKNOWN_CATEGORY = "Categoria não encontrada. Escolha uma da lista.";
 
 function revalidateFinancePaths() {
@@ -178,7 +177,6 @@ export async function saveRecurringBillAction(id: string | null, input: z.infer<
 
 export async function registerPurchaseAction(input: RegisterPurchaseInput) {
   await requireAdmin();
-  if (input.method && !(await isPaymentMethodEnabled(input.method))) return { ok: false, error: METHOD_OFF };
   const result = await registerPurchase(input);
   if (result.ok) revalidateFinancePaths();
   return result;

@@ -725,20 +725,36 @@ const demoAuthAdmin = {
   },
 };
 
+/** RPC que devolve linhas aceita order/range (paginação); aqui a ordem já é estável, então order não faz nada. */
+function demoRpc(name: string, args: Record<string, any>) {
+  let range: [number, number] | null = null;
+  const run = async (): Promise<Result> => {
+    try {
+      let data = runRpc(name, args);
+      if (range && Array.isArray(data)) data = data.slice(range[0], range[1] + 1);
+      return { data, error: null, count: null, status: 200, statusText: "OK" };
+    } catch (e) {
+      // Erro de constraint (ex.: EXCLUDE 23P01) sai com o código dele, como no Postgres.
+      const code = (e as { pgError?: PgError })?.pgError?.code ?? "P0001";
+      return { data: null, error: { message: e instanceof Error ? e.message : String(e), code }, count: null, status: 400, statusText: "Bad Request" };
+    }
+  };
+  const query = {
+    order: () => query,
+    range: (from: number, to: number) => {
+      range = [from, to];
+      return query;
+    },
+    then: <A, B>(ok?: ((r: Result) => A) | null, fail?: ((e: unknown) => B) | null): Promise<A | B> => run().then(ok, fail),
+  };
+  return query;
+}
+
 export function createDemoClient() {
   return {
     from: (table: string) => new DemoQuery(table),
     auth: { admin: demoAuthAdmin },
-    rpc: async (name: string, args: Record<string, any> = {}): Promise<Result> => {
-      try {
-        const data = runRpc(name, args);
-        return { data, error: null, count: null, status: 200, statusText: "OK" };
-      } catch (e) {
-        // Erro de constraint (ex.: EXCLUDE 23P01) sai com o código dele, como no Postgres.
-        const code = (e as { pgError?: PgError })?.pgError?.code ?? "P0001";
-        return { data: null, error: { message: e instanceof Error ? e.message : String(e), code }, count: null, status: 400, statusText: "Bad Request" };
-      }
-    },
+    rpc: (name: string, args: Record<string, any> = {}) => demoRpc(name, args),
     storage: {
       from: () => ({
         upload: async () => ({ data: null, error: UPLOAD_OFF }),

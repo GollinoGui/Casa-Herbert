@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -223,10 +224,15 @@ function AdjustmentModal({
       text = description.trim() || (mode === "in" ? "Entrada manual" : "Retirada manual");
     }
     setBusy(true);
-    const result = await addCashAdjustmentAction({ date, direction, amountCents: value, description: text });
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    onDone();
+    try {
+      const result = await addCashAdjustmentAction({ date, direction, amountCents: value, description: text });
+      if (!result.ok) return setError(result.error);
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

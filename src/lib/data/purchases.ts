@@ -1,5 +1,5 @@
 import type { PaymentMethod, Purchase } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, getSupabase } from "@/lib/supabase/server";
 
 export interface RegisterPurchaseInput {
   supplier: string | null;
@@ -20,15 +20,18 @@ export async function registerPurchase(input: RegisterPurchaseInput): Promise<{ 
 }
 
 export async function listPurchases(filters: { dateFrom?: string; dateTo?: string } = {}): Promise<Purchase[]> {
-  let query = getSupabase()
-    .from("purchases")
-    .select("*, purchase_items(*), payables(id, status, due_date)")
-    .order("purchase_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (filters.dateFrom) query = query.gte("purchase_date", filters.dateFrom);
-  if (filters.dateTo) query = query.lte("purchase_date", filters.dateTo);
+  const rows = await fetchAll<any>((from, to) => {
+    let query = getSupabase().from("purchases").select("*, purchase_items(*), payables(id, status, due_date)");
+    if (filters.dateFrom) query = query.gte("purchase_date", filters.dateFrom);
+    if (filters.dateTo) query = query.lte("purchase_date", filters.dateTo);
+    return query
+      .order("purchase_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  });
 
-  return unwrap(await query).map((r) => {
+  return rows.map((r) => {
     const payable = (r.payables as Record<string, any>[] | null)?.[0];
     return {
       id: r.id,

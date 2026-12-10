@@ -1,6 +1,6 @@
 import { matchesSearch } from "@/lib/utils/search";
 import type { AppointmentStatus, AppointmentWithRelations } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchAll, getSupabase, unwrap } from "@/lib/supabase/server";
 import { APPOINTMENT_WITH_RELATIONS, toAppointmentWithRelations } from "@/lib/supabase/mappers";
 import { addDaysToDateStr, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { attachPackageSessions } from "@/lib/data/package-sessions";
@@ -19,12 +19,14 @@ export interface AppointmentFilters {
 }
 
 export async function listAppointments(filters: AppointmentFilters = {}): Promise<AppointmentWithRelations[]> {
-  let query = getSupabase().from("appointments").select(APPOINTMENT_WITH_RELATIONS);
-  if (filters.status?.length) query = query.in("status", filters.status);
-  if (filters.dateFrom) query = query.gte("appointment_date", filters.dateFrom);
-  if (filters.dateTo) query = query.lte("appointment_date", filters.dateTo);
-
-  const items = unwrap(await query).map(toAppointmentWithRelations);
+  const rows = await fetchAll<any>((from, to) => {
+    let query = getSupabase().from("appointments").select(APPOINTMENT_WITH_RELATIONS);
+    if (filters.status?.length) query = query.in("status", filters.status);
+    if (filters.dateFrom) query = query.gte("appointment_date", filters.dateFrom);
+    if (filters.dateTo) query = query.lte("appointment_date", filters.dateTo);
+    return query.order("appointment_date").order("id").range(from, to);
+  });
+  const items = rows.map(toAppointmentWithRelations);
 
   const search = filters.search?.trim();
   const filtered = search
@@ -66,11 +68,18 @@ export async function confirmAppointment(id: string): Promise<AppointmentWithRel
   return transition(id, ["PENDING"], { status: "CONFIRMED", confirmed_at: new Date().toISOString() });
 }
 
+/** O motivo entra depois da observação interna que já existia (ex.: alergia), nunca no lugar dela. */
+async function notesWithReason(id: string, label: string, reason?: string): Promise<{ admin_notes?: string }> {
+  if (!reason) return {};
+  const row = unwrap(await getSupabase().from("appointments").select("admin_notes").eq("id", id).maybeSingle());
+  return { admin_notes: [row?.admin_notes, `${label}: ${reason}`].filter(Boolean).join("\n") };
+}
+
 export async function rejectAppointment(id: string, reason?: string): Promise<AppointmentWithRelations | null> {
   return transition(id, ["PENDING"], {
     status: "REJECTED",
     cancelled_at: new Date().toISOString(),
-    ...(reason ? { admin_notes: reason } : {}),
+    ...(await notesWithReason(id, "Motivo da recusa", reason)),
   }, true);
 }
 
@@ -78,7 +87,7 @@ export async function cancelAppointment(id: string, reason?: string): Promise<Ap
   return transition(id, ACTIVE_STATUSES, {
     status: "CANCELLED",
     cancelled_at: new Date().toISOString(),
-    ...(reason ? { admin_notes: reason } : {}),
+    ...(await notesWithReason(id, "Motivo do cancelamento", reason)),
   }, true);
 }
 

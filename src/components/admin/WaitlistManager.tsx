@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -183,17 +184,22 @@ export function WaitlistModal({
     e.preventDefault();
     if (!customerId) return setError("Escolha a cliente.");
     setSaving(true);
-    setError(null);
-    const result = await addToWaitlistAction({
-      customerId,
-      serviceId: serviceId || null,
-      desiredDate: date,
-      period,
-      notes: notes.trim() || null,
-    });
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    onSaved();
+    try {
+      setError(null);
+      const result = await addToWaitlistAction({
+        customerId,
+        serviceId: serviceId || null,
+        desiredDate: date,
+        period,
+        notes: notes.trim() || null,
+      });
+      if (!result.ok) return setError(result.error);
+      onSaved();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

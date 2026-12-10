@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Star } from "lucide-react";
@@ -131,13 +132,18 @@ function TestimonialFormModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    if (testimonial) {
-      await updateTestimonialAction(testimonial.id, { customerName, rating, content, isPublished });
-    } else {
-      await createTestimonialAction({ customerName, rating, content, isPublished });
+    try {
+      if (testimonial) {
+        await updateTestimonialAction(testimonial.id, { customerName, rating, content, isPublished });
+      } else {
+        await createTestimonialAction({ customerName, rating, content, isPublished });
+      }
+      onSaved();
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    onSaved();
   }
 
   return (

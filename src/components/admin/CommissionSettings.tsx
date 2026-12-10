@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { matchesSearch } from "@/lib/utils/search";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -54,11 +55,15 @@ function useSaver() {
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, after?: () => void) =>
     startTransition(async () => {
-      setError(null);
-      const result = await fn();
-      if (!result.ok) return setError(result.error ?? "Não foi possível salvar.");
-      after?.();
-      router.refresh();
+      try {
+        setError(null);
+        const result = await fn();
+        if (!result.ok) return setError(result.error ?? "Não foi possível salvar.");
+        after?.();
+        router.refresh();
+      } catch (err) {
+        setError((await reportFailure(err, { shownByScreen: true })).title);
+      }
     });
   return { pending, error, setError, run };
 }

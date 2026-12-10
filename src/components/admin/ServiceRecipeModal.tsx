@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -61,13 +62,18 @@ export function ServiceRecipeModal({
       return;
     }
     setSaving(true);
-    const result = await saveServiceRecipeAction(service.id, parsed);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await saveServiceRecipeAction(service.id, parsed);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onSaved();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    onSaved();
   }
 
   return (

@@ -1,5 +1,6 @@
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
+import { ensureRecurringPayables } from "@/lib/data/payables";
 import { getLowStockProducts } from "@/lib/data/products";
 import { getReturnDueCustomers, getUpcomingBirthdays } from "@/lib/data/customers";
 import { getPanelPreferences } from "@/lib/data/settings";
@@ -114,10 +115,12 @@ async function getAdminOrStaffNotifications(isAdmin: boolean): Promise<PanelNoti
       () =>
         safe(
           "contas",
-          async () =>
-            unwrap(
+          async () => {
+            await ensureRecurringPayables(addDaysToDateStr(today, dueDays));
+            return unwrap(
               await supabase.from("payables").select("due_date").eq("status", "open").lte("due_date", addDaysToDateStr(today, dueDays))
-            ),
+            );
+          },
           [] as { due_date: string }[]
         ),
       [] as { due_date: string }[]

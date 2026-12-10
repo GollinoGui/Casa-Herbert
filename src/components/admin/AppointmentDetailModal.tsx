@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertCircle, CalendarClock, CheckCircle2, Layers, MessageCircle, Phone, Plus, Trash2 } from "lucide-react";
@@ -83,6 +84,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState(false);
   const [unbooking, setUnbooking] = useState(false);
   const [noShow, setNoShow] = useState(false);
   const [outcome, setOutcome] = useState<PackageOutcome | null>(null);
@@ -113,6 +115,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     setLoading(true);
     setShowRejectForm(false);
     setShowCancelForm(false);
+    setConfirmComplete(false);
     setRejectReason("");
     setCancelReason("");
     setOtherVisits(null);
@@ -139,6 +142,10 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
         });
       }
       setLoading(false);
+    }).catch((err) => {
+      if (cancelled) return;
+      setLoading(false);
+      void reportFailure(err);
     });
     return () => {
       cancelled = true;
@@ -157,34 +164,52 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   function handleConfirm() {
     if (!appointment) return;
     startTransition(async () => {
-      await confirmAppointmentAction(appointment.id);
-      refresh();
+      try {
+        await confirmAppointmentAction(appointment.id);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
   function handleReject() {
     if (!appointment) return;
     startTransition(async () => {
-      await rejectAppointmentAction(appointment.id, rejectReason.trim() || undefined);
-      setShowRejectForm(false);
-      refresh();
+      try {
+        await rejectAppointmentAction(appointment.id, rejectReason.trim() || undefined);
+        setShowRejectForm(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
   function handleCancel() {
     if (!appointment) return;
     startTransition(async () => {
-      await cancelAppointmentAction(appointment.id, cancelReason.trim() || undefined);
-      setShowCancelForm(false);
-      refresh();
+      try {
+        await cancelAppointmentAction(appointment.id, cancelReason.trim() || undefined);
+        setShowCancelForm(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
   function handleComplete() {
     if (!appointment) return;
     startTransition(async () => {
-      await completeAppointmentAction(appointment.id);
-      refresh();
+      try {
+        const done = await completeAppointmentAction(appointment.id);
+        if (!done) setPackageError("Não deu para concluir: o atendimento mudou em outra tela. Confira como ele está agora.");
+        setConfirmComplete(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
@@ -192,12 +217,16 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment) return;
     setPackageError(null);
     startTransition(async () => {
-      const result = await consumePackageSessionAction(appointment.id, pkg.id);
-      if (!result.ok) {
-        setPackageError(result.error);
-        return;
+      try {
+        const result = await consumePackageSessionAction(appointment.id, pkg.id);
+        if (!result.ok) {
+          setPackageError(result.error);
+          return;
+        }
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
       }
-      refresh();
     });
   }
 
@@ -213,19 +242,23 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment || !newDate || !newTime) return;
     setRescheduleError(null);
     startTransition(async () => {
-      const result = await adminRescheduleAppointmentAction(appointment.id, newDate, newTime);
-      if (!result.ok) {
-        setRescheduleError(
-          result.error === "SLOT_NO_LONGER_AVAILABLE"
-            ? `${result.message ?? "Esse horário não está livre."}${
-                result.freeTimes?.length ? ` Livres nesse dia: ${result.freeTimes.slice(0, 12).join(", ")}.` : ""
-              }`
-            : result.error
-        );
-        return;
+      try {
+        const result = await adminRescheduleAppointmentAction(appointment.id, newDate, newTime);
+        if (!result.ok) {
+          setRescheduleError(
+            result.error === "SLOT_NO_LONGER_AVAILABLE"
+              ? `${result.message ?? "Esse horário não está livre."}${
+                  result.freeTimes?.length ? ` Livres nesse dia: ${result.freeTimes.slice(0, 12).join(", ")}.` : ""
+                }`
+              : result.error
+          );
+          return;
+        }
+        setRescheduling(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
       }
-      setRescheduling(false);
-      refresh();
     });
   }
 
@@ -233,13 +266,17 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment || !outcome) return;
     setPackageError(null);
     startTransition(async () => {
-      const result = await cancelPackageSessionAction(appointment.id, outcome, noShow, unbookReason);
-      if (!result.ok) {
-        setPackageError(result.error);
-        return;
+      try {
+        const result = await cancelPackageSessionAction(appointment.id, outcome, noShow, unbookReason);
+        if (!result.ok) {
+          setPackageError(result.error);
+          return;
+        }
+        setUnbooking(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
       }
-      setUnbooking(false);
-      refresh();
     });
   }
 
@@ -247,12 +284,16 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment) return;
     setPackageError(null);
     startTransition(async () => {
-      const result = await cancelPackageSessionAction(appointment.id, next, appointment.noShow);
-      if (!result.ok) {
-        setPackageError(result.error);
-        return;
+      try {
+        const result = await cancelPackageSessionAction(appointment.id, next, appointment.noShow);
+        if (!result.ok) {
+          setPackageError(result.error);
+          return;
+        }
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
       }
-      refresh();
     });
   }
 
@@ -261,12 +302,16 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment?.customerPackageId) return;
     const from = appointment.date < today ? today : appointment.date;
     startTransition(async () => {
-      const sessions = await listPackageSessionsAction(appointment.customerPackageId!);
-      const last = sessions
-        .filter((s) => s.status === "PENDING" || s.status === "CONFIRMED")
-        .reduce((max, s) => (s.date > max ? s.date : max), from);
-      setMakeupDate(addDaysToDateStr(last, 7));
-      setMakeupOpen(true);
+      try {
+        const sessions = await listPackageSessionsAction(appointment.customerPackageId!);
+        const last = sessions
+          .filter((s) => s.status === "PENDING" || s.status === "CONFIRMED")
+          .reduce((max, s) => (s.date > max ? s.date : max), from);
+        setMakeupDate(addDaysToDateStr(last, 7));
+        setMakeupOpen(true);
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
@@ -274,31 +319,43 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment) return;
     setPackageError(null);
     startTransition(async () => {
-      const result = await reopenPackageSessionAction(appointment.id);
-      if (!result.ok) {
-        setPackageError(result.error);
-        return;
+      try {
+        const result = await reopenPackageSessionAction(appointment.id);
+        if (!result.ok) {
+          setPackageError(result.error);
+          return;
+        }
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
       }
-      refresh();
     });
   }
 
   function handleSaveNotes() {
     if (!appointment) return;
     startTransition(async () => {
-      await updateAdminNotesAction(appointment.id, notesDraft);
-      setNotesDirty(false);
-      onMutated?.();
+      try {
+        await updateAdminNotesAction(appointment.id, notesDraft);
+        setNotesDirty(false);
+        onMutated?.();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
   function handleSaveValues() {
     if (!appointment) return;
     startTransition(async () => {
-      await updateAppointmentPriceAction(appointment.id, priceDraft);
-      await updateAppointmentDiscountAction(appointment.id, discountDraft);
-      setValuesDirty(false);
-      refresh();
+      try {
+        await updateAppointmentPriceAction(appointment.id, priceDraft);
+        await updateAppointmentDiscountAction(appointment.id, discountDraft);
+        setValuesDirty(false);
+        refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
@@ -306,10 +363,14 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
     if (!appointment) return;
     setApptProducts(next);
     startTransition(async () => {
-      await setAppointmentProductsAction(
-        appointment.id,
-        next.map((p) => ({ productId: p.productId, quantity: p.quantity }))
-      );
+      try {
+        await setAppointmentProductsAction(
+          appointment.id,
+          next.map((p) => ({ productId: p.productId, quantity: p.quantity }))
+        );
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 
@@ -846,7 +907,7 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   </LinkButton>
                   )}
                   {isAdmin && !isFutureVisit ? (
-                    <Button variant="secondary" onClick={handleComplete} disabled={isPending}>
+                    <Button variant="secondary" onClick={() => setConfirmComplete(true)} disabled={isPending}>
                       Concluir sem venda
                     </Button>
                   ) : null}
@@ -856,6 +917,19 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                     </Button>
                   ) : null}
                 </div>
+                {confirmComplete ? (
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p>O atendimento fica concluído sem nenhum valor no caixa, e isso não dá para desfazer. Para cobrar, use “Finalizar e receber”.</p>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" onClick={() => setConfirmComplete(false)} disabled={isPending}>
+                        Voltar
+                      </Button>
+                      <Button onClick={handleComplete} disabled={isPending}>
+                        Sim, concluir sem cobrar
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 {isAdmin && isFutureVisit ? (
                   <p className="text-xs text-brand-graphite/70">Finalizar e receber fica disponível no dia do atendimento.</p>
                 ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, X } from "lucide-react";
@@ -134,10 +135,15 @@ function SpecialHoursFormModal({
       return;
     }
     setSaving(true);
-    setError(null);
-    await upsertSpecialHoursAction({ date, isClosed, reason: reason || undefined, ranges: isClosed ? [] : ranges });
-    setSaving(false);
-    onSaved();
+    try {
+      setError(null);
+      await upsertSpecialHoursAction({ date, isClosed, reason: reason || undefined, ranges: isClosed ? [] : ranges });
+      onSaved();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

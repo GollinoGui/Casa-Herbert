@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -71,21 +72,26 @@ export function ReceivePaymentModal({ sale, together, onClose, onCompleted }: Re
   async function handleSubmit() {
     if (!sale || !amount) return setError("Informe o valor recebido.");
     setSubmitting(true);
-    setError(null);
-    const payment = {
-      amountCents: amount,
-      method,
-      date,
-      receiptTxid: txid,
-      installments: method === "cartao_credito" ? installments : null,
-    };
-    const result =
-      selected.length > 1
-        ? await receiveSalesPaymentAction({ ...payment, saleIds: selected.map((s) => s.id) })
-        : await receiveSalePaymentAction({ ...payment, saleId: sale.id });
-    setSubmitting(false);
-    if (!result.ok) return setError(result.error);
-    onCompleted();
+    try {
+      setError(null);
+      const payment = {
+        amountCents: amount,
+        method,
+        date,
+        receiptTxid: txid,
+        installments: method === "cartao_credito" ? installments : null,
+      };
+      const result =
+        selected.length > 1
+          ? await receiveSalesPaymentAction({ ...payment, saleIds: selected.map((s) => s.id) })
+          : await receiveSalePaymentAction({ ...payment, saleId: sale.id });
+      if (!result.ok) return setError(result.error);
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (

@@ -1,7 +1,7 @@
 import type { WaitlistEntry, WaitlistPeriod, WaitlistStatus } from "@/types";
 import { getSupabase, unwrap } from "@/lib/supabase/server";
 import { todayDateStr } from "@/lib/utils/date-format";
-import { getAvailableSlotsForService } from "@/lib/data/availability";
+import { adminFreeTimes } from "@/lib/data/availability";
 
 type Row = Record<string, any>;
 
@@ -69,7 +69,7 @@ export interface WaitlistOpening {
 
 /**
  * Quem da lista de espera já pode ser encaixado: o dia pedido tem horário livre
- * para o serviço (mesma regra do agendamento) dentro do período escolhido.
+ * para o serviço (regra do agendamento manual, sem antecedência mínima) dentro do período escolhido.
  * Sem serviço na espera, usa o primeiro serviço ativo como referência de duração.
  */
 export async function getWaitlistOpenings(): Promise<WaitlistOpening[]> {
@@ -89,8 +89,7 @@ export async function getWaitlistOpenings(): Promise<WaitlistOpening[]> {
     if (!serviceId) continue;
     const key = `${entry.desiredDate}|${serviceId}`;
     if (!cache.has(key)) {
-      const result = await getAvailableSlotsForService(entry.desiredDate, serviceId);
-      cache.set(key, result.bookable ? result.slots.map((s) => s.startTime) : []);
+      cache.set(key, (await adminFreeTimes(serviceId, entry.desiredDate)).times);
     }
     const start = cache.get(key)!.find((t) => fitsPeriod(t, entry.period));
     if (start) openings.push({ entry, startTime: start });

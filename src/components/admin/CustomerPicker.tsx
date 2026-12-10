@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
@@ -156,16 +157,21 @@ function QuickCreate({
 
   async function save(sharePhone = false) {
     setSaving(true);
-    setError(null);
-    const result = await saveCustomerAction(null, { fullName, phone, email: "", sharePhone });
-    setSaving(false);
-    if (!result.ok) {
-      if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
-      else setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await saveCustomerAction(null, { fullName, phone, email: "", sharePhone });
+      if (!result.ok) {
+        if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
+        else setError(result.error);
+        return;
+      }
+      onCreated(result.customer);
+      router.refresh();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    onCreated(result.customer);
-    router.refresh();
   }
 
   function onEnter(e: React.KeyboardEvent) {

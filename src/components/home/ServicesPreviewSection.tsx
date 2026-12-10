@@ -80,6 +80,7 @@ interface ServicesPreviewSectionProps {
   services: Service[];
   whatsappNumber: string;
   minAdvanceDays: number;
+  closedWeekdays: number[];
 }
 
 /**
@@ -93,7 +94,7 @@ interface ServicesPreviewSectionProps {
  * rolado vira 1/SCROLL_PER_PX pixels de deslocamento lateral. Com "reduzir movimento" — e no HTML do servidor, antes da
  * hidratação — é um carrossel horizontal comum, com rolagem nativa e snap.
  */
-export function ServicesPreviewSection({ services, whatsappNumber, minAdvanceDays }: ServicesPreviewSectionProps) {
+export function ServicesPreviewSection({ services, whatsappNumber, minAdvanceDays, closedWeekdays }: ServicesPreviewSectionProps) {
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [bookingServiceId, setBookingServiceId] = useState<string | null>(null);
   const [bookingRequested, setBookingRequested] = useState(false);
@@ -615,6 +616,7 @@ export function ServicesPreviewSection({ services, whatsappNumber, minAdvanceDay
           onClose={() => setBookingServiceId(null)}
           services={services}
           minAdvanceDays={minAdvanceDays}
+          closedWeekdays={closedWeekdays}
           preselectedServiceId={bookingServiceId ?? undefined}
         />
       ) : null}

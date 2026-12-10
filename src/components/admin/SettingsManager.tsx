@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -187,16 +188,21 @@ function AnnouncementForm({ settings }: { settings: Settings }) {
 
   async function save(values: { announcementText: string; announcementLink: string; announcementUntil: string }) {
     setSaving(true);
-    setError(null);
-    const result = await updateAnnouncementAction(values);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await updateAnnouncementAction(values);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 3000);
   }
 
   function handleRemove() {
@@ -278,11 +284,16 @@ function MessageTemplatesForm({ settings }: { settings: Settings }) {
 
   async function handleSave() {
     setSaving(true);
-    await updateSettingsAction({ messageTemplates: { ...settings.messageTemplates, confirmed, rejected, cancelled, birthday, comeback, returnDue } });
-    setSaving(false);
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 3000);
+    try {
+      await updateSettingsAction({ messageTemplates: { ...settings.messageTemplates, confirmed, rejected, cancelled, birthday, comeback, returnDue } });
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

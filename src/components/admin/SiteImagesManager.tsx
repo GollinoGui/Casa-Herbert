@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -149,8 +150,12 @@ function SlotRow({ slot, current }: { slot: SiteImageSlot; current: SiteImageSlo
 
   function run(action: () => Promise<void>) {
     startTransition(async () => {
-      await action();
-      router.refresh();
+      try {
+        await action();
+        router.refresh();
+      } catch (err) {
+        void reportFailure(err);
+      }
     });
   }
 

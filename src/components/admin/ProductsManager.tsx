@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTransition";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useEffect, useMemo, useState } from "react";
@@ -286,18 +287,23 @@ function ProductFormModal({
       imagePosition,
     };
     setBusy(true);
-    const result = editing
-      ? await updateProductAction(editing.id, input, stockBase)
-      : await createProductAction({ ...input, stockQuantity });
-    setBusy(false);
-    if (!result.ok) {
-      if ("currentStock" in result && result.currentStock !== undefined) {
-        setStockBase(result.currentStock);
-        setStock(String(result.currentStock));
+    try {
+      const result = editing
+        ? await updateProductAction(editing.id, input, stockBase)
+        : await createProductAction({ ...input, stockQuantity });
+      if (!result.ok) {
+        if ("currentStock" in result && result.currentStock !== undefined) {
+          setStockBase(result.currentStock);
+          setStock(String(result.currentStock));
+        }
+        return setError(result.error);
       }
-      return setError(result.error);
+      onSaved();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
     }
-    onSaved();
   }
 
   return (

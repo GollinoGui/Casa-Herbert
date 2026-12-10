@@ -18,7 +18,7 @@ export interface Problem {
 export const PROBLEMS: Record<ProblemKind, Omit<Problem, "kind">> = {
   offline: {
     title: "Sem internet",
-    text: "O computador perdeu a conexão com a internet, então o painel não consegue buscar nem salvar nada. Confira o Wi-Fi ou o cabo. Quando a internet voltar, clique no botão.",
+    text: "O computador perdeu a conexão com a internet, então o painel não consegue buscar nem salvar nada. Confira o Wi-Fi ou o cabo. Se estava salvando, veja se já foi gravado antes de repetir. Quando a internet voltar, clique no botão.",
     action: "Tentar de novo",
   },
   updated: {

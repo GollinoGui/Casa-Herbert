@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { getActiveServices } from "@/lib/data/services";
+import { closedDaysOf, groupByRanges } from "@/lib/utils/business-hours-format";
+import { getBusinessHours } from "@/lib/data/business-hours";
 import { getSettings } from "@/lib/data/settings";
 import { BookingWizard } from "@/components/booking/BookingWizard";
 
@@ -14,7 +16,7 @@ interface AgendarPageProps {
 }
 
 export default async function AgendarPage({ searchParams }: AgendarPageProps) {
-  const [services, settings] = await Promise.all([getActiveServices(), getSettings()]);
+  const [services, settings, businessHours] = await Promise.all([getActiveServices(), getSettings(), getBusinessHours()]);
 
   return (
     <section className="section-padding bg-brand-cream">
@@ -31,6 +33,7 @@ export default async function AgendarPage({ searchParams }: AgendarPageProps) {
         <BookingWizard
           services={services}
           minAdvanceDays={settings.minAdvanceDays}
+          closedWeekdays={closedDaysOf(groupByRanges(businessHours))}
           preselectedServiceId={searchParams.service}
           preselectedDate={searchParams.date}
           preselectedTime={searchParams.time}

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Store, Undo2, UserRound } from "lucide-react";
@@ -82,9 +83,13 @@ function TargetCard({ target: t, onPay }: { target: CommissionTarget; onPay: () 
   function undo(entryId: string) {
     if (!confirm("Desfazer este pagamento? O valor volta para o saldo e para o devido.")) return;
     startTransition(async () => {
-      const result = await undoCommissionPaymentAction(entryId);
-      if (!result.ok) setError(result.error);
-      else router.refresh();
+      try {
+        const result = await undoCommissionPaymentAction(entryId);
+        if (!result.ok) setError(result.error);
+        else router.refresh();
+      } catch (err) {
+        setError((await reportFailure(err, { shownByScreen: true })).title);
+      }
     });
   }
 
@@ -227,11 +232,16 @@ function PayModal({ target, onClose }: { target: CommissionTarget | null; onClos
   async function submit() {
     if (!target || !amount) return setError("Informe o valor.");
     setSubmitting(true);
-    const result = await payCommissionAction({ kind: target.kind, refId: target.id, amountCents: amount, method, date, notes });
-    setSubmitting(false);
-    if (!result.ok) return setError(result.error);
-    onClose();
-    router.refresh();
+    try {
+      const result = await payCommissionAction({ kind: target.kind, refId: target.id, amountCents: amount, method, date, notes });
+      if (!result.ok) return setError(result.error);
+      onClose();
+      router.refresh();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const isBrand = target?.kind === "brand";

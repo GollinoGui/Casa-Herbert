@@ -65,7 +65,8 @@ export function PackagesManager({
   const visible = customerPackages.filter((p) => p.status === status);
   const pendingValue = customerPackages
     .filter((p) => p.status === "active")
-    .reduce((sum, p) => sum + (p.sessionsTotal - p.sessionsUsed) * p.sessionValueCents, 0);
+    // Vendido fiado ou pago em parte: o que entrou cobre primeiro as sessões já feitas.
+    .reduce((sum, p) => sum + Math.max(0, p.receivedCents - p.sessionsUsed * p.sessionValueCents), 0);
   const pendingSessions = customerPackages
     .filter((p) => p.status === "active")
     .reduce((sum, p) => sum + p.sessionsTotal - p.sessionsUsed, 0);
@@ -124,7 +125,7 @@ export function PackagesManager({
             <Card className="p-5">
               <p className="text-xs font-medium text-brand-graphite/70">Valor já recebido por sessões a fazer</p>
               <p className="valor-sensivel mt-2 text-2xl font-semibold tabular-nums text-brand-graphite">{formatBRL(pendingValue)}</p>
-              <p className="text-xs text-brand-graphite/70">pelo valor de cada sessão fixado na venda</p>
+              <p className="text-xs text-brand-graphite/70">o que as clientes já pagaram, menos as sessões feitas</p>
             </Card>
           </div>
 
@@ -408,12 +409,16 @@ function PackageSessionList({ pkg, free, onChanged }: { pkg: CustomerPackage; fr
   function markAttended(appointmentId: string) {
     setError(null);
     startTransition(async () => {
-      const result = await consumePackageSessionAction(appointmentId, pkg.id);
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      try {
+        const result = await consumePackageSessionAction(appointmentId, pkg.id);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        reload();
+      } catch (err) {
+        setError((await reportFailure(err, { shownByScreen: true })).title);
       }
-      reload();
     });
   }
 
@@ -534,18 +539,23 @@ function PackageFormModal({
     e.preventDefault();
     if (priceCents == null) return setError("Informe o preço do pacote.");
     setSaving(true);
-    setError(null);
-    const result = await saveServicePackageAction(pkg?.id ?? null, {
-      name,
-      serviceId,
-      sessions: sessionsN,
-      priceCents,
-      validDays: validDays ? Number(validDays) : null,
-      isActive,
-    });
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    onSaved();
+    try {
+      setError(null);
+      const result = await saveServicePackageAction(pkg?.id ?? null, {
+        name,
+        serviceId,
+        sessions: sessionsN,
+        priceCents,
+        validDays: validDays ? Number(validDays) : null,
+        isActive,
+      });
+      if (!result.ok) return setError(result.error);
+      onSaved();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -859,11 +869,16 @@ function ExtendValidityModal({ pkg, onClose, onDone }: { pkg: CustomerPackage | 
     e.preventDefault();
     if (!pkg) return;
     setSaving(true);
-    setError(null);
-    const result = await extendPackageValidityAction(pkg.id, date);
-    setSaving(false);
-    if (!result.ok) return setError(result.error);
-    onDone();
+    try {
+      setError(null);
+      const result = await extendPackageValidityAction(pkg.id, date);
+      if (!result.ok) return setError(result.error);
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

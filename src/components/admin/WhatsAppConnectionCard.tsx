@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, LogOut, Power, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -56,11 +57,16 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
 
   async function start() {
     setStarting(true);
-    setError("");
-    const result = await startWhatsAppSessionAction();
-    if (!result.ok) setError(result.error);
-    setStarting(false);
-    await refresh();
+    try {
+      setError("");
+      const result = await startWhatsAppSessionAction();
+      if (!result.ok) setError(result.error);
+      await refresh();
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setStarting(false);
+    }
   }
 
   async function logout() {
@@ -71,11 +77,16 @@ export function WhatsAppConnectionCard({ configured }: { configured: boolean }) 
     )
       return;
     setLoggingOut(true);
-    setError("");
-    const result = await logoutWhatsAppSessionAction();
-    if (!result.ok) setError(result.error);
-    setLoggingOut(false);
-    await refresh();
+    try {
+      setError("");
+      const result = await logoutWhatsAppSessionAction();
+      if (!result.ok) setError(result.error);
+      await refresh();
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   const status = view?.status ? STATUS[view.status] : null;

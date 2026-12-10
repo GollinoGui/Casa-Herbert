@@ -1,5 +1,5 @@
 import type { AppointmentStatus, AppointmentWithRelations, PackageOutcome, PackageSession } from "@/types";
-import { getSupabase, unwrap } from "@/lib/supabase/server";
+import { fetchByIds, getSupabase, unwrap } from "@/lib/supabase/server";
 import { hhmm } from "@/lib/supabase/mappers";
 
 interface SessionRow {
@@ -26,12 +26,15 @@ function sortKey(s: SessionRow) {
 async function fetchSessions(packageIds: string[]) {
   const supabase = getSupabase();
   const [packages, rows] = await Promise.all([
-    supabase.from("customer_packages").select("id, sessions_total").in("id", packageIds).then(unwrap),
-    supabase
-      .from("appointments")
-      .select("id, customer_package_id, appointment_date, start_time, status, package_outcome, no_show")
-      .in("customer_package_id", packageIds)
-      .then(unwrap),
+    fetchByIds<any>(packageIds, async (ids) => unwrap(await supabase.from("customer_packages").select("id, sessions_total").in("id", ids))),
+    fetchByIds<any>(packageIds, async (ids) =>
+      unwrap(
+        await supabase
+          .from("appointments")
+          .select("id, customer_package_id, appointment_date, start_time, status, package_outcome, no_show")
+          .in("customer_package_id", ids)
+      )
+    ),
   ]);
   const totals = new Map<string, number>(packages.map((p: any) => [p.id, p.sessions_total]));
   const sorted = (rows as SessionRow[]).slice().sort((a, b) => sortKey(a).localeCompare(sortKey(b)));

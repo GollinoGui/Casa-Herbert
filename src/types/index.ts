@@ -462,6 +462,8 @@ export interface CustomerPackage {
   /** Valor de cada sessão fixado na venda (preço do pacote menos desconto, dividido pelas sessões). */
   sessionValueCents: number;
   saleId: string;
+  /** Quanto a cliente já pagou da venda do pacote. */
+  receivedCents: number;
   status: CustomerPackageStatus;
   expiresOn: string | null;
   createdAt: string;

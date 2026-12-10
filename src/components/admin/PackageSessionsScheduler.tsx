@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -106,39 +107,49 @@ export function PackageSessionsForm({
   async function check(list = rows) {
     if (!list.length) return null;
     setChecking(true);
-    setError(null);
-    const result = await checkPackageSessionSlotsAction(pkg.id, list.map(({ date, startTime }) => ({ date, startTime })));
-    setChecking(false);
-    if (!result.ok) {
-      setError(result.error);
-      return null;
+    try {
+      setError(null);
+      const result = await checkPackageSessionSlotsAction(pkg.id, list.map(({ date, startTime }) => ({ date, startTime })));
+      if (!result.ok) {
+        setError(result.error);
+        return null;
+      }
+      const found = result.problems.map((p, i): Issue | null =>
+        p
+          ? { message: p.message, freeTimes: p.freeTimes }
+          : pkg.expiresOn && list[i].date > pkg.expiresOn
+            ? { message: `Passa da validade do pacote (vale até ${formatShortDatePtBR(pkg.expiresOn)}).`, freeTimes: [] }
+            : null
+      );
+      setProblems(found);
+      return found;
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setChecking(false);
     }
-    const found = result.problems.map((p, i): Issue | null =>
-      p
-        ? { message: p.message, freeTimes: p.freeTimes }
-        : pkg.expiresOn && list[i].date > pkg.expiresOn
-          ? { message: `Passa da validade do pacote (vale até ${formatShortDatePtBR(pkg.expiresOn)}).`, freeTimes: [] }
-          : null
-    );
-    setProblems(found);
-    return found;
   }
 
   async function save() {
     setSaving(true);
-    setError(null);
-    const result = await schedulePackageSessionsAction(pkg.id, rows.map(({ date, startTime }) => ({ date, startTime })));
-    setSaving(false);
-    if (!result.ok) {
-      if (result.error === "SLOT_NO_LONGER_AVAILABLE") {
-        setError("Algum horário foi ocupado agora há pouco. Confira as datas de novo.");
-        check();
+    try {
+      setError(null);
+      const result = await schedulePackageSessionsAction(pkg.id, rows.map(({ date, startTime }) => ({ date, startTime })));
+      if (!result.ok) {
+        if (result.error === "SLOT_NO_LONGER_AVAILABLE") {
+          setError("Algum horário foi ocupado agora há pouco. Confira as datas de novo.");
+          check();
+          return;
+        }
+        setError(result.error);
         return;
       }
-      setError(result.error);
-      return;
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    onDone();
   }
 
   if (free === 0) {
@@ -358,20 +369,25 @@ function PastPackageSessionForm({ pkg, onClose, onDone }: { pkg: CustomerPackage
 
   async function save() {
     setSaving(true);
-    setError(null);
-    const result = await recordPastPackageSessionAction(pkg.id, {
-      date,
-      startTime: time,
-      professionalId: professionalId || null,
-      consumeStock,
-      notes: notes.trim() || undefined,
-    });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await recordPastPackageSessionAction(pkg.id, {
+        date,
+        startTime: time,
+        professionalId: professionalId || null,
+        consumeStock,
+        notes: notes.trim() || undefined,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onDone();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    onDone();
   }
 
   if (free === 0) {

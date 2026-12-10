@@ -62,3 +62,10 @@ export async function fetchAll<T>(
     rows.push(...data);
   }
 }
+
+/** `.in()` com muitos ids estoura o tamanho da URL: consulta em lotes e junta o resultado. */
+export async function fetchByIds<T>(ids: string[], run: (batch: string[]) => PromiseLike<T[]>): Promise<T[]> {
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
+  return (await Promise.all(batches.map(run))).flat();
+}

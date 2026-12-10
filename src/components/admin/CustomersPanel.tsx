@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarPlus, Layers, ListChecks, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -133,10 +134,15 @@ export function CustomersPanel({ customers, initialCustomerId }: CustomersPanelP
   async function handleSaveNotes() {
     if (!selected) return;
     setSaving(true);
-    await updateCustomerNotesAction(selected.id, notesDraft);
-    setSaving(false);
-    setDirty(false);
-    router.refresh();
+    try {
+      await updateCustomerNotesAction(selected.id, notesDraft);
+      setDirty(false);
+      router.refresh();
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -539,22 +545,32 @@ function RemoveCustomerModal({
   async function archive() {
     if (!customer) return;
     setBusy(true);
-    await setCustomerArchivedAction(customer.id, true);
-    setBusy(false);
-    onDone(customer.id);
+    try {
+      await setCustomerArchivedAction(customer.id, true);
+      onDone(customer.id);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove() {
     if (!customer) return;
     setBusy(true);
-    setError(null);
-    const result = await deleteCustomerAction(customer.id);
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await deleteCustomerAction(customer.id);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onDone(customer.id);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setBusy(false);
     }
-    onDone(customer.id);
   }
 
   return (
@@ -710,16 +726,21 @@ function CustomerFormModal({
         ? `${birth.year || BIRTH_YEAR_UNKNOWN}-${birth.month.padStart(2, "0")}-${birth.day.padStart(2, "0")}`
         : "";
     setSaving(true);
-    setError(null);
-    const result = await saveCustomerAction(customer?.id ?? null, { fullName, phone, email, birthDate, sharePhone });
-    setSaving(false);
-    if (!result.ok) {
-      if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
-      else setError(result.error);
-      return;
+    try {
+      setError(null);
+      const result = await saveCustomerAction(customer?.id ?? null, { fullName, phone, email, birthDate, sharePhone });
+      if (!result.ok) {
+        if (result.phoneOwner) setPhoneOwner(result.phoneOwner);
+        else setError(result.error);
+        return;
+      }
+      setPhoneOwner(null);
+      onSaved(result.customer);
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSaving(false);
     }
-    setPhoneOwner(null);
-    onSaved(result.customer);
   }
 
   return (

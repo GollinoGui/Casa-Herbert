@@ -1,5 +1,6 @@
 "use client";
 
+import { reportFailure } from "@/lib/panel/problems";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import { bestScore, rankBySearch } from "@/lib/utils/search";
 import { useEffect, useMemo, useState } from "react";
@@ -255,31 +256,36 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     );
 
     setSubmitting(true);
-    const result = await registerSaleAction({
-      appointmentId: appointment?.id ?? null,
-      customerId: customerId || null,
-      saleDate,
-      dueDate: paymentMode === "full" ? null : dueDate,
-      discountCents,
-      notes: notes || null,
-      professionalId: professionalId || null,
-      items,
-      payment:
-        paidNow > 0 || joinedCents > 0
-          ? {
-              amountCents: cashNow,
-              method,
-              installments: method === "cartao_credito" ? installments : null,
-              receiptTxid,
-              creditCents: creditUsed,
-              changeToCreditCents: changeToCredit,
-            }
-          : null,
-      openSales: joinedSales.length ? { saleIds: joinedSales.map((s) => s.id), amountCents: joinedCents } : null,
-    });
-    setSubmitting(false);
-    if (!result.ok) return setError(result.error);
-    onCompleted();
+    try {
+      const result = await registerSaleAction({
+        appointmentId: appointment?.id ?? null,
+        customerId: customerId || null,
+        saleDate,
+        dueDate: paymentMode === "full" ? null : dueDate,
+        discountCents,
+        notes: notes || null,
+        professionalId: professionalId || null,
+        items,
+        payment:
+          paidNow > 0 || joinedCents > 0
+            ? {
+                amountCents: cashNow,
+                method,
+                installments: method === "cartao_credito" ? installments : null,
+                receiptTxid,
+                creditCents: creditUsed,
+                changeToCreditCents: changeToCredit,
+              }
+            : null,
+        openSales: joinedSales.length ? { saleIds: joinedSales.map((s) => s.id), amountCents: joinedCents } : null,
+      });
+      if (!result.ok) return setError(result.error);
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const title = isCheckout ? "Finalizar atendimento" : mode === "pending" ? "Lançar pendência" : "Nova venda";
@@ -691,11 +697,16 @@ export function ProductSearch({
     const quantity = Number(fixQty);
     if (!Number.isInteger(quantity) || quantity < 0) return setFixError("Digite quantas unidades tem, em número inteiro.");
     setFixSaving(true);
-    setFixError(null);
-    const error = await onFixStock(fixing, quantity);
-    setFixSaving(false);
-    if (error) return setFixError(error);
-    setFixing(null);
+    try {
+      setFixError(null);
+      const error = await onFixStock(fixing, quantity);
+      if (error) return setFixError(error);
+      setFixing(null);
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setFixSaving(false);
+    }
   }
   const matches = useMemo(() => {
     const q = query.trim();
