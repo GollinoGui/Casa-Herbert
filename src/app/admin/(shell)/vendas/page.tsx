@@ -33,6 +33,10 @@ export default async function VendasPage({ searchParams }: { searchParams: Recor
             <strong>Registrar pelo comprovante</strong>: mande a foto do Pix ou da maquininha. O sistema lê o valor e quem
             pagou e sugere o produto pelo preço — confirme ou escolha o certo.
           </>,
+          <>
+            <strong>Montar orçamento</strong>: junte serviços, pacotes e produtos com os valores e mande ao cliente pelo WhatsApp
+            ou em PDF. Não grava nada nem mexe no estoque.
+          </>,
           <>Aqui ficam só os produtos. Cortes, escovas, pacotes e demais atendimentos ficam em <strong>Serviços</strong>.</>,
           <>Toda venda baixa o estoque na hora. O que fica em aberto aparece em Contas a receber.</>,
           <>Lançou errado? Use “Cancelar venda”: o estoque volta e o valor recebido é estornado do saldo.</>,

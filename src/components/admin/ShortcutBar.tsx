@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils/cn";
 import { SHORTCUTS, useDevicePrefs, useDevicePrefsReady, type ShortcutId } from "@/lib/panel/device";
 import { SaleModal } from "@/components/admin/SaleModal";
 import { ReceiptSaleModal } from "@/components/admin/ReceiptSaleModal";
+import { QuoteModal } from "@/components/admin/QuoteModal";
 import { NewAppointmentModal } from "@/components/admin/NewAppointmentModal";
 import { usePanelUser } from "@/components/admin/PanelUserProvider";
 import { canAccessPath, type PanelRole } from "@/lib/auth/permissions";
@@ -146,6 +147,7 @@ export function ShortcutBar() {
         <>
           <SaleModal open={action === "sale"} onClose={() => setAction(null)} onCompleted={done} />
           <ReceiptSaleModal open={action === "receipt"} onClose={() => setAction(null)} onCompleted={done} />
+          <QuoteModal open={action === "quote"} onClose={() => setAction(null)} />
         </>
       ) : null}
       <NewAppointmentModal open={action === "appointment"} onClose={() => setAction(null)} onCreated={done} />

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ban, HandCoins, Layers, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { Ban, FileText, HandCoins, Layers, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { OPEN_ACTION_EVENT, type PanelActionId } from "@/lib/panel/tasks";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea, FieldLabel } from "@/components/ui/Field";
@@ -112,6 +113,12 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
             <ReceiptText size={16} /> Registrar pelo comprovante
           </Button>
         ) : null}
+        <Button
+          variant="secondary"
+          onClick={() => window.dispatchEvent(new CustomEvent<PanelActionId>(OPEN_ACTION_EVENT, { detail: "quote" }))}
+        >
+          <FileText size={16} /> Montar orçamento
+        </Button>
       </div>
 
       <FilterBar

@@ -7,6 +7,7 @@ import {
   CalendarPlus,
   CircleDollarSign,
   ClipboardCheck,
+  FileText,
   HandCoins,
   ListChecks,
   Lock,
@@ -29,7 +30,7 @@ import { canAccessPath, type PanelRole } from "@/lib/auth/permissions";
  */
 
 /** Modais que abrem em qualquer tela (ficam no ShortcutBar, montado no layout). */
-export type PanelActionId = "sale" | "receipt" | "appointment";
+export type PanelActionId = "sale" | "receipt" | "appointment" | "quote";
 
 export const OPEN_ACTION_EVENT = "painel:acao";
 export const OPEN_HELP_EVENT = "painel:ajuda";
@@ -231,6 +232,22 @@ export const PANEL_TASKS: PanelTask[] = [
     adminOnly: true,
   },
   {
+    id: "orcamento",
+    moment: "dinheiro",
+    title: "Fazer um orçamento para o cliente",
+    short: "Orçamento",
+    icon: FileText,
+    keywords: "orçamento orcamento proposta avaliação pacote quanto custa preço mandar whatsapp pdf",
+    steps: [
+      "Clique em **Montar agora**. Abre a janela do orçamento.",
+      "Escolha o cliente e adicione os serviços, pacotes e produtos que vão ser usados. Dá para mudar o valor e dar desconto.",
+      "Clique em **Enviar no WhatsApp** (a mensagem já vai pronta) ou em **Baixar PDF** para mandar o arquivo ou imprimir.",
+      "O orçamento não fica gravado nem mexe no estoque. Se o cliente fechar, lance a venda normalmente.",
+    ],
+    go: { action: "quote" },
+    adminOnly: true,
+  },
+  {
     id: "comprovante",
     moment: "dinheiro",
     title: "Lançar um Pix ou cartão pela foto do comprovante",
@@ -364,7 +381,7 @@ export function taskById(id: string): PanelTask | undefined {
 /** Rótulo do botão principal: ação abre na hora; página leva até lá. */
 export function goLabel(task: PanelTask): string {
   if (!("action" in task.go)) return "Me leve lá";
-  return task.go.action === "appointment" ? "Agendar agora" : task.go.action === "sale" ? "Vender agora" : "Fazer agora";
+  return task.go.action === "appointment" ? "Agendar agora" : task.go.action === "sale" ? "Vender agora" : task.go.action === "quote" ? "Montar agora" : "Fazer agora";
 }
 
 /** Executa a tarefa (só no navegador): abre o modal ou leva até a página e faz o botão piscar. */
