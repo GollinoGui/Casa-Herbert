@@ -11,6 +11,7 @@ import {
   getProductByBarcode,
   type ProductInput,
 } from "@/lib/data/products";
+import { getProductReservations } from "@/lib/data/product-reservations";
 
 /** Ação recebe o input direto do cliente: o mínimo de estoque é o único campo novo sem validação no data. */
 function invalidMinStock(input: Partial<ProductInput>) {
@@ -63,6 +64,11 @@ export async function setProductActiveAction(id: string, isActive: boolean) {
 export async function listActiveProductsAction() {
   await requireAdmin();
   return getActiveProducts();
+}
+
+export async function listProductReservationsAction() {
+  await requireAdmin();
+  return getProductReservations();
 }
 
 export async function listAllProductsAction() {

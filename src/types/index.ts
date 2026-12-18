@@ -201,6 +201,18 @@ export interface AppointmentProduct {
   priceCents: number;
 }
 
+/** Produtos separados para um agendamento ainda por vir (pendente ou confirmado). */
+export interface ProductReservation {
+  appointmentId: string;
+  date: string;
+  startTime: string;
+  status: AppointmentStatus;
+  customerName: string;
+  customerPhone: string;
+  serviceName: string;
+  items: AppointmentProduct[];
+}
+
 /** Linha da receita de consumo do serviço: quanto se gasta do produto por atendimento (aceita fração). */
 export interface ServiceProduct {
   productId: string;

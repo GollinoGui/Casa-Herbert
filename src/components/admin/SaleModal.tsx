@@ -18,7 +18,8 @@ import { OpenSalesPicker } from "@/components/admin/OpenSalesPicker";
 import { openAmount } from "@/lib/finance/charge";
 import { listOpenSalesAction, registerSaleAction } from "@/lib/actions/admin/sales";
 import { getCustomerCreditBalanceAction } from "@/lib/actions/admin/customer-credits";
-import { listActiveProductsAction, setProductStockAction } from "@/lib/actions/admin/products";
+import { listActiveProductsAction, listProductReservationsAction, setProductStockAction } from "@/lib/actions/admin/products";
+import { reservedByProduct } from "@/lib/reservations/reservation";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { getAppointmentProductsAction, listProfessionalsAction } from "@/lib/actions/admin/appointments";
@@ -90,6 +91,8 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [useCredit, setUseCredit] = useState(false);
   const [handedCents, setHandedCents] = useState<number | null>(null);
   const [keepChange, setKeepChange] = useState(false);
+  // Separado para outros agendamentos (os deste atendimento já vêm nas linhas).
+  const [reserved, setReserved] = useState<Record<string, number>>({});
 
   const isCheckout = !!appointment && appointment.status === "CONFIRMED";
 
@@ -128,6 +131,8 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setLines(initial);
 
     listActiveProductsAction().then(setProducts);
+    setReserved({});
+    listProductReservationsAction().then((list) => setReserved(reservedByProduct(list, appointment?.id)));
     listProfessionalsAction().then((pros) => {
       setProfessionals(pros);
       const fromAppointment = appointment?.professionalId;
@@ -186,14 +191,17 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   function stockLeft(productId: string, exceptKey?: string) {
     const product = products.find((p) => p.id === productId);
     const used = lines.filter((l) => l.refId === productId && l.key !== exceptKey).reduce((s, l) => s + l.quantity, 0);
-    return (product?.stockQuantity ?? 0) - used;
+    return (product?.stockQuantity ?? 0) - (reserved[productId] ?? 0) - used;
   }
 
   /** `stockChecked`: a contagem acabou de ser corrigida e o `products` desta renderização ainda é o antigo. */
   function addProduct(product: Product, quantity = 1, stockChecked = false) {
     setError(null);
     if (!stockChecked && stockLeft(product.id) < quantity) {
-      setError(`"${product.name}" está sem estoque suficiente (restam ${Math.max(0, stockLeft(product.id))}).`);
+      const held = reserved[product.id] ?? 0;
+      setError(
+        `"${product.name}" está sem estoque suficiente (restam ${Math.max(0, stockLeft(product.id))}${held ? `; ${held} separado${held > 1 ? "s" : ""} para outros clientes` : ""}).`
+      );
       return;
     }
     setLines((prev) => {
@@ -383,6 +391,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             <ProductSearch
               products={products}
               stockLeft={stockLeft}
+              reservedOf={(id) => reserved[id] ?? 0}
               onPick={(p) => addProduct(p)}
               onCancel={() => setAdding(null)}
               onFixStock={async (product, quantity) => {
@@ -672,15 +681,24 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   );
 }
 
+function stockText(left: number, held: number) {
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  if (!held) return left > 0 ? `${left} em estoque` : "sem estoque";
+  return left > 0 ? `${plural(left, "livre")} · ${plural(held, "separado")}` : `${plural(held, "separado")}, nenhum livre`;
+}
+
 export function ProductSearch({
   products,
   stockLeft,
+  reservedOf,
   onPick,
   onCancel,
   onFixStock,
 }: {
   products: Product[];
   stockLeft: (id: string) => number;
+  /** Unidades separadas para outros agendamentos, só para mostrar ("2 separados"). */
+  reservedOf?: (id: string) => number;
   onPick: (p: Product) => void;
   onCancel: () => void;
   /**
@@ -733,6 +751,7 @@ export function ProductSearch({
         ) : (
           matches.map((p) => {
             const left = stockLeft(p.id);
+            const held = reservedOf?.(p.id) ?? 0;
             return (
               <li key={p.id}>
                 <button
@@ -748,7 +767,7 @@ export function ProductSearch({
                 >
                   <span className="min-w-0 truncate font-medium text-brand-graphite">{p.name}</span>
                   <span className="shrink-0 text-xs tabular-nums text-brand-graphite/70">
-                    {formatBRL(p.priceCents)} · {left > 0 ? `${left} em estoque` : "sem estoque"}
+                    {formatBRL(p.priceCents)} · {stockText(left, held)}
                   </span>
                 </button>
                 {fixing?.id === p.id ? (

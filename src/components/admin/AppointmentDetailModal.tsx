@@ -33,7 +33,9 @@ import {
 import { getCustomerAppointmentsAction } from "@/lib/actions/admin/customers";
 import { OpenSalesNotice } from "@/components/admin/CustomerTab";
 import { listOpenSalesAction, listSalesAction } from "@/lib/actions/admin/sales";
-import { listActiveProductsAction } from "@/lib/actions/admin/products";
+import { listActiveProductsAction, listProductReservationsAction } from "@/lib/actions/admin/products";
+import { ReservationButtons } from "@/components/admin/ReservationButtons";
+import { reservedByProduct } from "@/lib/reservations/reservation";
 import { getSettingsAction } from "@/lib/actions/admin/settings";
 import { markBookingConfirmationSentAction } from "@/lib/actions/admin/reminders";
 import {
@@ -75,6 +77,8 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   const [otherVisits, setOtherVisits] = useState<number | null>(null);
   const [apptProducts, setApptProducts] = useState<AppointmentProduct[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
+  // Separado para outros agendamentos: não está livre para este.
+  const [reservedElsewhere, setReservedElsewhere] = useState<Record<string, number>>({});
   const [addingProduct, setAddingProduct] = useState(false);
   const [sales, setSales] = useState<Sale[]>([]);
   const [openSales, setOpenSales] = useState<Sale[]>([]);
@@ -377,6 +381,10 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
   function openProductPicker() {
     setAddingProduct(true);
     if (catalog.length === 0) listActiveProductsAction().then(setCatalog);
+    if (appointment) {
+      const id = appointment.id;
+      listProductReservationsAction().then((list) => setReservedElsewhere(reservedByProduct(list, id)));
+    }
   }
 
   function templatedWhatsAppHref(kind: "confirmed" | "rejected" | "cancelled") {
@@ -561,7 +569,12 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
 
           {editable || apptProducts.length > 0 ? (
             <div>
-              <FieldLabel>Produtos que o cliente vai levar</FieldLabel>
+              <FieldLabel>Produtos separados para o cliente</FieldLabel>
+              {editable ? (
+                <p className="-mt-1 mb-2 text-xs text-brand-graphite/70">
+                  Ficam separados no estoque até finalizar o atendimento e já entram na venda.
+                </p>
+              ) : null}
               {apptProducts.length > 0 ? (
                 <ul className="mb-2 space-y-1.5">
                   {apptProducts.map((p) => (
@@ -589,8 +602,11 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                   <ProductSearch
                     products={catalog}
                     stockLeft={(id) =>
-                      (catalog.find((c) => c.id === id)?.stockQuantity ?? 0) - (apptProducts.find((x) => x.productId === id)?.quantity ?? 0)
+                      (catalog.find((c) => c.id === id)?.stockQuantity ?? 0) -
+                      (reservedElsewhere[id] ?? 0) -
+                      (apptProducts.find((x) => x.productId === id)?.quantity ?? 0)
                     }
+                    reservedOf={(id) => reservedElsewhere[id] ?? 0}
                     onPick={(product) => {
                       setAddingProduct(false);
                       const existing = apptProducts.find((x) => x.productId === product.id);
@@ -607,6 +623,22 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                     <Plus size={14} /> Adicionar produto
                   </Button>
                 )
+              ) : null}
+              {active && apptProducts.length > 0 && !addingProduct ? (
+                <div className="mt-2">
+                  <ReservationButtons
+                    reservation={{
+                      appointmentId: appointment.id,
+                      date: appointment.date,
+                      startTime: appointment.startTime,
+                      status: appointment.status,
+                      customerName: appointment.customer.fullName,
+                      customerPhone: appointment.customer.phone,
+                      serviceName: appointment.service.name,
+                      items: apptProducts,
+                    }}
+                  />
+                </div>
               ) : null}
               {editable && (appointment.priceCents != null || productsTotal > 0) ? (
                 <p className="mt-2 text-sm text-brand-graphite/70">

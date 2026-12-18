@@ -20,7 +20,8 @@ import {
   listProfessionalsAction,
 } from "@/lib/actions/admin/appointments";
 import { listOpenSalesAction } from "@/lib/actions/admin/sales";
-import { listActiveProductsAction } from "@/lib/actions/admin/products";
+import { listActiveProductsAction, listProductReservationsAction } from "@/lib/actions/admin/products";
+import { reservedByProduct } from "@/lib/reservations/reservation";
 import { formatBRL } from "@/lib/utils/money";
 import { useIsAdmin } from "@/components/admin/PanelUserProvider";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
@@ -84,6 +85,8 @@ export function NewAppointmentModal({
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [professionalId, setProfessionalId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  // Já separado para outros agendamentos.
+  const [reserved, setReserved] = useState<Record<string, number>>({});
   const [productLines, setProductLines] = useState<{ product: Product; quantity: number }[]>([]);
   const [addingProduct, setAddingProduct] = useState(false);
   const [discountCents, setDiscountCents] = useState(0);
@@ -140,6 +143,7 @@ export function NewAppointmentModal({
         setProfessionalId(pros[0]?.id ?? "");
       }),
       isAdmin ? load("produtos", listActiveProductsAction, setProducts) : setProducts([]),
+      isAdmin ? listProductReservationsAction().then((list) => setReserved(reservedByProduct(list)), () => setReserved({})) : setReserved({}),
     ]).then(async () => {
       const problem = failedLists.length ? await diagnoseFailure() : null;
       if (cancelled) return;
@@ -171,7 +175,8 @@ export function NewAppointmentModal({
     setProductLines((prev) => {
       const existing = prev.find((l) => l.product.id === product.id);
       if (existing) {
-        return prev.map((l) => (l === existing ? { ...l, quantity: Math.min(l.quantity + 1, product.stockQuantity) } : l));
+        const free = product.stockQuantity - (reserved[product.id] ?? 0);
+        return prev.map((l) => (l === existing ? { ...l, quantity: Math.min(l.quantity + 1, Math.max(free, l.quantity)) } : l));
       }
       return [...prev, { product, quantity: 1 }];
     });
@@ -337,7 +342,8 @@ export function NewAppointmentModal({
       );
       return;
     }
-    if (pastVisit) setFinishingId(result.appointment.id);
+    // Atendimento antigo: abre para concluir. Com produtos separados: abre para imprimir a etiqueta.
+    if (pastVisit || productLines.length > 0) setFinishingId(result.appointment.id);
     onCreated();
   }
 
@@ -673,7 +679,7 @@ export function NewAppointmentModal({
           </div>
 
           <div>
-            <FieldLabel>Produtos que o cliente vai levar (opcional)</FieldLabel>
+            <FieldLabel>Separar produtos para o cliente (opcional)</FieldLabel>
             {productLines.length > 0 ? (
               <ul className="mb-2 space-y-1.5">
                 {productLines.map((line) => (
@@ -712,8 +718,11 @@ export function NewAppointmentModal({
               <ProductSearch
                 products={products}
                 stockLeft={(id) =>
-                  (products.find((p) => p.id === id)?.stockQuantity ?? 0) - (productLines.find((l) => l.product.id === id)?.quantity ?? 0)
+                  (products.find((p) => p.id === id)?.stockQuantity ?? 0) -
+                  (reserved[id] ?? 0) -
+                  (productLines.find((l) => l.product.id === id)?.quantity ?? 0)
                 }
+                reservedOf={(id) => reserved[id] ?? 0}
                 onPick={addProductLine}
                 onCancel={() => setAddingProduct(false)}
               />
@@ -722,7 +731,7 @@ export function NewAppointmentModal({
                 <Plus size={14} /> Adicionar produto
               </Button>
             )}
-            <p className="mt-1.5 text-xs text-brand-graphite/70">O estoque só baixa quando você finalizar o atendimento.</p>
+            <p className="mt-1.5 text-xs text-brand-graphite/70">Ficam separados até o atendimento e já entram na venda. O estoque só baixa quando você finalizar.</p>
           </div>
 
           {priceCents != null || productLines.length > 0 ? (

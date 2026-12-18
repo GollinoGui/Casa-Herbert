@@ -5,7 +5,7 @@ import { filterItemClass, useFilterTransition } from "@/lib/hooks/useFilterTrans
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Globe, Pencil, Plus, ScanBarcode } from "lucide-react";
+import { ChevronDown, Globe, PackageCheck, Pencil, Plus, ScanBarcode } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ActiveBadge } from "@/components/ui/Badge";
@@ -15,11 +15,14 @@ import { ImageField } from "@/components/admin/MediaPicker";
 import { BarcodeScanner } from "@/components/admin/BarcodeScanner";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { StatTile } from "@/components/admin/FinanceBadges";
+import { ReservationButtons } from "@/components/admin/ReservationButtons";
+import { reservationTotal, reservedByProduct } from "@/lib/reservations/reservation";
+import { formatChipDatePtBR, todayDateStr } from "@/lib/utils/date-format";
 import { createProductAction, updateProductAction, setProductActiveAction } from "@/lib/actions/admin/products";
 import { matchesText, matchesValue, parseListFilters } from "@/lib/utils/list-filters";
 import { formatBRL } from "@/lib/utils/money";
 import { cn } from "@/lib/utils/cn";
-import type { Brand, ImagePosition, Product } from "@/types";
+import type { Brand, ImagePosition, Product, ProductReservation } from "@/types";
 import type { StockForecast } from "@/lib/data/products";
 
 /** Sem mínimo definido no produto, "estoque baixo" é até 3. Com mínimo, ele manda (e entra no aviso do Início). */
@@ -41,10 +44,12 @@ export function ProductsManager({
   products,
   brands = [],
   forecast = {},
+  reservations = [],
 }: {
   products: Product[];
   brands?: Brand[];
   forecast?: Record<string, StockForecast>;
+  reservations?: ProductReservation[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -73,6 +78,7 @@ export function ProductsManager({
   const active = products.filter((p) => p.isActive);
   const stockValue = active.reduce((s, p) => s + (p.costCents ?? 0) * p.stockQuantity, 0);
   const low = active.filter((p) => p.stockQuantity <= lowLimit(p)).length;
+  const reserved = useMemo(() => reservedByProduct(reservations), [reservations]);
 
   function handleScan(code: string) {
     setScannerOpen(false);
@@ -127,6 +133,8 @@ export function ProductsManager({
         <StatTile label="Valor em estoque (custo)" value={formatBRL(stockValue)} hint="só produtos com custo informado" />
       </div>
 
+      {reservations.length > 0 ? <ReservationsList reservations={reservations} /> : null}
+
       {list.entries.length === 0 ? (
         <div className="rounded-2xl border border-brand-beige bg-white">
           <EmptyState title="Nenhum produto encontrado" hint="Mude a busca ou cadastre um produto." />
@@ -162,6 +170,12 @@ export function ProductsManager({
                     <p className={cn("text-xs", isLow ? "font-medium text-red-700" : "text-brand-graphite/70")}>
                       {p.stockQuantity === 0 ? "sem estoque" : isLow ? "estoque baixo" : "em estoque"}
                     </p>
+                    {reserved[p.id] ? (
+                      <p className="mt-0.5 text-xs font-medium text-brand-moss">
+                        {reserved[p.id]} separado{reserved[p.id] > 1 ? "s" : ""} · {Math.max(0, p.stockQuantity - reserved[p.id])} livre
+                        {p.stockQuantity - reserved[p.id] === 1 ? "" : "s"}
+                      </p>
+                    ) : null}
                     {p.isActive && forecastLabel(forecast[p.id], p.stockQuantity) ? (
                       <p
                         className={cn(
@@ -203,6 +217,52 @@ export function ProductsManager({
       />
       <BarcodeScanner open={scannerOpen} onClose={() => setScannerOpen(false)} onDetected={handleScan} />
     </div>
+  );
+}
+
+/** Agendamentos pendentes/confirmados com produto separado, do mais próximo para o mais distante. */
+function ReservationsList({ reservations }: { reservations: ProductReservation[] }) {
+  const today = todayDateStr();
+  return (
+    <section data-guia="separados" className="rounded-2xl border border-brand-beige bg-white p-4">
+      <h2 className="flex items-center gap-2 font-serif text-lg text-brand-forest">
+        <PackageCheck size={18} aria-hidden="true" /> Separados para clientes
+      </h2>
+      <p className="mt-0.5 text-xs text-brand-graphite/70">
+        Para tirar ou trocar um produto, abra o agendamento na Agenda. Libera sozinho quando o atendimento é finalizado ou
+        cancelado.
+      </p>
+      <ul data-cascata className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+        {reservations.map((r) => (
+          <li key={r.appointmentId} className="rounded-xl border border-brand-beige p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-brand-graphite">{r.customerName}</p>
+                <p className="text-xs text-brand-graphite/70">
+                  {formatChipDatePtBR(r.date)} às {r.startTime}
+                  {r.serviceName ? ` · ${r.serviceName}` : ""}
+                  {r.status === "PENDING" ? " · a confirmar" : ""}
+                </p>
+                {r.date < today ? (
+                  <p className="text-xs font-medium text-amber-800">O dia já passou: finalize ou cancele o atendimento para liberar.</p>
+                ) : null}
+              </div>
+              <span className="shrink-0 font-semibold tabular-nums text-brand-graphite">{formatBRL(reservationTotal(r))}</span>
+            </div>
+            <ul className="mt-2 space-y-0.5 text-sm text-brand-graphite/80">
+              {r.items.map((i) => (
+                <li key={i.productId}>
+                  {i.quantity}× {i.name}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3">
+              <ReservationButtons reservation={r} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

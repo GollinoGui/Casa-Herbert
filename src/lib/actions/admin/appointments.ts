@@ -140,6 +140,7 @@ export async function setAppointmentProductsAction(
     lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0)
   );
   revalidateAppointmentPaths();
+  revalidatePath("/admin/estoque");
 }
 
 export async function listProfessionalsAction() {
