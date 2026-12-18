@@ -41,8 +41,8 @@ export default async function AgendaPage() {
               ]
             : [<>Clique num agendamento para confirmar, mandar a confirmação no WhatsApp, remarcar ou cancelar.</>]),
           <>
-            <strong>Roteiro do dia</strong> baixa um PDF com os horários, clientes e observações do dia escolhido, para imprimir
-            ou mandar no WhatsApp.
+            <strong>Roteiro do dia</strong> baixa um PDF com os horários, clientes e observações do dia escolhido, para mandar no
+            WhatsApp. <strong>Imprimir</strong> manda o mesmo roteiro direto para a impressora.
           </>,
         ]}
       />

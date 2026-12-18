@@ -1,5 +1,7 @@
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR, todayDateStr } from "@/lib/utils/date-format";
+import { formatPercent } from "@/lib/utils/discount";
+import { finishPdf, type PdfOutput } from "@/lib/pdf/output";
 
 export interface QuoteLine {
   key: string;
@@ -18,12 +20,16 @@ export interface Quote {
   customerName: string | null;
   lines: QuoteLine[];
   discountCents: number;
+  /** Desconto dado em %: aparece ao lado do rótulo ("Desconto (10%)"). */
+  discountBps: number | null;
   validUntil: string | null;
   notes: string;
 }
 
 export const quoteSubtotal = (q: Quote) => q.lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
 export const quoteTotal = (q: Quote) => Math.max(0, quoteSubtotal(q) - q.discountCents);
+
+const discountLabel = (q: Quote) => (q.discountBps ? `Desconto (${formatPercent(q.discountBps)})` : "Desconto");
 
 function lineDetail(l: QuoteLine): string | null {
   if (l.type !== "package" || !l.sessions) return l.detail;
@@ -44,7 +50,7 @@ export function quoteMessage(q: Quote): string {
   out.push("");
   if (q.discountCents > 0) {
     out.push(`Subtotal: ${formatBRL(quoteSubtotal(q))}`);
-    out.push(`Desconto: − ${formatBRL(q.discountCents)}`);
+    out.push(`${discountLabel(q)}: − ${formatBRL(q.discountCents)}`);
   }
   out.push(`*Total: ${formatBRL(quoteTotal(q))}*`);
   if (q.validUntil) out.push(`Orçamento válido até ${formatShortDatePtBR(q.validUntil)}.`);
@@ -58,8 +64,8 @@ const MUTED: [number, number, number] = [110, 110, 110];
 const ACCENT: [number, number, number] = [47, 79, 62];
 const ROW_ALT: [number, number, number] = [246, 244, 238];
 
-/** Gera o PDF no navegador e baixa. jspdf só carrega no clique. */
-export async function downloadQuotePdf(q: Quote) {
+/** Gera o PDF no navegador e baixa ou imprime. jspdf só carrega no clique. */
+export async function makeQuotePdf(q: Quote, output: PdfOutput) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 40;
@@ -117,17 +123,17 @@ export async function downloadQuotePdf(q: Quote) {
   doc.setFontSize(11);
   doc.setTextColor(...MUTED);
   if (q.discountCents > 0) {
-    doc.text("Subtotal", right - 120, y);
+    doc.text("Subtotal", right - 180, y);
     doc.text(formatBRL(quoteSubtotal(q)), right, y, { align: "right" });
     y += 16;
-    doc.text("Desconto", right - 120, y);
+    doc.text(discountLabel(q), right - 180, y);
     doc.text(`- ${formatBRL(q.discountCents)}`, right, y, { align: "right" });
     y += 18;
   }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
   doc.setTextColor(...ACCENT);
-  doc.text("Total", right - 120, y);
+  doc.text("Total", right - 180, y);
   doc.text(formatBRL(quoteTotal(q)), right, y, { align: "right" });
   y += 30;
 
@@ -139,5 +145,5 @@ export async function downloadQuotePdf(q: Quote) {
   }
 
   const slug = (q.customerName ?? "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase();
-  doc.save(`orcamento-${slug}-${today}.pdf`);
+  finishPdf(doc, `orcamento-${slug}-${today}.pdf`, output);
 }

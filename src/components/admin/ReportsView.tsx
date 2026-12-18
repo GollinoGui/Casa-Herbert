@@ -12,9 +12,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { FileDown } from "lucide-react";
 import { FilterBar } from "@/components/admin/FilterBar";
-import { Button } from "@/components/ui/Button";
+import { PdfButtons } from "@/components/admin/PdfButtons";
+import type { PdfOutput } from "@/lib/pdf/output";
 import { exportReportPdf } from "@/lib/reports/export-pdf";
 import { StatTile } from "@/components/admin/FinanceBadges";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
@@ -267,19 +267,15 @@ export function ReportsView({
   rankingSize: number;
 }) {
   const fin = useFinanceOptions();
-  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
 
-  async function handleExport() {
-    setExporting(true);
+  async function handleExport(output: PdfOutput) {
     setExportError(false);
     try {
-      await exportReportPdf(report, range, (m) => fin.methodLabel(m as Parameters<typeof fin.methodLabel>[0]));
+      await exportReportPdf(report, range, (m) => fin.methodLabel(m as Parameters<typeof fin.methodLabel>[0]), output);
     } catch (error) {
       console.error("[relatorios] exportar PDF:", error);
       setExportError(true);
-    } finally {
-      setExporting(false);
     }
   }
   const cashData = report.cash.map((p) => ({ ...p, label: keyLabel(p.key, report.groupBy) }));
@@ -343,9 +339,7 @@ export function ReportsView({
 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {exportError ? <p className="text-sm text-red-700">Não deu para gerar o PDF. Tente de novo.</p> : null}
-        <Button variant="secondary" onClick={handleExport} disabled={exporting}>
-          <FileDown size={16} aria-hidden="true" /> {exporting ? "Gerando PDF..." : "Exportar PDF"}
-        </Button>
+        <PdfButtons onMake={handleExport} />
       </div>
 
       {tiles.length ? <div className={cn("grid grid-cols-2 gap-3", TILE_COLS[tiles.length])}>{tiles}</div> : null}

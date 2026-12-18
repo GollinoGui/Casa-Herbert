@@ -9,6 +9,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea, FieldLabel } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { DiscountInput } from "@/components/ui/DiscountInput";
+import { amountDiscount, discountCentsOf, formatPercent, NO_DISCOUNT, type Discount } from "@/lib/utils/discount";
 import { BarcodeScanner } from "@/components/admin/BarcodeScanner";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { ReceiptButton } from "@/components/admin/ReceiptButton";
@@ -68,7 +70,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [professionalId, setProfessionalId] = useState("");
   const [lines, setLines] = useState<SaleLine[]>([]);
-  const [discountCents, setDiscountCents] = useState(0);
+  const [discount, setDiscount] = useState<Discount>(NO_DISCOUNT);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("full");
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
   const [installments, setInstallments] = useState(1);
@@ -102,7 +104,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setSaleDate(prefill?.payment?.date ?? pastVisitDate ?? todayDateStr());
     setDueDate(todayDateStr());
     setCustomerId(appointment?.customerId ?? prefill?.customerId ?? "");
-    setDiscountCents(isCheckout ? appointment!.discountCents : 0);
+    setDiscount(amountDiscount(isCheckout ? appointment!.discountCents : 0));
     setPaymentMode(mode === "pending" ? "open" : "full");
     setMethod(prefill?.payment?.method ?? fin.pickMethod());
     setInstallments(1);
@@ -166,6 +168,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   }, [open, customerId]);
 
   const subtotal = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+  const discountCents = discountCentsOf(discount, subtotal);
   const total = Math.max(0, subtotal - discountCents);
   const creditUsed = useCredit && paymentMode !== "open" ? Math.min(creditBalance, total) : 0;
   // O que entra agora pela forma de pagamento; o saldo usado não passa pelo caixa.
@@ -455,7 +458,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="sale-discount">Desconto</FieldLabel>
-            <MoneyInput id="sale-discount" value={discountCents} onChange={(v) => setDiscountCents(v ?? 0)} />
+            <DiscountInput id="sale-discount" value={discount} onChange={setDiscount} baseCents={subtotal} />
           </div>
           <div>
             <FieldLabel htmlFor="sale-date">Data da venda</FieldLabel>
@@ -470,7 +473,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           </div>
           {discountCents > 0 ? (
             <div className="flex justify-between text-sm text-brand-graphite/70">
-              <span>Desconto</span>
+              <span>Desconto{discount.kind === "percent" ? ` (${formatPercent(discount.bps)})` : ""}</span>
               <span className="tabular-nums">− {formatBRL(discountCents)}</span>
             </div>
           ) : null}

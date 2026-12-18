@@ -35,8 +35,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: R
           </>,
           <>Em cada gráfico, “Ver tabela” mostra os números exatos.</>,
           <>
-            <strong>Exportar PDF</strong> baixa o relatório do período escolhido, com todas as tabelas (bom para mandar ao
-            contador).
+            <strong>Baixar PDF</strong> baixa o relatório do período escolhido, com todas as tabelas (bom para mandar ao
+            contador). <strong>Imprimir</strong> manda direto para a impressora.
           </>,
           <>
             Para esconder gráficos ou mudar o período que abre aqui, vá em <strong>Configurações › Painel e gráficos</strong>.

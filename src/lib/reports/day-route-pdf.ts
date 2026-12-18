@@ -1,6 +1,7 @@
 import type { DayRouteItem } from "@/lib/data/day-route";
 import { formatLongDatePtBR, formatShortDatePtBR, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 import { formatPhoneDisplay } from "@/lib/utils/phone";
+import { finishPdf, type PdfOutput } from "@/lib/pdf/output";
 
 const INK: [number, number, number] = [38, 38, 38];
 const MUTED: [number, number, number] = [110, 110, 110];
@@ -8,7 +9,7 @@ const ACCENT: [number, number, number] = [47, 79, 62];
 const ROW_ALT: [number, number, number] = [246, 244, 238];
 
 /** Roteiro de um dia em uma página A4, para imprimir ou mandar no WhatsApp. jspdf carrega só no clique. */
-export async function exportDayRoutePdf(date: string, items: DayRouteItem[]) {
+export async function exportDayRoutePdf(date: string, items: DayRouteItem[], output: PdfOutput = "download") {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 40;
@@ -72,5 +73,5 @@ export async function exportDayRoutePdf(date: string, items: DayRouteItem[]) {
     doc.text(`${i} / ${pages}`, pageWidth - margin, pageHeight - 20, { align: "right" });
   }
 
-  doc.save(`roteiro-casa-herbert-${date}.pdf`);
+  finishPdf(doc, `roteiro-casa-herbert-${date}.pdf`, output);
 }

@@ -1,4 +1,5 @@
 import type { Report } from "@/lib/data/reports";
+import { finishPdf, type PdfOutput } from "@/lib/pdf/output";
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR, todayDateStr, nowTimeStr } from "@/lib/utils/date-format";
 
@@ -16,13 +17,14 @@ function periodLabel(key: string, groupBy: Report["groupBy"]) {
 }
 
 /**
- * Gera o PDF do relatório no navegador e baixa o arquivo. As bibliotecas só
+ * Gera o PDF do relatório no navegador e baixa ou imprime. As bibliotecas só
  * carregam no clique, para não pesar na abertura da página.
  */
 export async function exportReportPdf(
   report: Report,
   range: { dateFrom: string; dateTo: string },
-  methodLabel: (method: string) => string
+  methodLabel: (method: string) => string,
+  output: PdfOutput = "download"
 ) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -129,5 +131,5 @@ export async function exportReportPdf(
     doc.text(`${i} / ${pages}`, pageWidth - margin, doc.internal.pageSize.getHeight() - 20, { align: "right" });
   }
 
-  doc.save(`relatorio-casa-herbert-${range.dateFrom}-a-${range.dateTo}.pdf`);
+  finishPdf(doc, `relatorio-casa-herbert-${range.dateFrom}-a-${range.dateTo}.pdf`, output);
 }

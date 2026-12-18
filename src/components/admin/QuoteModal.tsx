@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Download, Gift, Minus, Package, PenLine, Plus, Scissors, Trash2 } from "lucide-react";
+import { Copy, Gift, Minus, Package, PenLine, Plus, Scissors, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea, FieldLabel } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { DiscountInput } from "@/components/ui/DiscountInput";
+import { PdfButtons } from "@/components/admin/PdfButtons";
+import { discountCentsOf, formatPercent, NO_DISCOUNT, type Discount } from "@/lib/utils/discount";
+import type { PdfOutput } from "@/lib/pdf/output";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { listActiveProductsAction } from "@/lib/actions/admin/products";
@@ -13,7 +17,7 @@ import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { listServicePackagesAction } from "@/lib/actions/admin/packages";
 import { reportFailure } from "@/lib/panel/problems";
-import { downloadQuotePdf, quoteMessage, quoteSubtotal, quoteTotal, type Quote, type QuoteLine } from "@/lib/quotes/quote";
+import { makeQuotePdf, quoteMessage, quoteSubtotal, quoteTotal, type Quote, type QuoteLine } from "@/lib/quotes/quote";
 import { formatBRL } from "@/lib/utils/money";
 import { toWhatsAppDigits } from "@/lib/utils/phone";
 import { addDaysToDateStr, todayDateStr } from "@/lib/utils/date-format";
@@ -35,19 +39,18 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
   const [packages, setPackages] = useState<ServicePackage[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [lines, setLines] = useState<QuoteLine[]>([]);
-  const [discountCents, setDiscountCents] = useState(0);
+  const [discount, setDiscount] = useState<Discount>(NO_DISCOUNT);
   const [validUntil, setValidUntil] = useState("");
   const [notes, setNotes] = useState("");
   const [adding, setAdding] = useState<Adding>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setCustomerId(initialCustomerId ?? "");
     setLines([]);
-    setDiscountCents(0);
+    setDiscount(NO_DISCOUNT);
     setValidUntil(addDaysToDateStr(todayDateStr(), 30));
     setNotes("");
     setAdding(null);
@@ -60,10 +63,18 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
   }, [open, initialCustomerId]);
 
   const customer = customers.find((c) => c.id === customerId) ?? null;
-  const quote: Quote = useMemo(
-    () => ({ customerName: customer?.fullName ?? null, lines, discountCents, validUntil: validUntil || null, notes }),
-    [customer, lines, discountCents, validUntil, notes]
-  );
+  const quote: Quote = useMemo(() => {
+    const base = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+    return {
+      customerName: customer?.fullName ?? null,
+      lines,
+      discountCents: discountCentsOf(discount, base),
+      discountBps: discount.kind === "percent" ? discount.bps : null,
+      validUntil: validUntil || null,
+      notes,
+    };
+  }, [customer, lines, discount, validUntil, notes]);
+  const discountCents = quote.discountCents;
   const subtotal = quoteSubtotal(quote);
   const total = quoteTotal(quote);
 
@@ -108,16 +119,13 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
     }
   }
 
-  async function downloadPdf() {
+  async function makePdf(output: PdfOutput) {
     if (!check()) return;
-    setBusy(true);
     try {
-      await downloadQuotePdf(quote);
-      setStatus("PDF baixado. Dá para anexar no WhatsApp ou imprimir.");
+      await makeQuotePdf(quote, output);
+      setStatus(output === "download" ? "PDF baixado. Dá para anexar no WhatsApp." : null);
     } catch (err) {
       setError((await reportFailure(err, { shownByScreen: true })).title);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -288,7 +296,7 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel htmlFor="quote-discount">Desconto</FieldLabel>
-            <MoneyInput id="quote-discount" value={discountCents} onChange={(v) => setDiscountCents(v ?? 0)} />
+            <DiscountInput id="quote-discount" value={discount} onChange={setDiscount} baseCents={subtotal} />
           </div>
           <div>
             <FieldLabel htmlFor="quote-valid">Válido até</FieldLabel>
@@ -303,7 +311,7 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
           </div>
           {discountCents > 0 ? (
             <div className="flex justify-between text-sm text-brand-graphite/70">
-              <span>Desconto</span>
+              <span>Desconto{discount.kind === "percent" ? ` (${formatPercent(discount.bps)})` : ""}</span>
               <span className="tabular-nums">− {formatBRL(discountCents)}</span>
             </div>
           ) : null}
@@ -339,9 +347,7 @@ export function QuoteModal({ open, onClose, customerId: initialCustomerId }: { o
           <Button type="button" variant="secondary" onClick={copyText}>
             <Copy size={16} /> Copiar texto
           </Button>
-          <Button type="button" variant="secondary" onClick={downloadPdf} disabled={busy}>
-            <Download size={16} /> {busy ? "Gerando..." : "Baixar PDF"}
-          </Button>
+          <PdfButtons onMake={makePdf} />
           <Button type="button" onClick={sendWhatsApp}>
             Enviar no WhatsApp
           </Button>

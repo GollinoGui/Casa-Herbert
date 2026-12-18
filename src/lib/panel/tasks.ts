@@ -240,8 +240,8 @@ export const PANEL_TASKS: PanelTask[] = [
     keywords: "orçamento orcamento proposta avaliação pacote quanto custa preço mandar whatsapp pdf",
     steps: [
       "Clique em **Montar agora**. Abre a janela do orçamento.",
-      "Escolha o cliente e adicione os serviços, pacotes e produtos que vão ser usados. Dá para mudar o valor e dar desconto.",
-      "Clique em **Enviar no WhatsApp** (a mensagem já vai pronta) ou em **Baixar PDF** para mandar o arquivo ou imprimir.",
+      "Escolha o cliente e adicione os serviços, pacotes e produtos que vão ser usados. Dá para mudar o valor e dar desconto em reais ou em porcentagem (botões **R$** e **%**).",
+      "Clique em **Enviar no WhatsApp** (a mensagem já vai pronta) em **Baixar PDF** para mandar o arquivo, ou em **Imprimir** para sair direto na impressora.",
       "O orçamento não fica gravado nem mexe no estoque. Se o cliente fechar, lance a venda normalmente.",
     ],
     go: { action: "quote" },

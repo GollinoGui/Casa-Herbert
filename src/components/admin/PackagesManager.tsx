@@ -10,6 +10,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { FieldLabel, Input, Select, Textarea } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { DiscountInput } from "@/components/ui/DiscountInput";
+import { discountCentsOf, NO_DISCOUNT, type Discount } from "@/lib/utils/discount";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { CustomerPicker } from "@/components/admin/CustomerPicker";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
@@ -633,7 +635,7 @@ export function SellPackageModal({
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [packageId, setPackageId] = useState("");
-  const [discountCents, setDiscountCents] = useState(0);
+  const [discount, setDiscount] = useState<Discount>(NO_DISCOUNT);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("full");
   const [method, setMethod] = useState<PaymentMethod>(() => fin.pickMethod());
   const [installments, setInstallments] = useState(1);
@@ -649,7 +651,7 @@ export function SellPackageModal({
     if (!open) return;
     setSold(null);
     setCustomerId(fixedCustomerId ?? "");
-    setDiscountCents(0);
+    setDiscount(NO_DISCOUNT);
     setPaymentMode("full");
     setMethod(fin.pickMethod());
     setInstallments(1);
@@ -667,6 +669,7 @@ export function SellPackageModal({
   }, [open]);
 
   const pkg = catalog.find((p) => p.id === packageId);
+  const discountCents = discountCentsOf(discount, pkg?.priceCents ?? 0);
   const total = Math.max(0, (pkg?.priceCents ?? 0) - discountCents);
   const paidNow = paymentMode === "full" ? total : paymentMode === "partial" ? partialCents ?? 0 : 0;
   const perSession = useMemo(() => (pkg ? Math.round(total / pkg.sessions) : 0), [pkg, total]);
@@ -753,7 +756,7 @@ export function SellPackageModal({
           </div>
           <div>
             <FieldLabel htmlFor="sp-discount">Desconto</FieldLabel>
-            <MoneyInput id="sp-discount" value={discountCents} onChange={(v) => setDiscountCents(v ?? 0)} />
+            <DiscountInput id="sp-discount" value={discount} onChange={setDiscount} baseCents={pkg?.priceCents ?? 0} />
           </div>
           <div className="rounded-xl bg-brand-cream/60 px-4 py-2.5 text-sm sm:col-span-2">
             <p className="flex justify-between">

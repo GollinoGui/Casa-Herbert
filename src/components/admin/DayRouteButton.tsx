@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FileDown, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { PdfButtons } from "@/components/admin/PdfButtons";
+import type { PdfOutput } from "@/lib/pdf/output";
 import { getDayRouteAction } from "@/lib/actions/admin/appointments";
 import { addDaysToDateStr, nowTimeStr, todayDateStr } from "@/lib/utils/date-format";
 
@@ -14,22 +14,18 @@ function defaultDate() {
 
 export function DayRouteButton() {
   const [date, setDate] = useState(defaultDate);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function generate() {
-    setBusy(true);
+  async function generate(output: PdfOutput) {
     setError(null);
     try {
       const [items, { exportDayRoutePdf }] = await Promise.all([
         getDayRouteAction(date),
         import("@/lib/reports/day-route-pdf"),
       ]);
-      await exportDayRoutePdf(date, items);
+      await exportDayRoutePdf(date, items, output);
     } catch {
       setError("Não foi possível gerar o roteiro. Tente de novo.");
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -46,9 +42,7 @@ export function DayRouteButton() {
           onChange={(e) => e.target.value && setDate(e.target.value)}
           className="min-h-11 rounded-xl border border-brand-beige bg-white px-3 text-sm text-brand-graphite"
         />
-        <Button variant="secondary" onClick={generate} disabled={busy}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Roteiro do dia
-        </Button>
+        <PdfButtons onMake={generate} downloadLabel="Roteiro do dia" />
       </div>
       {error ? (
         <p role="alert" className="text-xs text-red-700">
