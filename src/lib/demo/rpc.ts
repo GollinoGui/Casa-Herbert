@@ -1,5 +1,5 @@
 import { addDaysToDateStr, addMinutesToTime, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
-import { consumeServiceProducts, db, insertRow, resolveCommissionBps, updateRow, type PgError } from "@/lib/demo/client";
+import { consumeServiceProducts, db, deleteRows, insertRow, resolveCommissionBps, updateRow, type PgError } from "@/lib/demo/client";
 import type { Row } from "@/lib/demo/seed";
 
 /**
@@ -477,6 +477,20 @@ function registerSaleWithOpen({ p, p_sale_ids, p_open_amount_cents }: Json) {
   const result = registerSale({ p });
   if (!result.ok) return result;
   settleOpenSales(p_sale_ids, p_open_amount_cents, method, p?.saleDate || null, txid, installments);
+  return result;
+}
+
+/** Espelho de finish_sale_draft (0037): fecha a venda e apaga a comanda junto. */
+function finishSaleDraft({ p_draft_id, p, p_sale_ids, p_open_amount_cents }: Json) {
+  const draft = find("sale_drafts", p_draft_id);
+  if (!draft) return fail("Esta comanda já foi fechada ou excluída. Feche esta tela e confira em Vendas.");
+  const result = (p_sale_ids as string[] | null)?.length
+    ? registerSaleWithOpen({ p, p_sale_ids, p_open_amount_cents })
+    : registerSale({ p });
+  if (result.ok) {
+    const error = deleteRows("sale_drafts", [draft]);
+    if (error) throw new Error(error.message);
+  }
   return result;
 }
 
@@ -1217,6 +1231,7 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   receive_sale_payment: receiveSalePayment,
   receive_sales_payment: receiveSalesPayment,
   register_sale_with_open: registerSaleWithOpen,
+  finish_sale_draft: finishSaleDraft,
   cancel_sale: cancelSale,
   pay_payable: payPayable,
   create_payable: createPayable,

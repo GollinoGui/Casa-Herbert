@@ -4,6 +4,7 @@ import { SalesManager } from "@/components/admin/SalesManager";
 import { listSales } from "@/lib/data/sales";
 import { getAllProducts } from "@/lib/data/products";
 import { getAllServices } from "@/lib/data/services";
+import { listSaleDrafts } from "@/lib/data/sale-drafts";
 import { monthRange, parseListFilters } from "@/lib/utils/list-filters";
 import { todayDateStr } from "@/lib/utils/date-format";
 
@@ -12,10 +13,11 @@ export const metadata: Metadata = { title: "Vendas" };
 export default async function VendasPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const defaults = monthRange(todayDateStr());
   const filters = parseListFilters(searchParams, defaults);
-  const [sales, products, services] = await Promise.all([
+  const [sales, products, services, drafts] = await Promise.all([
     listSales({ dateFrom: filters.dateFrom || undefined, dateTo: filters.dateTo || undefined }),
     getAllProducts(),
     getAllServices(),
+    listSaleDrafts(),
   ]);
 
   return (
@@ -30,6 +32,12 @@ export default async function VendasPage({ searchParams }: { searchParams: Recor
             se foi pago agora, em parte ou se fica em aberto.
           </>,
           <>
+            <strong>Comanda</strong>: a cliente pediu para separar e vai passar depois, ou ainda pode levar mais alguma coisa?
+            Monte a venda e clique em <strong>Guardar sem fechar</strong>. O produto fica separado, dá para imprimir para a
+            sacola e acrescentar itens. Quando ela pagar, abra em <strong>Comandas abertas</strong> e clique em{" "}
+            <strong>Fechar venda</strong>.
+          </>,
+          <>
             <strong>Registrar pelo comprovante</strong>: mande a foto do Pix ou da maquininha. O sistema lê o valor e quem
             pagou e sugere o produto pelo preço — confirme ou escolha o certo.
           </>,
@@ -42,7 +50,7 @@ export default async function VendasPage({ searchParams }: { searchParams: Recor
           <>Lançou errado? Use “Cancelar venda”: o estoque volta e o valor recebido é estornado do saldo.</>,
         ]}
       />
-      <SalesManager scope="product" sales={sales} products={products} services={services} defaults={defaults} />
+      <SalesManager scope="product" sales={sales} products={products} services={services} defaults={defaults} drafts={drafts} />
     </div>
   );
 }

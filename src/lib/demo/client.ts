@@ -88,10 +88,11 @@ const DEFAULTS: Record<string, () => Row> = {
   cash_openings: () => ({ expected_cents: null, difference_cents: null, adjustment_entry_id: null, notes: null, automatic: false }),
   waitlist: () => ({ service_id: null, period: "any", notes: null, status: "waiting" }),
   customer_records: () => ({ appointment_id: null, notes: null }),
+  sale_drafts: () => ({ items: [], discount: null, professional_id: null, pickup_date: null, notes: null }),
 };
 
 const NO_TIMESTAMPS = new Set(["business_hours", "special_hours_ranges", "sale_items", "purchase_items", "appointment_products", "service_products"]);
-const HAS_UPDATED_AT = new Set(["waitlist", "services", "customers", "blocked_slots", "appointments", "settings", "products", "recurring_bills", "payables", "site_image_slots"]);
+const HAS_UPDATED_AT = new Set(["waitlist", "services", "customers", "blocked_slots", "appointments", "settings", "products", "recurring_bills", "payables", "site_image_slots", "sale_drafts"]);
 
 const UNIQUE: Record<string, string[][]> = {
   services: [["slug"]],
@@ -118,10 +119,10 @@ const ON_DELETE: Record<string, { cascade?: [string, string][]; setNull?: [strin
     setNull: [["services", "image_id"], ["products", "image_id"], ["gallery", "media_id"]],
   },
   recurring_bills: { setNull: [["payables", "recurring_bill_id"]] },
-  customers: { cascade: [["waitlist", "customer_id"], ["customer_records", "customer_id"]] },
+  customers: { cascade: [["waitlist", "customer_id"], ["customer_records", "customer_id"], ["sale_drafts", "customer_id"]] },
   customer_records: { cascade: [["customer_record_photos", "record_id"]] },
   service_packages: { setNull: [["customer_packages", "package_id"]] },
-  professionals: { cascade: [["commission_rules", "professional_id"]] },
+  professionals: { cascade: [["commission_rules", "professional_id"]], setNull: [["sale_drafts", "professional_id"]] },
 };
 
 /** Lado "um" das relações embutidas um-para-muitos: nome da FK no filho. */
@@ -341,7 +342,7 @@ export function consumeServiceProducts(serviceId: unknown) {
   }
 }
 
-function deleteRows(table: string, victims: Row[]): PgError | null {
+export function deleteRows(table: string, victims: Row[]): PgError | null {
   if (table === "cash_entries") return { code: "P0001", message: "cash_entries é só de inserção: corrija com um estorno." };
   const tables = db();
   const ids = new Set(victims.map((r) => r[pk(table)]));

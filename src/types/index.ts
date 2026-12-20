@@ -201,16 +201,45 @@ export interface AppointmentProduct {
   priceCents: number;
 }
 
-/** Produtos separados para um agendamento ainda por vir (pendente ou confirmado). */
+/** Produtos separados: de um agendamento ainda por vir (pendente ou confirmado) ou de uma comanda aberta. */
 export interface ProductReservation {
-  appointmentId: string;
-  date: string;
-  startTime: string;
-  status: AppointmentStatus;
+  /** Id do agendamento ou da comanda (uuid, não se repete entre os dois). */
+  id: string;
+  source: "appointment" | "tab";
+  /** Dia do horário; na comanda, o dia combinado para retirar (pode faltar). */
+  date: string | null;
+  startTime: string | null;
+  status: AppointmentStatus | null;
   customerName: string;
   customerPhone: string;
   serviceName: string;
   items: AppointmentProduct[];
+}
+
+/** Linha da comanda, no formato da tela de venda. */
+export interface SaleDraftLine {
+  type: "service" | "product" | "custom";
+  refId: string | null;
+  description: string;
+  unitPriceCents: number;
+  quantity: number;
+}
+
+/** Comanda aberta (0037): venda montada que ainda não foi fechada. Não mexe em estoque nem em dinheiro. */
+export interface SaleDraft {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  items: SaleDraftLine[];
+  /** Igual ao `Discount` de utils/discount: a porcentagem acompanha os itens. */
+  discount: { kind: "amount"; cents: number } | { kind: "percent"; bps: number } | null;
+  professionalId: string | null;
+  /** Dia combinado para a cliente passar e retirar. */
+  pickupDate: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Linha da receita de consumo do serviço: quanto se gasta do produto por atendimento (aceita fração). */

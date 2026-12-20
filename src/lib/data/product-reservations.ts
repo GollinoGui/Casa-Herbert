@@ -1,12 +1,42 @@
 import type { AppointmentStatus, ProductReservation } from "@/types";
 import { fetchAll, fetchByIds, getSupabase, unwrap } from "@/lib/supabase/server";
 import { hhmm } from "@/lib/supabase/mappers";
+import { listSaleDrafts } from "@/lib/data/sale-drafts";
 
 /**
- * Separado = produto em `appointment_products` de agendamento pendente ou confirmado.
- * Não existe status próprio: concluir, cancelar ou recusar o atendimento libera sozinho.
+ * Separado = produto em `appointment_products` de agendamento pendente ou confirmado, ou produto de
+ * comanda aberta (`sale_drafts`). Não existe status próprio: finalizar, cancelar ou recusar o
+ * atendimento libera, e fechar ou excluir a comanda também.
  */
 export async function getProductReservations(): Promise<ProductReservation[]> {
+  const [fromAppointments, fromTabs] = await Promise.all([appointmentReservations(), tabReservations()]);
+  // Sem dia combinado vai para o fim, na ordem em que a comanda foi aberta.
+  return [...fromAppointments, ...fromTabs].sort((a, b) =>
+    a.date === b.date ? (a.startTime ?? "99").localeCompare(b.startTime ?? "99") : !a.date ? 1 : !b.date ? -1 : a.date.localeCompare(b.date)
+  );
+}
+
+async function tabReservations(): Promise<ProductReservation[]> {
+  const drafts = await listSaleDrafts();
+  return drafts
+    .map((d) => ({
+      id: d.id,
+      source: "tab" as const,
+      date: d.pickupDate,
+      startTime: null,
+      status: null,
+      customerName: d.customerName,
+      customerPhone: d.customerPhone,
+      serviceName: d.items.filter((l) => l.type !== "product").map((l) => l.description).join(", "),
+      items: d.items
+        .filter((l) => l.type === "product" && l.refId)
+        .map((l) => ({ productId: l.refId!, quantity: l.quantity, name: l.description, priceCents: l.unitPriceCents }))
+        .sort((x, y) => x.name.localeCompare(y.name, "pt-BR")),
+    }))
+    .filter((r) => r.items.length > 0);
+}
+
+async function appointmentReservations(): Promise<ProductReservation[]> {
   const supabase = getSupabase();
   const appts = await fetchAll<Record<string, any>>((from, to) =>
     supabase
@@ -41,7 +71,8 @@ export async function getProductReservations(): Promise<ProductReservation[]> {
   return appts
     .filter((a) => byAppointment.has(a.id))
     .map((a) => ({
-      appointmentId: a.id,
+      id: a.id,
+      source: "appointment" as const,
       date: a.appointment_date,
       startTime: hhmm(a.start_time),
       status: a.status as AppointmentStatus,

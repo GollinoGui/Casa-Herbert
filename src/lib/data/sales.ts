@@ -32,6 +32,8 @@ export interface RegisterSaleInput {
   } | null;
   /** Contas em aberto do mesmo cliente quitadas junto (0035), na forma de `payment`. Valor = o que a tela mostrou que faltava. */
   openSales?: { saleIds: string[]; amountCents: number } | null;
+  /** Comanda aberta que esta venda fecha (0037): apagada junto, na mesma transação. */
+  draftId?: string | null;
 }
 
 export type SaleActionResult = { ok: true; saleId?: string } | { ok: false; error: string };
@@ -81,9 +83,16 @@ function toResult(r: RpcResult, fallback: string): SaleActionResult {
 
 /** Atômico no banco (register_sale em 0012): valida estoque de todas as linhas antes de baixar qualquer uma. */
 export async function registerSale(input: RegisterSaleInput): Promise<SaleActionResult> {
-  const { openSales, ...sale } = input;
+  const { openSales, draftId, ...sale } = input;
   const result = unwrap(
-    openSales?.saleIds.length
+    draftId
+      ? await getSupabase().rpc("finish_sale_draft", {
+          p_draft_id: draftId,
+          p: sale,
+          p_sale_ids: openSales?.saleIds ?? [],
+          p_open_amount_cents: openSales?.amountCents ?? 0,
+        })
+      : openSales?.saleIds.length
       ? await getSupabase().rpc("register_sale_with_open", {
           p: sale,
           p_sale_ids: openSales.saleIds,

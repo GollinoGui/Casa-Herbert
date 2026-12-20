@@ -34,9 +34,10 @@ export default async function EstoquePage() {
           </>,
           <>O estoque baixa sozinho em cada venda e sobe em cada compra. Editar a quantidade aqui é só para acertar a contagem.</>,
           <>
-            <strong>Separados</strong>: o que a cliente pediu para guardar fica no agendamento dela (Adicionar produto). Aqui
-            aparece a lista, com a etiqueta para a sacola. O separado sai do disponível e libera quando o atendimento é
-            finalizado ou cancelado.
+            <strong>Separados</strong>: o que a cliente pediu para guardar fica no agendamento dela (Adicionar produto) ou, se
+            ela só vai passar para pegar, numa comanda (Vender agora &gt; Guardar sem fechar). Aqui aparece a lista, com a
+            etiqueta para a sacola. O separado sai do disponível e libera quando o atendimento é finalizado ou cancelado, ou
+            quando a comanda é fechada ou excluída.
           </>,
           <>Produtos com 3 unidades ou menos aparecem em vermelho. Use o filtro “Estoque baixo” para montar o pedido.</>,
           <>

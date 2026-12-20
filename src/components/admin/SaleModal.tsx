@@ -4,7 +4,7 @@ import { reportFailure } from "@/lib/panel/problems";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import { bestScore, rankBySearch } from "@/lib/utils/search";
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Package, Plus, ScanBarcode, Scissors, Search, Trash2, PenLine } from "lucide-react";
+import { ClipboardList, Loader2, Minus, Package, PackageCheck, Plus, Printer, ScanBarcode, Scissors, Search, Trash2, PenLine } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea, FieldLabel } from "@/components/ui/Field";
@@ -19,16 +19,17 @@ import { openAmount } from "@/lib/finance/charge";
 import { listOpenSalesAction, registerSaleAction } from "@/lib/actions/admin/sales";
 import { getCustomerCreditBalanceAction } from "@/lib/actions/admin/customer-credits";
 import { listActiveProductsAction, listProductReservationsAction, setProductStockAction } from "@/lib/actions/admin/products";
-import { reservedByProduct } from "@/lib/reservations/reservation";
+import { draftTotals, makeTabSlip, reservedByProduct } from "@/lib/reservations/reservation";
+import { deleteSaleDraftAction, listSaleDraftsAction, saveSaleDraftAction } from "@/lib/actions/admin/sale-drafts";
 import { listActiveServicesAction } from "@/lib/actions/admin/services";
 import { listCustomersAction } from "@/lib/actions/admin/customers";
 import { getAppointmentProductsAction, listProfessionalsAction } from "@/lib/actions/admin/appointments";
 import { useFinanceOptions } from "@/components/admin/FinanceOptionsProvider";
 import { CardFeeNotice, InstallmentsSelect } from "@/components/admin/CardFeeFields";
 import { formatBRL } from "@/lib/utils/money";
-import { todayDateStr } from "@/lib/utils/date-format";
+import { formatChipDatePtBR, salonDateOf, todayDateStr } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils/cn";
-import type { AppointmentWithRelations, Customer, PaymentMethod, Product, Professional, Sale, Service } from "@/types";
+import type { AppointmentWithRelations, Customer, PaymentMethod, Product, ProductReservation, Professional, Sale, SaleDraft, Service } from "@/types";
 import type { SaleLineInput } from "@/lib/data/sales";
 
 export interface SaleLine {
@@ -55,6 +56,8 @@ interface SaleModalProps {
   /** "pending" = o cliente levou e não pagou: a venda já começa como "fica em aberto". */
   mode?: "sale" | "pending";
   prefill?: SalePrefill | null;
+  /** Comanda aberta para mexer, imprimir ou fechar. */
+  draft?: SaleDraft | null;
 }
 
 type PaymentMode = "full" | "partial" | "open";
@@ -62,7 +65,7 @@ type PaymentMode = "full" | "partial" | "open";
 let lineSeq = 0;
 const newKey = () => `l${++lineSeq}`;
 
-export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sale", prefill }: SaleModalProps) {
+export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sale", prefill, draft }: SaleModalProps) {
   const fin = useFinanceOptions();
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -91,8 +94,16 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const [useCredit, setUseCredit] = useState(false);
   const [handedCents, setHandedCents] = useState<number | null>(null);
   const [keepChange, setKeepChange] = useState(false);
-  // Separado para outros agendamentos (os deste atendimento já vêm nas linhas).
-  const [reserved, setReserved] = useState<Record<string, number>>({});
+  const [reservations, setReservations] = useState<ProductReservation[]>([]);
+  // A comanda que esta venda fecha: a aberta pela lista ou a da cliente que foi juntada aqui.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [pickupDate, setPickupDate] = useState("");
+  const [customerDrafts, setCustomerDrafts] = useState<SaleDraft[]>([]);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Separado para outros agendamentos e comandas (os desta venda já vêm nas linhas).
+  const reserved = useMemo(() => reservedByProduct(reservations, appointment?.id, draftId), [reservations, appointment?.id, draftId]);
 
   const isCheckout = !!appointment && appointment.status === "CONFIRMED";
 
@@ -106,8 +117,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     const pastVisitDate = isCheckout && appointment!.date < todayDateStr() ? appointment!.date : null;
     setSaleDate(prefill?.payment?.date ?? pastVisitDate ?? todayDateStr());
     setDueDate(todayDateStr());
-    setCustomerId(appointment?.customerId ?? prefill?.customerId ?? "");
-    setDiscount(amountDiscount(isCheckout ? appointment!.discountCents : 0));
+    setCustomerId(appointment?.customerId ?? draft?.customerId ?? prefill?.customerId ?? "");
+    setDiscount(draft?.discount ?? amountDiscount(isCheckout ? appointment!.discountCents : 0));
+    setDraftId(draft?.id ?? null);
+    setPickupDate(draft?.pickupDate ?? "");
+    setConfirmDelete(false);
+    if (draft?.notes) setNotes(draft.notes);
     setPaymentMode(mode === "pending" ? "open" : "full");
     setMethod(prefill?.payment?.method ?? fin.pickMethod());
     setInstallments(1);
@@ -117,7 +132,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setHandedCents(null);
     setKeepChange(false);
 
-    const initial: SaleLine[] = prefill?.lines ? [...prefill.lines] : [];
+    const initial: SaleLine[] = draft ? draft.items.map((l) => ({ ...l, key: newKey() })) : prefill?.lines ? [...prefill.lines] : [];
     if (isCheckout && appointment) {
       initial.unshift({
         key: newKey(),
@@ -131,11 +146,11 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setLines(initial);
 
     listActiveProductsAction().then(setProducts);
-    setReserved({});
-    listProductReservationsAction().then((list) => setReserved(reservedByProduct(list, appointment?.id)));
+    setReservations([]);
+    listProductReservationsAction().then(setReservations);
     listProfessionalsAction().then((pros) => {
       setProfessionals(pros);
-      const fromAppointment = appointment?.professionalId;
+      const fromAppointment = draft?.professionalId ?? appointment?.professionalId;
       setProfessionalId(fromAppointment && pros.some((p) => p.id === fromAppointment) ? fromAppointment : pros[0]?.id ?? "");
     });
     listActiveServicesAction().then(setServices);
@@ -163,10 +178,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setUseCredit(false);
     setOpenSales([]);
     setOpenSaleIds([]);
+    setCustomerDrafts([]);
     if (!open || !customerId) return;
     let alive = true;
     getCustomerCreditBalanceAction(customerId).then((cents) => alive && setCreditBalance(cents));
     listOpenSalesAction(customerId).then((list) => alive && setOpenSales(list));
+    listSaleDraftsAction(customerId).then((list) => alive && setCustomerDrafts(list));
     return () => {
       alive = false;
     };
@@ -245,6 +262,96 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     else setError(`O código ${code} não está cadastrado em nenhum produto. Cadastre em Estoque e tente de novo.`);
   }
 
+  /** Traz os itens da comanda da cliente para esta venda; ao fechar, a comanda some junto. */
+  function joinDraft(d: SaleDraft) {
+    setError(null);
+    setLines((prev) => {
+      const next = [...prev];
+      for (const item of d.items) {
+        const same = item.type === "product" ? next.find((l) => l.type === "product" && l.refId === item.refId) : null;
+        if (same) next[next.indexOf(same)] = { ...same, quantity: same.quantity + item.quantity };
+        else next.push({ ...item, key: newKey() });
+      }
+      return next;
+    });
+    if (d.discount && discountCents === 0) setDiscount(d.discount);
+    if (d.notes && !notes.trim()) setNotes(d.notes);
+    setPickupDate(d.pickupDate ?? "");
+    setDraftId(d.id);
+  }
+
+  function draftLinesError() {
+    if (lines.length === 0) return "Adicione ao menos um item.";
+    if (lines.some((l) => l.type === "custom" && !l.description.trim())) return "Descreva o item avulso.";
+    return null;
+  }
+
+  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const customerName = appointment?.customer.fullName ?? selectedCustomer?.fullName ?? draft?.customerName ?? "";
+  const customerPhone = appointment?.customer.phone ?? selectedCustomer?.phone ?? draft?.customerPhone ?? "";
+
+  async function printTab() {
+    const problem = draftLinesError();
+    if (problem) return setError(problem);
+    setError(null);
+    setPrinting(true);
+    try {
+      await makeTabSlip(
+        {
+          customerName,
+          customerPhone,
+          lines,
+          discountCents,
+          pickupDate: pickupDate || null,
+          serviceInfo: appointment ? `${appointment.service.name} · ${formatChipDatePtBR(appointment.date)} às ${appointment.startTime}` : null,
+        },
+        "print"
+      );
+    } catch (err) {
+      void reportFailure(err);
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  async function saveDraft() {
+    const problem = draftLinesError() ?? (!customerId ? "Escolha o cliente: a comanda fica no nome dele." : null);
+    if (problem) return setError(problem);
+    if (discountCents > subtotal) return setError("O desconto é maior que o valor dos itens.");
+    setError(null);
+    setSavingDraft(true);
+    try {
+      const result = await saveSaleDraftAction({
+        id: draftId,
+        customerId,
+        items: lines.map(({ key: _key, ...l }) => ({ ...l, description: l.description.trim() })),
+        discount,
+        professionalId: professionalId || null,
+        pickupDate: pickupDate || null,
+        notes: notes || null,
+      });
+      if (!result.ok) return setError(result.error);
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function deleteDraft() {
+    if (!draftId) return;
+    setSavingDraft(true);
+    try {
+      await deleteSaleDraftAction(draftId);
+      onCompleted();
+    } catch (err) {
+      setError((await reportFailure(err, { shownByScreen: true })).title);
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
   async function handleSubmit() {
     setError(null);
     if (lines.length === 0) return setError("Adicione ao menos um item.");
@@ -289,6 +396,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               }
             : null,
         openSales: joinedSales.length ? { saleIds: joinedSales.map((s) => s.id), amountCents: joinedCents } : null,
+        draftId,
       });
       if (!result.ok) return setError(result.error);
       onCompleted();
@@ -299,7 +407,10 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     }
   }
 
-  const title = isCheckout ? "Finalizar atendimento" : mode === "pending" ? "Lançar pendência" : "Nova venda";
+  const title = isCheckout ? "Finalizar atendimento" : mode === "pending" ? "Lançar pendência" : draft ? "Comanda aberta" : "Nova venda";
+  // Guardar sem fechar é da venda solta: no atendimento os produtos já ficam separados no próprio agendamento.
+  const canKeepOpen = !appointment && mode === "sale";
+  const otherDrafts = draftId ? [] : customerDrafts;
 
   return (
     <Modal open={open} onClose={onClose} title={title} widthClassName="max-w-2xl">
@@ -308,6 +419,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           <p className="rounded-xl bg-brand-gold/15 p-3 text-sm text-brand-graphite/80">
             Use quando o cliente levou algo e não pagou. O produto sai do estoque agora e o valor fica em
             <strong> Contas a receber</strong> até ele pagar.
+          </p>
+        ) : null}
+        {draft ? (
+          <p className="rounded-xl bg-brand-cream/60 p-3 text-sm text-brand-graphite/80">
+            Comanda aberta em {formatChipDatePtBR(salonDateOf(draft.createdAt))}. Pode mexer nos itens e imprimir de novo.
+            Quando a cliente pagar, escolha o pagamento e clique em <strong>Fechar venda</strong>.
           </p>
         ) : null}
 
@@ -321,6 +438,20 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           ) : (
             <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} />
           )}
+          {otherDrafts.map((d) => (
+            <div key={d.id} className="mt-2 rounded-xl border border-brand-beige bg-brand-cream/40 p-3 text-sm text-brand-graphite">
+              <p className="flex items-center gap-2 font-medium">
+                <ClipboardList size={15} className="shrink-0 text-brand-moss" aria-hidden="true" />
+                Tem comanda aberta desde {formatChipDatePtBR(salonDateOf(d.createdAt))}
+              </p>
+              <p className="mt-0.5 text-brand-graphite/80">
+                {d.items.map((i) => `${i.quantity}× ${i.description}`).join(", ")} · {formatBRL(draftTotals(d).total)}
+              </p>
+              <Button type="button" variant="secondary" className="mt-2 !px-3 !py-1.5 text-xs" onClick={() => joinDraft(d)}>
+                <Plus size={14} aria-hidden="true" /> Juntar nesta venda
+              </Button>
+            </div>
+          ))}
         </div>
 
         <div>
@@ -489,6 +620,36 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           <div className="mt-1 flex items-baseline justify-between">
             <span className="font-serif text-lg text-brand-forest">Total</span>
             <span className="font-serif text-2xl tabular-nums text-brand-forest">{formatBRL(total)}</span>
+          </div>
+        </div>
+
+        <div data-guia="comanda" className="rounded-xl border border-dashed border-brand-beige p-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-brand-graphite">
+            <PackageCheck size={16} className="shrink-0 text-brand-moss" aria-hidden="true" />
+            {canKeepOpen ? "Ainda não vai pagar?" : "Imprimir sem fechar"}
+          </p>
+          <p className="mt-0.5 text-xs text-brand-graphite/70">
+            {canKeepOpen
+              ? "Guarde como comanda: os produtos ficam separados (o estoque só baixa quando fechar), dá para imprimir para a sacola e acrescentar itens depois."
+              : "Imprime a comanda com os itens e o total, sem registrar nada. A venda continua aberta nesta tela."}
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            {canKeepOpen ? (
+              <div className="w-44">
+                <FieldLabel htmlFor="sale-pickup">Vai retirar em (opcional)</FieldLabel>
+                <Input id="sale-pickup" type="date" className="!py-2" value={pickupDate} onChange={(e) => setPickupDate(e.target.value)} />
+              </div>
+            ) : null}
+            <Button type="button" variant="secondary" className="!py-2" onClick={printTab} disabled={printing || lines.length === 0}>
+              {printing ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} aria-hidden="true" />}
+              {printing ? "Preparando..." : "Imprimir comanda"}
+            </Button>
+            {canKeepOpen ? (
+              <Button type="button" variant="secondary" className="!py-2" onClick={saveDraft} disabled={savingDraft || submitting}>
+                <ClipboardList size={15} aria-hidden="true" />
+                {savingDraft ? "Guardando..." : draftId ? "Guardar comanda" : "Guardar sem fechar"}
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -666,12 +827,33 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
 
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {draft && draftId === draft.id ? (
+            confirmDelete ? (
+              <span className="mr-auto flex flex-wrap items-center gap-2 text-sm text-brand-graphite">
+                Excluir a comanda? Os produtos voltam a ficar livres.
+                <Button type="button" variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={deleteDraft} disabled={savingDraft}>
+                  Sim, excluir
+                </Button>
+                <Button type="button" variant="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setConfirmDelete(false)}>
+                  Não
+                </Button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="mr-auto text-sm text-brand-graphite/70 underline-offset-2 hover:text-red-700 hover:underline"
+              >
+                Cliente desistiu? Excluir comanda
+              </button>
+            )
+          ) : null}
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="button" onClick={handleSubmit} disabled={submitting}>
-            {submitting ? "Salvando..." : isCheckout ? "Finalizar" : "Registrar"}
+          <Button type="button" onClick={handleSubmit} disabled={submitting || savingDraft}>
+            {submitting ? "Salvando..." : isCheckout ? "Finalizar" : draftId ? "Fechar venda" : "Registrar"}
           </Button>
         </div>
       </div>

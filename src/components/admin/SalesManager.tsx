@@ -13,6 +13,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Textarea, FieldLabel } from "@/components/ui/Field";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { SaleModal } from "@/components/admin/SaleModal";
+import { OpenTabsList } from "@/components/admin/OpenTabsList";
 import { ReceiptSaleModal } from "@/components/admin/ReceiptSaleModal";
 import { ReceivePaymentModal } from "@/components/admin/ReceivePaymentModal";
 import { SaleStatusBadge, StatTile } from "@/components/admin/FinanceBadges";
@@ -22,7 +23,7 @@ import { buildChargeLink, openAmount } from "@/lib/finance/charge";
 import { matchesText, matchesValue, parseListFilters } from "@/lib/utils/list-filters";
 import { formatBRL } from "@/lib/utils/money";
 import { formatShortDatePtBR } from "@/lib/utils/date-format";
-import type { AppointmentWithRelations, Product, Sale, SaleItemType, Service } from "@/types";
+import type { AppointmentWithRelations, Product, Sale, SaleDraft, SaleItemType, Service } from "@/types";
 
 /** "product" = tela Vendas; "service" = tela Serviços (serviço, pacote e item avulso). */
 export type SalesScope = SaleItemType;
@@ -35,6 +36,8 @@ interface SalesManagerProps {
   defaults: { dateFrom: string; dateTo: string };
   /** Só na tela Serviços: concluídos sem venda de serviço (sessão de pacote, "Concluir sem venda"). */
   withoutSale?: AppointmentWithRelations[];
+  /** Só na tela Vendas: comandas abertas (0037). */
+  drafts?: SaleDraft[];
 }
 
 /**
@@ -66,11 +69,12 @@ export function filterSales(sales: Sale[], f: ReturnType<typeof parseListFilters
   );
 }
 
-export function SalesManager({ scope, sales, products, services, defaults, withoutSale = [] }: SalesManagerProps) {
+export function SalesManager({ scope, sales, products, services, defaults, withoutSale = [], drafts = [] }: SalesManagerProps) {
   const fin = useFinanceOptions();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [newSaleOpen, setNewSaleOpen] = useState(false);
+  const [openDraft, setOpenDraft] = useState<SaleDraft | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiving, setReceiving] = useState<Sale | null>(null);
   const [cancelling, setCancelling] = useState<Sale | null>(null);
@@ -120,6 +124,8 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
           <FileText size={16} /> Montar orçamento
         </Button>
       </div>
+
+      {drafts.length > 0 ? <OpenTabsList drafts={drafts} onOpen={setOpenDraft} /> : null}
 
       <FilterBar
         fields={["date", "customer", isProducts ? "product" : "service", "value", "status"]}
@@ -264,6 +270,15 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
         onClose={() => setNewSaleOpen(false)}
         onCompleted={() => {
           setNewSaleOpen(false);
+          refresh();
+        }}
+      />
+      <SaleModal
+        open={!!openDraft}
+        draft={openDraft}
+        onClose={() => setOpenDraft(null)}
+        onCompleted={() => {
+          setOpenDraft(null);
           refresh();
         }}
       />

@@ -220,7 +220,7 @@ export function ProductsManager({
   );
 }
 
-/** Agendamentos pendentes/confirmados com produto separado, do mais próximo para o mais distante. */
+/** Separados de agendamentos e de comandas abertas, do mais próximo para o mais distante. */
 function ReservationsList({ reservations }: { reservations: ProductReservation[] }) {
   const today = todayDateStr();
   return (
@@ -229,22 +229,28 @@ function ReservationsList({ reservations }: { reservations: ProductReservation[]
         <PackageCheck size={18} aria-hidden="true" /> Separados para clientes
       </h2>
       <p className="mt-0.5 text-xs text-brand-graphite/70">
-        Para tirar ou trocar um produto, abra o agendamento na Agenda. Libera sozinho quando o atendimento é finalizado ou
-        cancelado.
+        Para tirar ou trocar um produto, abra o agendamento na Agenda ou a comanda em Vendas. Libera sozinho quando o
+        atendimento é finalizado ou cancelado, ou quando a comanda é fechada ou excluída.
       </p>
       <ul data-cascata className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
         {reservations.map((r) => (
-          <li key={r.appointmentId} className="rounded-xl border border-brand-beige p-3">
+          <li key={r.id} className="rounded-xl border border-brand-beige p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium text-brand-graphite">{r.customerName}</p>
                 <p className="text-xs text-brand-graphite/70">
-                  {formatChipDatePtBR(r.date)} às {r.startTime}
+                  {r.source === "tab"
+                    ? `Comanda aberta${r.date ? ` · retira ${formatChipDatePtBR(r.date)}` : ""}`
+                    : `${r.date ? formatChipDatePtBR(r.date) : ""} às ${r.startTime}`}
                   {r.serviceName ? ` · ${r.serviceName}` : ""}
                   {r.status === "PENDING" ? " · a confirmar" : ""}
                 </p>
-                {r.date < today ? (
-                  <p className="text-xs font-medium text-amber-800">O dia já passou: finalize ou cancele o atendimento para liberar.</p>
+                {r.date && r.date < today ? (
+                  <p className="text-xs font-medium text-amber-800">
+                    {r.source === "tab"
+                      ? "Passou do dia combinado: feche a comanda em Vendas ou exclua para liberar."
+                      : "O dia já passou: finalize ou cancele o atendimento para liberar."}
+                  </p>
                 ) : null}
               </div>
               <span className="shrink-0 font-semibold tabular-nums text-brand-graphite">{formatBRL(reservationTotal(r))}</span>

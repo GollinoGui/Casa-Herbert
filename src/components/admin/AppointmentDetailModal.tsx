@@ -628,7 +628,8 @@ export function AppointmentDetailModal({ appointmentId, open, onClose, onMutated
                 <div className="mt-2">
                   <ReservationButtons
                     reservation={{
-                      appointmentId: appointment.id,
+                      id: appointment.id,
+                      source: "appointment",
                       date: appointment.date,
                       startTime: appointment.startTime,
                       status: appointment.status,
