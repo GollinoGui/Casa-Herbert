@@ -35,6 +35,29 @@ function itemsDescription(saleId: string) {
 
 const formatReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
+/** Teto das colunas de centavos (integer do Postgres). */
+const MAX_INT_CENTS = 2_147_483_647;
+
+/**
+ * Rateio do desconto entre os itens pelo maior resto, igual ao register_sale_core (0038):
+ * cada item fica entre o piso e o teto da sua parte; empate vai para o item que vem antes.
+ * BigInt porque valor × total passa do inteiro exato do JS em vendas grandes.
+ */
+export function allocateByLargestRemainder(grosses: number[], total: number, subtotal: number): number[] {
+  if (subtotal === 0) return grosses.map(() => 0);
+  const T = BigInt(total);
+  const S = BigInt(subtotal);
+  const parts = grosses.map((g, i) => ({ i, floor: (BigInt(g) * T) / S, rest: (BigInt(g) * T) % S }));
+  let left = total - parts.reduce((sum, p) => sum + Number(p.floor), 0);
+  const nets = parts.map((p) => Number(p.floor));
+  for (const p of [...parts].sort((a, b) => (a.rest === b.rest ? a.i - b.i : a.rest > b.rest ? -1 : 1))) {
+    if (left <= 0) break;
+    nets[p.i] += 1;
+    left -= 1;
+  }
+  return nets;
+}
+
 function cashBalance({ p_until }: Json) {
   return db()
     .cash_entries.filter((e) => !p_until || e.entry_date <= p_until)
@@ -176,6 +199,8 @@ function registerSaleCore({ p }: Json) {
     subtotal += price * qty;
     lines.push({ type: item.type, qty, price, desc, ref, item });
   }
+  if (subtotal > MAX_INT_CENTS)
+    return fail("O valor da venda passa do limite do sistema (R$ 21.474.836,47). Divida em mais de uma venda.");
   if (discount > subtotal) return fail("O desconto é maior que o valor da venda.");
   const total = subtotal - discount;
   let paid = 0;
@@ -202,12 +227,13 @@ function registerSaleCore({ p }: Json) {
       professional_id: saleProf,
     })
   );
-  let allocated = 0;
+  const nets = allocateByLargestRemainder(
+    lines.map((l) => l.price * l.qty),
+    total,
+    subtotal
+  );
   lines.forEach((line, index) => {
-    // Rateio do desconto; o último item leva o resto do arredondamento.
-    const net =
-      index === lines.length - 1 ? total - allocated : subtotal === 0 ? 0 : Math.round((line.price * line.qty * total) / subtotal);
-    allocated += net;
+    const net = nets[index];
     const itemType = line.type === "product" ? "product" : "service";
     const prof: string | null = line.item.professionalId || saleProf;
     const brandId = line.type === "product" ? line.ref?.brand_id ?? null : null;
@@ -703,6 +729,8 @@ function registerPurchase({ p }: Json) {
     if (item.productId && !find("products", item.productId)) throw new Error("Produto não encontrado.");
     total += qty * cost;
   }
+  if (total > MAX_INT_CENTS)
+    return fail("O valor da compra passa do limite do sistema (R$ 21.474.836,47). Divida em mais de uma compra.");
   const purchase = must(insertRow("purchases", { supplier, purchase_date: date, total_cents: total, notes: String(p?.notes ?? "").trim() || null }));
   for (const item of items) {
     const qty = Number(item.quantity);
