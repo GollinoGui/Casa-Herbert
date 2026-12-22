@@ -167,6 +167,8 @@ export interface Sale {
   id: string;
   appointmentId: string | null; // null = venda avulsa
   customerId: string | null;
+  /** Quem vendeu (comissão). */
+  professionalId: string | null;
   customer: { id: string; fullName: string; phone: string } | null;
   items: SaleItem[];
   discountCents: number;

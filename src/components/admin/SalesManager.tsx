@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils/cn";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ban, FileText, HandCoins, Layers, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { Ban, FileText, HandCoins, Layers, MessageCircle, PencilLine, Plus, ReceiptText } from "lucide-react";
 import { OPEN_ACTION_EVENT, type PanelActionId } from "@/lib/panel/tasks";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -78,6 +78,7 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiving, setReceiving] = useState<Sale | null>(null);
   const [cancelling, setCancelling] = useState<Sale | null>(null);
+  const [correcting, setCorrecting] = useState<Sale | null>(null);
 
   const filters = useMemo(() => parseListFilters(searchParams, defaults), [searchParams, defaults]);
   const visible = useMemo(
@@ -215,6 +216,9 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
                       ) : null}
                     </>
                   ) : null}
+                  <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setCorrecting(sale)}>
+                    <PencilLine size={14} /> Corrigir venda
+                  </Button>
                   <Button variant="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setCancelling(sale)}>
                     <Ban size={14} /> Cancelar venda
                   </Button>
@@ -279,6 +283,15 @@ export function SalesManager({ scope, sales, products, services, defaults, witho
         onClose={() => setOpenDraft(null)}
         onCompleted={() => {
           setOpenDraft(null);
+          refresh();
+        }}
+      />
+      <SaleModal
+        open={!!correcting}
+        correcting={correcting}
+        onClose={() => setCorrecting(null)}
+        onCompleted={() => {
+          setCorrecting(null);
           refresh();
         }}
       />

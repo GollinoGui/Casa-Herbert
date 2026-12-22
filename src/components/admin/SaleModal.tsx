@@ -58,6 +58,8 @@ interface SaleModalProps {
   prefill?: SalePrefill | null;
   /** Comanda aberta para mexer, imprimir ou fechar. */
   draft?: SaleDraft | null;
+  /** Venda lançada errada: a tela abre com ela e, ao salvar, a antiga é cancelada e a certa registrada (0039). */
+  correcting?: Sale | null;
 }
 
 type PaymentMode = "full" | "partial" | "open";
@@ -65,7 +67,7 @@ type PaymentMode = "full" | "partial" | "open";
 let lineSeq = 0;
 const newKey = () => `l${++lineSeq}`;
 
-export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sale", prefill, draft }: SaleModalProps) {
+export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sale", prefill, draft, correcting }: SaleModalProps) {
   const fin = useFinanceOptions();
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -106,6 +108,12 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   const reserved = useMemo(() => reservedByProduct(reservations, appointment?.id, draftId), [reservations, appointment?.id, draftId]);
 
   const isCheckout = !!appointment && appointment.status === "CONFIRMED";
+  // Ao corrigir, o que a venda antiga baixou do estoque volta antes da nova.
+  const returnedStock = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const i of correcting?.items ?? []) if (i.type === "product" && i.refId) map[i.refId] = (map[i.refId] ?? 0) + i.quantity;
+    return map;
+  }, [correcting]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,8 +139,28 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setUseCredit(false);
     setHandedCents(null);
     setKeepChange(false);
+    if (correcting) {
+      setSaleDate(correcting.saleDate);
+      setCustomerId(correcting.customerId ?? "");
+      setDiscount(amountDiscount(correcting.discountCents));
+      setNotes(correcting.notes ?? "");
+      if (correcting.dueDate) setDueDate(correcting.dueDate);
+      if (correcting.paymentMethod) setMethod(correcting.paymentMethod);
+      const paidByMethod = correcting.paidCents - correcting.creditCents;
+      setPaymentMode(correcting.status === "paid" ? "full" : correcting.paidCents > 0 ? "partial" : "open");
+      if (correcting.status === "open" && paidByMethod > 0) setPartialCents(paidByMethod);
+    }
 
-    const initial: SaleLine[] = draft ? draft.items.map((l) => ({ ...l, key: newKey() })) : prefill?.lines ? [...prefill.lines] : [];
+    const initial: SaleLine[] = correcting
+      ? correcting.items.map((i) => ({
+          key: newKey(),
+          type: i.type,
+          refId: i.refId,
+          description: i.description,
+          unitPriceCents: i.unitPriceCents,
+          quantity: i.quantity,
+        }))
+      : draft ? draft.items.map((l) => ({ ...l, key: newKey() })) : prefill?.lines ? [...prefill.lines] : [];
     if (isCheckout && appointment) {
       initial.unshift({
         key: newKey(),
@@ -150,11 +178,11 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     listProductReservationsAction().then(setReservations);
     listProfessionalsAction().then((pros) => {
       setProfessionals(pros);
-      const fromAppointment = draft?.professionalId ?? appointment?.professionalId;
+      const fromAppointment = correcting?.professionalId ?? draft?.professionalId ?? appointment?.professionalId;
       setProfessionalId(fromAppointment && pros.some((p) => p.id === fromAppointment) ? fromAppointment : pros[0]?.id ?? "");
     });
     listActiveServicesAction().then(setServices);
-    if (!appointment) listCustomersAction().then(setCustomers);
+    if (!appointment && !correcting?.appointmentId) listCustomersAction().then(setCustomers);
     if (isCheckout && appointment) {
       getAppointmentProductsAction(appointment.id).then((items) =>
         setLines((prev) => [
@@ -181,13 +209,18 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setCustomerDrafts([]);
     if (!open || !customerId) return;
     let alive = true;
-    getCustomerCreditBalanceAction(customerId).then((cents) => alive && setCreditBalance(cents));
-    listOpenSalesAction(customerId).then((list) => alive && setOpenSales(list));
-    listSaleDraftsAction(customerId).then((list) => alive && setCustomerDrafts(list));
+    // O saldo usado na venda corrigida volta ao cliente no cancelamento, então já conta como disponível.
+    const returnedCredit = correcting?.customerId === customerId ? correcting.creditCents : 0;
+    if (returnedCredit > 0) setUseCredit(true);
+    getCustomerCreditBalanceAction(customerId).then((cents) => alive && setCreditBalance(cents + returnedCredit));
+    if (!correcting) {
+      listOpenSalesAction(customerId).then((list) => alive && setOpenSales(list));
+      listSaleDraftsAction(customerId).then((list) => alive && setCustomerDrafts(list));
+    }
     return () => {
       alive = false;
     };
-  }, [open, customerId]);
+  }, [open, customerId, correcting]);
 
   const subtotal = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
   const discountCents = discountCentsOf(discount, subtotal);
@@ -208,7 +241,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
   function stockLeft(productId: string, exceptKey?: string) {
     const product = products.find((p) => p.id === productId);
     const used = lines.filter((l) => l.refId === productId && l.key !== exceptKey).reduce((s, l) => s + l.quantity, 0);
-    return (product?.stockQuantity ?? 0) - (reserved[productId] ?? 0) - used;
+    return (product?.stockQuantity ?? 0) + (returnedStock[productId] ?? 0) - (reserved[productId] ?? 0) - used;
   }
 
   /** `stockChecked`: a contagem acabou de ser corrigida e o `products` desta renderização ainda é o antigo. */
@@ -376,7 +409,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     setSubmitting(true);
     try {
       const result = await registerSaleAction({
-        appointmentId: appointment?.id ?? null,
+        appointmentId: appointment?.id ?? correcting?.appointmentId ?? null,
         customerId: customerId || null,
         saleDate,
         dueDate: paymentMode === "full" ? null : dueDate,
@@ -396,7 +429,8 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
               }
             : null,
         openSales: joinedSales.length ? { saleIds: joinedSales.map((s) => s.id), amountCents: joinedCents } : null,
-        draftId,
+        draftId: correcting ? null : draftId,
+        correctsSaleId: correcting?.id ?? null,
       });
       if (!result.ok) return setError(result.error);
       onCompleted();
@@ -407,9 +441,17 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
     }
   }
 
-  const title = isCheckout ? "Finalizar atendimento" : mode === "pending" ? "Lançar pendência" : draft ? "Comanda aberta" : "Nova venda";
+  const title = correcting
+    ? "Corrigir venda"
+    : isCheckout
+      ? "Finalizar atendimento"
+      : mode === "pending"
+        ? "Lançar pendência"
+        : draft
+          ? "Comanda aberta"
+          : "Nova venda";
   // Guardar sem fechar é da venda solta: no atendimento os produtos já ficam separados no próprio agendamento.
-  const canKeepOpen = !appointment && mode === "sale";
+  const canKeepOpen = !appointment && !correcting && mode === "sale";
   const otherDrafts = draftId ? [] : customerDrafts;
 
   return (
@@ -428,9 +470,22 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
           </p>
         ) : null}
 
+        {correcting ? (
+          <p className="rounded-xl bg-brand-cream/60 p-3 text-sm text-brand-graphite/80">
+            Arrume o que estiver errado e clique em <strong>Salvar correção</strong>. A venda de{" "}
+            {formatChipDatePtBR(correcting.saleDate)} é cancelada e esta fica no lugar: o estoque e o caixa acertam sozinhos
+            {correcting.paidCents > 0 ? " (o que foi recebido é estornado e entra de novo como está aqui)" : ""}.
+          </p>
+        ) : null}
+
         <div>
           <FieldLabel>Cliente</FieldLabel>
-          {appointment ? (
+          {correcting?.appointmentId ? (
+            <p className="rounded-xl border border-brand-beige bg-brand-cream/40 px-4 py-2.5 text-sm font-medium text-brand-graphite">
+              {correcting.customer?.fullName ?? "Cliente do atendimento"}
+              <span className="font-normal text-brand-graphite/70"> · venda do atendimento</span>
+            </p>
+          ) : appointment ? (
             <p className="rounded-xl border border-brand-beige bg-brand-cream/40 px-4 py-2.5 text-sm font-medium text-brand-graphite">
               {appointment.customer.fullName}
               <span className="font-normal text-brand-graphite/70"> · {appointment.service.name}</span>
@@ -828,7 +883,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {draft && draftId === draft.id ? (
+          {draft && !correcting && draftId === draft.id ? (
             confirmDelete ? (
               <span className="mr-auto flex flex-wrap items-center gap-2 text-sm text-brand-graphite">
                 Excluir a comanda? Os produtos voltam a ficar livres.
@@ -853,7 +908,7 @@ export function SaleModal({ open, onClose, onCompleted, appointment, mode = "sal
             Cancelar
           </Button>
           <Button type="button" onClick={handleSubmit} disabled={submitting || savingDraft}>
-            {submitting ? "Salvando..." : isCheckout ? "Finalizar" : draftId ? "Fechar venda" : "Registrar"}
+            {submitting ? "Salvando..." : correcting ? "Salvar correção" : isCheckout ? "Finalizar" : draftId ? "Fechar venda" : "Registrar"}
           </Button>
         </div>
       </div>

@@ -47,7 +47,10 @@ export default async function VendasPage({ searchParams }: { searchParams: Recor
           </>,
           <>Aqui ficam só os produtos. Cortes, escovas, pacotes e demais atendimentos ficam em <strong>Serviços</strong>.</>,
           <>Toda venda baixa o estoque na hora. O que fica em aberto aparece em Contas a receber.</>,
-          <>Lançou errado? Use “Cancelar venda”: o estoque volta e o valor recebido é estornado do saldo.</>,
+          <>
+            Lançou errado? Clique em <strong>Corrigir venda</strong>, arrume os itens, o desconto ou o pagamento e salve: o
+            estoque e o caixa acertam sozinhos. Se a venda nem deveria existir, use “Cancelar venda”.
+          </>,
         ]}
       />
       <SalesManager scope="product" sales={sales} products={products} services={services} defaults={defaults} drafts={drafts} />

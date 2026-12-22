@@ -34,6 +34,8 @@ export interface RegisterSaleInput {
   openSales?: { saleIds: string[]; amountCents: number } | null;
   /** Comanda aberta que esta venda fecha (0037): apagada junto, na mesma transação. */
   draftId?: string | null;
+  /** Venda lançada errada que esta substitui (0039): cancelada junto, na mesma transação. */
+  correctsSaleId?: string | null;
 }
 
 export type SaleActionResult = { ok: true; saleId?: string } | { ok: false; error: string };
@@ -56,6 +58,7 @@ function toSale(r: Record<string, any>): Sale {
     id: r.id,
     appointmentId: r.appointment_id,
     customerId: r.customer_id,
+    professionalId: r.professional_id ?? null,
     customer: r.customer ? { id: r.customer.id, fullName: r.customer.full_name, phone: r.customer.phone } : null,
     items,
     discountCents: r.discount_cents ?? 0,
@@ -83,9 +86,11 @@ function toResult(r: RpcResult, fallback: string): SaleActionResult {
 
 /** Atômico no banco (register_sale em 0012): valida estoque de todas as linhas antes de baixar qualquer uma. */
 export async function registerSale(input: RegisterSaleInput): Promise<SaleActionResult> {
-  const { openSales, draftId, ...sale } = input;
+  const { openSales, draftId, correctsSaleId, ...sale } = input;
   const result = unwrap(
-    draftId
+    correctsSaleId
+      ? await getSupabase().rpc("correct_sale", { p_sale_id: correctsSaleId, p: sale })
+      : draftId
       ? await getSupabase().rpc("finish_sale_draft", {
           p_draft_id: draftId,
           p: sale,

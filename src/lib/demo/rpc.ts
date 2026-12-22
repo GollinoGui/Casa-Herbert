@@ -520,6 +520,31 @@ function finishSaleDraft({ p_draft_id, p, p_sale_ids, p_open_amount_cents }: Jso
   return result;
 }
 
+/** Espelho de correct_sale (0039): cancela e registra de novo; sem rollback no demo, volta a cópia. */
+function correctSale({ p_sale_id, p }: Json) {
+  const sale = find("sales", p_sale_id);
+  if (!sale) return fail("Venda não encontrada.");
+  if (sale.status === "cancelled") return fail("Esta venda já foi cancelada. Feche esta tela e confira em Vendas.");
+  if (db().customer_packages.some((cp) => cp.sale_id === sale.id)) {
+    return fail("Venda de pacote não dá para corrigir. Cancele e venda o pacote de novo.");
+  }
+  if ((p?.appointmentId || null) !== (sale.appointment_id ?? null)) {
+    return fail("A venda corrigida precisa continuar ligada ao mesmo atendimento.");
+  }
+  const tables = db();
+  const before = structuredClone(tables);
+  let result: Json;
+  try {
+    result = cancelSale({ p_sale_id, p_reason: "corrigida" });
+    if (result.ok) result = registerSale({ p });
+  } catch (err) {
+    Object.assign(tables, before);
+    throw err;
+  }
+  if (!result.ok) Object.assign(tables, before);
+  return result;
+}
+
 /** Estorna os lançamentos ainda não estornados; `link` amarra o estorno à venda ou à conta. */
 function reverseEntries(filter: (e: Row) => boolean, link: Row, copyCustomer: boolean) {
   const open = db().cash_entries.filter((e) => filter(e) && e.reversal_of == null && !isReversed(e));
@@ -1261,6 +1286,7 @@ const RPCS: Record<string, (args: Json) => unknown> = {
   register_sale_with_open: registerSaleWithOpen,
   finish_sale_draft: finishSaleDraft,
   cancel_sale: cancelSale,
+  correct_sale: correctSale,
   pay_payable: payPayable,
   create_payable: createPayable,
   undo_payable_payment: undoPayablePayment,
